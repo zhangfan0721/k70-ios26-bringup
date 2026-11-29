@@ -136,6 +136,60 @@ DTPlatformVersion          = 26.6.1
 MinimumOSVersion           = 26.6
 ```
 
+### 1.3.1 三个不同的摘要（最容易填错的地方）
+
+**同一个 kernelcache，在三个处理阶段有三个不同的摘要。填错会直接阻塞预链接。**
+
+| 阶段 | 对象 | 字节 | 摘要 |
+|---|---|---|---|
+| ① IPSW 里的组件 | `kernelcache.release.v57`（IM4P）| 22,036,069 | SHA-256 `ca27ef86c6153f2dc1639fbdb7713ae3fef66b90f8466ac73fa4f6c6a4ce1da7` |
+| ② BuildManifest | `Digest` 字段 | — | **SHA-384** `0b5988ef0e2042b45b07114b2d3ea9309e4b0aa8045ba917c5d4914f242dddc2bc86232bd4b16e2420e5684292042886` |
+| ③ **解压后的 Mach-O** | **`kernelcache.decompressed`** | **72,712,192** | **SHA-256 `a17cd978b8c20c5a1099d2bbd5a142e5cbc80f36fc85a6676d4b7fa9ea7d6165`** |
+
+**`["kernel"."prelink"] kernelcache_sha256` 填的是第 ③ 个。**
+
+**代码依据**（`UniXNU/scripts/unixnu/ipsw.py:388`）：
+```python
+def kernelcache(ctx, source):
+    """The decompressed arm64 kernelcache Mach-O of the IPSW, in out/ipsw (checked against the board pin)."""
+    out = source.cache / "kernelcache.decompressed"
+    pin = spec.get("kernelcache_sha256")
+    if out.is_file() and (pin is None or sha256_file(out) == pin):
+        return out
+```
+
+以及 `scripts/unixnu/kernel.py:362`：
+```python
+wanted = spec.get("kernelcache_sha256")
+if wanted and sha256_file(cache) != wanted:
+    raise Error(f"{cache} does not match the kernelcache this board was qualified against")
+```
+
+**解包链**（同一文件里）：
+```
+im4p_payload()        → DER 第 4 项（LZFSE 压缩载荷）
+lzfse -decode         → 解压
+如果 fat              → 挑出 cputype 0x0100000c 的 arm64 slice
+校验头部              → 必须 0xcffaedfe（64 位小端 Mach-O）
+写 kernelcache.decompressed
+校验 pin              → sha256_file(out) == kernelcache_sha256
+```
+
+**已实测复现**（本地严格按上述流程重解一遍）：
+```
+IM4P bytes      : 22,036,069
+payload bytes   : 22,035,685   magic 62767832 ("bvx2" = LZFSE)
+decompressed    : 72,712,192
+magic           : cffaedfe    (单架构 arm64，非 fat)
+sha256          : a17cd978b8c20c5a1099d2bbd5a142e5cbc80f36fc85a6676d4b7fa9ea7d6165
+byte-identical  : 与独立实现的 unwrap-kc.py 输出完全相同
+```
+
+**生成器已修**（`scripts/gen-profile.py`）：
+- 必须显式传 `--unwrapped-kernelcache PATH`
+- 不传就报错退出，并说明 `Digest` 是 384 位、属于另一个阶段
+- **不再可能**把 manifest Digest 写进这个字段
+
 **待解决：`early_security_init` 的确切地址**
 
 - 23F84 profile 用 `com.apple.driver.AppleMobileFileIntegrity=0xfffffe0008f13c80`

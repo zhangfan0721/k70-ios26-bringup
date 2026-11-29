@@ -1182,6 +1182,101 @@ OK
 
 ---
 
+## 2026-11-29 17:45 — 路线错误：不该直接调 build_uefi.py
+
+**第 7、8 次 CI 失败暴露了一个结构性错误。**
+
+### 失败链
+
+**第 7 次**（run 46248036238）：
+```
+ERROR - Invalid package path entry .../UniXNU/package
+NotADirectoryError: [Errno 2] No such file or directory: [.../UniXNU/package]
+```
+**根因**：`vermeerPkg/DeviceBuild.py:31-33`：
+```python
+WorkspaceRoot = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+PackagesPath = (
+    os.path.join(os.environ.get("UNIXNU_ROOT",
+                             os.path.join(WorkspaceRoot, "..", "UniXNU")), "package"),
+    ...
+)
+```
+
+→ 我加了「检出 UniXNU 到同级目录」的步骤，**第 8 次进了一步**。
+
+**第 8 次**（run 46248450507）：
+```
+ERROR - Failed to convert Edk2Relative Path to an Absolute Path on this system.
+ERROR - Relative Path: DarwinBootPkg/Driver/DarwinBoot.inf
+CRITICAL - Build Process Exception
+```
+
+### 真正的根因
+
+**查 `board.toml` 的 `[firmware] packages`：**
+```toml
+packages = ["{uefi}", "{uefi}/Platforms/Xiaomi", "{tree}/package", "{tree}/drivers/DarwinBoot",
+            "{edk2}", "{uefi}/Common/Mu", "{uefi}/Common/Mu_OEM_Sample",
+            "{uefi}/Silicon/Qualcomm", "{uefi}/Silicon/Silicium", "{uefi}/Silicium-ACPI",
+            "{uefi}/Silicium-ACPI/Platforms/Xiaomi", "{uefi}/Silicium-ACPI/Silicon/Qualcomm"]
+```
+
+**`{tree}/drivers/DarwinBoot` 是必需的。**
+
+**而 `UniXNU/drivers/DarwinBoot` 是 submodule**：
+```
+GET /repos/UniXNU/UniXNU/contents/drivers/DarwinBoot
+→ type: "submodule", size: 0
+```
+
+**`unixnu build firmware` 会自动把 `packages` 拼成 `PACKAGES_PATH` 传给 EDK2：**
+```python
+# scripts/unixnu/firmware.py:47
+packages = ":".join(item.format(**fields) for item in fw["packages"])
+# :57
+env = dict(os.environ, WORKSPACE=str(uefi), EDK_TOOLS_PATH=str(tools),
+           CONF_PATH=str(conf), PACKAGES_PATH=packages, ...)
+```
+
+### 结论：路线错了
+
+**我一直直接调 `build_uefi.py`，绕过了 `unixnu` 的依赖组装。**
+
+`build_uefi.py` 是 Mu-Silicium 上游的入口，它不认识 UniXNU 的 `{tree}/drivers/DarwinBoot`。
+**在这条路上继续修是徒劳的 —— patch 能打了、mono 装了、UniXNU 检出了，都还是在错路上。**
+
+### 正确路线
+
+```
+① git clone UniXNU（含全部 submodules）
+② unixnu defconfig <config> -D UniXNU-vermeer
+③ unixnu fetch                 ← 拉 drivers/DarwinBoot 等 submodule
+④ unixnu tree                  ← 组装构建树
+⑤ unixnu build firmware -D UniXNU-vermeer \
+       --uefi uefi-vermeer --edk2 Mu_Basecore
+⑥ unixnu bootimg               ← 打包 boot.img
+```
+
+**`unixnu` 的 CLI（`scripts/unixnu/cli.py`）提供这些子命令：**
+```
+defconfig / fetch / tree / build [kernel|package|firmware|prelink|userdata|all]
+bootimg / vendor_boot / ipsw / status / clean / release
+```
+
+**`--release` 尤其值得注意**：帮助说「dependencies, patches, build steps and boot image
+of the device in one run, with a manifest」—— 一条命令做完依赖、补丁、构建、打包。
+
+### 我要改的
+
+**M1 的 workflow 不能继续在 `build_uefi.py` 上打补丁，要重写成走 `unixnu`。**
+
+**但这也意味着 M1 与内核构建共享同一套依赖链**（`unixnu fetch` 要拉全部 submodule，
+包括 xnu 源码）。GPT 之前说「M1 不依赖内核」，那是指**不需要编内核**，
+但**依赖树的组装是共享的**。
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

@@ -64,7 +64,9 @@ jobs:
           git -C UniXNU checkout -q FETCH_HEAD
           test "$(git -C UniXNU rev-parse HEAD)" = "$UNIXNU_PIN" || { echo "not at pin"; exit 1; }
           # The kernel submodules are not needed for this step; only the ipsw module's deps.
-          git -C UniXNU submodule update -q --init --depth 1 drivers/DarwinBoot
+          # make-root-policies.py runs kits/VerifiedRoot/tests/check.py to build the host
+          # verifier, so that submodule is required too (it has no submodules of its own).
+          git -C UniXNU submodule update -q --init --depth 1 drivers/DarwinBoot kits/VerifiedRoot
           echo "UniXNU: $(git -C UniXNU rev-parse HEAD)"
           ls -l UniXNU/scripts/make-root-policies.py
 
@@ -105,6 +107,23 @@ jobs:
           echo "ipsw: $(ipsw version 2>&1 | head -2 | tr "\n" " ")"
           echo "aea:  $(ls -l /usr/bin/aea)"
           echo "openssl@3: $(brew --prefix openssl@3)"
+          echo
+          # kits/VerifiedRoot/tests/check.py:28 calls a bare `openssl genpkey -algorithm RSA`.
+          # macOS ships LibreSSL as /usr/bin/openssl, which does not reliably accept that, so
+          # put Homebrew's OpenSSL 3 first on PATH for the rest of the job.
+          OSSL_PREFIX=$(brew --prefix openssl@3)
+          echo "$OSSL_PREFIX/bin" >> "$GITHUB_PATH"
+          echo "PATH will start with $OSSL_PREFIX/bin"
+          export PATH="$OSSL_PREFIX/bin:$PATH"
+          echo "--- the openssl check.py will actually run ---"
+          command -v openssl
+          openssl version
+          echo "--- can it generate a 3072-bit RSA key (what check.py needs)? ---"
+          T=$(mktemp -d)
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$T/k.pem" && echo "genpkey OK"
+          openssl pkey -in "$T/k.pem" -pubout -out "$T/k.pub" && echo "pubout OK"
+          head -1 "$T/k.pub"
+          rm -rf "$T"
 
       - name: Install the 23G90 profile into UniXNU (whole directory)
         run: |

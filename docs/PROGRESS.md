@@ -746,6 +746,105 @@ patch 期望：
 
 ---
 
+### 2026-11-29 15:05 — 查实 AsmMacroLib.patch 已过时（根因确定）
+
+**做了什么**：查 `yyx2025/mu_basecore` 的 `AsmMacroLib.h` 提交历史，对比 patch 与上游改动。
+
+**发现：上游在 2026-10-22 有个提交做的事和 patch 一模一样。**
+
+提交 `701605fd50`（2026-10-22）：
+```
+[CHERRY-PICK] MdePkg: AArch64: AsmMacroLib.h: Use PE Friendly Section Syntax
+
+Clang prior to at least v23.1.4 used to merge ELF style section names
+for PE targets. However, llvm/llvm-project#199625 changed that behavior
+to only occur for MinGW. This causes newer versions of clang to not merge
+together .text sections in edk2 binaries, creating very large images.
+
+This commit changes the ASM_FUNC and ASM_FUNC_ALIGN macros to not use
+the ELF style syntax when building PE images and instead use PE style
+section syntax to ensure the sections get merged.
+```
+
+**上游 diff**（只加 `#ifdef __ELF__` 分叉）：
+```diff
+@@ -37,10 +37,19 @@
+   Name:                                           ; \
+   AARCH64_BTI(c)
+ 
++// CLANGPDB does not merge ELF style sections with .text.<name> any longer,
++// which greatly affects the binary size, so we need to name sections in a PE friendly way
++#ifdef __ELF__
+ #define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text. ## Name)
+ 
+ #define ASM_FUNC_ALIGN(Name, Align)  \
+   _ASM_FUNC_ALIGN(ASM_PFX(Name), .text. ## Name, Align)
++#else
++#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text$ ## Name)
++
++#define ASM_FUNC_ALIGN(Name, Align)  \
++  _ASM_FUNC_ALIGN(ASM_PFX(Name), .text$ ## Name, Align)
++#endif
+```
+
+**uefi-vermeer 的 patch**（无分支，强制 `.text`）：
+```diff
+-#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text. ## Name)
++#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text)
+```
+
+### 两者意图不同
+
+| 项 | 上游提交 | uefi-vermeer patch |
+|---|---|---|
+| ELF 分支 | 保留 `.text.<name>` | **无分支，一律 `.text`** |
+| PE 分支 | `.text$<name>` | （无独立分支）|
+| 目的 | 只改 PE 路径 | 强制所有情况合并成 `.text` |
+
+### patch 的第一个 blob 在仓库里查不到
+
+```
+patch 记录：index ccd834359a..439b96b168
+旧 blob ccd834359a 存在: false
+```
+
+说明 patch 是针对**更老版本**做的 diff，那条基线已经被覆盖。
+
+### 结论：这个 patch 已过时且有害
+
+**如果强行打上**（假设上下文能匹配），会变成：
+```c
+#ifdef __ELF__
+#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text)      ← 被 patch 改坏
+#else
+#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text$ ## Name)   ← 没动
+#endif
+```
+**ELF 分支变成 `.text`，PE 分支还是 `.text$<name>`——等于什么都没解决，还破坏了 ELF。**
+
+**上游的 `#else` 分支已经用 `.text$<name>` 解决了 PE 目标合并段的问题。**
+
+### 修复方案
+
+**跳过这个 patch。** 具体做法有两种：
+
+| 方案 | 做法 | 风险 |
+|---|---|---|
+| **A** | 在 workflow 里把 `Resources/MuPatches/AsmMacroLib.patch` 改名/删掉 | 脚本会因 `patch_path.is_file()` 为假而 return False → **仍然 exit(1)** |
+| **B** | 用 `sed` 从 `build_uefi.py` 的必检列表里去掉这个名字 | 需要改源码，但精确 |
+
+**所以只能选 B**（因为 `handle_git_patch` 在文件不存在时也返回 False）。
+
+**具体**：把 `build_uefi.py` 两处的 patch 列表：
+```python
+for patch_name in ["AsmMacroLib.patch", "Auth-Service.patch", "Boot-Manager.patch", "Timer.patch", "Usb-Bus.patch"]:
+```
+改成不含 `AsmMacroLib.patch`。
+
+**但要注意**：其余 4 个 patch 也要验证是否同样过时。
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

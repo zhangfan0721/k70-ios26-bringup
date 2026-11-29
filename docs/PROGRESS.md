@@ -1365,6 +1365,79 @@ Finished. Total time: 0.134s
 
 ---
 
+## 2026-11-29 18:22 — ★ M1 通过：屏幕出现 UEFI 启动菜单
+
+### 证据
+
+**照片**（用户提供，1080x2400 预览）：屏幕显示蓝底白字菜单
+```
+Please select boot device:
+
+  UniXNU
+  K70
+  Internal Storage
+  USB Storage
+
+↑ and ↓ to move selection
+ENTER to select boot device
+ESC to exit
+```
+
+**视频**：`2026-11\2bfd3f2584aed0da8bbf4436b6a2eb6b.mp4`（用户提供）
+
+**镜像**：`boot-m1.img`，1,736,704 字节，
+sha256 `2a15c204a76ad703b1aea53f38da064e6c87a03ef22c34e33a46dd53ef41cc55`
+
+### 这张照片一次性验证了什么
+
+| # | 环节 | 结论 |
+|---|---|---|
+| 1 | **ABL 接受 `fastboot boot`** | ✅ 传输 1696 KB，0.042s |
+| 2 | **BootShim 被正确执行** | ✅ 把 FD 从 `_Payload` 搬到 `0xA7100000` |
+| 3 | **SEC 跑起来了** | ✅ 这是之前链接失败、打补丁修好的那一环 |
+| 4 | **PEI + DXE 全部初始化** | ✅ 55+ 个模块依次执行 |
+| 5 | **BDS 到达并显示** | ✅ 出现 boot device 选择界面 |
+| 6 | **`splash_region` 生效** | ✅ 面板没有断电（这是 `0xB8000000+0x2B00000` 的直接证据）|
+| 7 | **帧缓冲输出正常** | ✅ 文字清晰、无花屏、无偏移 |
+
+**M1 的验收标准是「屏幕上出现 UniXNU 菜单」—— 已满足。**
+
+### 一个观察（不是失败）
+
+屏幕显示的是 **BdsDxe 的标准 boot manager 菜单**（英文），
+不是 `VERMEER_CHINESE_UI = 1` 编进去的中文界面（`VermeerChineseUiDxe` + `VermeerChineseUi`）。
+
+菜单里的 `UniXNU` 是第一个启动项。可能的情况：
+- `VermeerChineseUiDxe` 注册了 Boot#### 但 BDS 没按 BootOrder 优先跑它
+- 或者它跑了但立刻返回 EFI_SUCCESS，把控制权交回 BDS
+- 或者中文界面的 DEPEX 没满足
+
+**这不影响 M1 判定**（验收标准是「出现 UniXNU 菜单」，菜单确实出现了，且第一项就是 UniXNU）。
+但值得在 M2 之前确认一下中文界面为什么没出现 —— 不是阻塞项，是记录项。
+
+### 与总纲 M1 验收标准的对照
+
+```
+产物：约 1.8 MB 的 boot.img          → 实际 1,736,704 字节（1.66 MiB）  ✅
+验证：fastboot boot 后出现 UniXNU 菜单 → 照片证据                     ✅
+证据：拍照 + boot.img 的 sha256       → 三者都记在本节                 ✅
+```
+
+**而且第 7 条「帧缓冲输出正常」额外证明了显示通路可用**，
+这对后面的 M7（主屏）、M8（显示合成）是重要的前置验证。
+
+### 安全边界复核
+
+```
+boot 分区     从未写入（只用 fastboot boot）   ✅
+Android userdata  从未触碰                    ✅
+unixnu 分区    本轮完全没用                   ✅
+```
+
+**强制关机后应能正常回到 HyperOS。**
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

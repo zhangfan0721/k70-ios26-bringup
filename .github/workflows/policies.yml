@@ -163,7 +163,7 @@ jobs:
           # Before a single byte of the 10 GB payload is fetched: read the manifest through
           # the patched Ipw and print exactly which identity it picks, then stop unless that
           # is the Customer Erase Install for this device.
-          GITHUB_TOKEN="$GITHUB_TOKEN" python3 - <<"PY"
+          python3 - <<"PY"
           import os, sys
           sys.path.insert(0, "scripts")
           from unixnu.cli import parser

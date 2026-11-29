@@ -604,6 +604,85 @@ if component == 'NativeUfs':
 
 ---
 
+## 2026-11-29 14:35 — M1 首次尝试：两次 CI 失败，逐步修正
+
+**做了什么**：新建仓库 `zhangfan0721/k70-ios26-bringup`，推入 workflow + 文档 + dtb + profile + 15 个脚本，触发 M1 构建。
+
+### 云端仓库已建（重要）
+
+```
+https://github.com/zhangfan0721/k70-ios26-bringup
+
+.github/workflows/m1-uefi-boot.yml              8.2 KB
+board/vermeer.dtb                             789.8 KB
+profiles/os/ios-26.6.2-23G90-iphone18,3/profile.toml  5.1 KB
+docs/PROJECT.md                                25.5 KB
+docs/PROGRESS.md                               22.5 KB
+docs/ref/*.md                                 62.3 KB  （5 份）
+scripts/*.py|*.sh                             32.8 KB  （15 个）
+README.md + .gitignore
+```
+
+**本地与云端已核对一致**（PROJECT.md / PROGRESS.md 大小相同）。
+
+### CI 第 1 次失败：缺 `llvm-objcopy`
+
+**证据**（run 46233558652）：
+```
+clang --target=aarch64-linux-gnu -c BootShim.S -o BootShim.elf ...
+llvm-objcopy -O binary BootShim.elf BootShim.bin
+make: llvm-objcopy: No such file or directory
+make: *** [Makefile:10: BootShim.bin] Error 127
+```
+
+**根因**：装了 `gcc-aarch64-linux-gnu` 但没装 LLVM 工具。`BootShim/Makefile` 里用的是 `clang` + `llvm-objcopy`。
+
+**修复**：apt 加 `clang llvm lld` + 软链兜底（若只有 `llvm-objcopy-18`）。
+
+### CI 第 2 次失败：缺 `mono`，NuGet 拉不到 `mu_nasm`
+
+**证据**（run 46233975963）：
+```
+clang --target=aarch64-linux-gnu -c BootShim.S -o BootShim.elf   ✅
+llvm-objcopy -O binary BootShim.elf BootShim.bin                 ✅
+
+子模块全部解析成功：
+  Binaries / Common/Mu / Common/Mu_OEM_Sample / Mu_Basecore / Silicium-ACPI / openssl   ✅
+
+ERROR - Mono is required to run NuGet on non-Windows platforms but was not found on the PATH
+WARNING - [SDE] Failed to fetch NugetDependency: mu_nasm@20016.1.1
+ERROR - We were unable to successfully update 1 dependencies in environment
+build_uefi.py exit=1
+```
+
+**根因**：EDK2 的 Stuart 构建系统在 Linux 上要用 NuGet 拉 `mu_nasm` 依赖，而 NuGet 需要 Mono。
+
+**修复**：apt 加 `mono-complete nuget`。
+
+### 进展总结（这两次失败其实是好消息）
+
+| 检查项 | 状态 |
+|---|---|
+| 仓库 checkout | ✅ |
+| uefi-vermeer 及全部子模块 | ✅（6 个全拉下来）|
+| EDK2 工具链 | ✅ |
+| **BootShim 编译** | ✅（`clang` + `llvm-objcopy` 都跑通）|
+| **EDK2 依赖解析** | ⚠️ 差 `mu_nasm`（需 Mono）|
+| vermeer 固件编译 | ⏳ 未到达 |
+| boot.img 打包 | ⏳ 未到达 |
+
+**说明整个构建链的路子是通的，只是缺系统包。**
+
+### M1 的过关标准（不变）
+
+```
+产物：约 1.8 MB 的 boot.img
+验证：fastboot boot 后屏幕上出现 UniXNU 中文菜单
+证据：拍照 + boot.img 的 sha256
+```
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

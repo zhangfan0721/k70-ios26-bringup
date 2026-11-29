@@ -27,7 +27,13 @@
 ["kernel"."prelink"]
 "tool" = "kits/XnuPrelink/emit_prelink.py"
 "kernel" = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf"
-"kernelcache_sha256" = "0b5988ef0e2042b45b07114b2d3ea9309e4b0aa8045ba917c5d4914f242dddc2bc86232bd4b16e2420e5684292042886"
+# kernelcache_sha256 is the SHA-256 of the DECOMPRESSED arm64 Mach-O that
+# UnixXNU writes to out/ipsw/kernelcache.decompressed (scripts/unixnu/ipsw.py:
+# im4p_payload -> lzfse -decode -> arm64 slice -> 0xcffaedfe). It is NOT one of:
+#   - the IM4P container  kernelcache.release.v57       sha256 ca27ef86c6153f2d...
+#   - the BuildManifest Digest (SHA-384, not SHA-256)    sha384 0b5988ef0e2042b4...
+# Three different digests for the same component at three different stages.
+"kernelcache_sha256" = "a17cd978b8c20c5a1099d2bbd5a142e5cbc80f36fc85a6676d4b7fa9ea7d6165"
 "slide" = "-0x1000000"
 # AMFI start is a null __realmain trampoline in 23F84; the kernel patch calls this original entry instead.
 # TODO(unconfirmed): AMFI early security initializer address for 23G90 has not been

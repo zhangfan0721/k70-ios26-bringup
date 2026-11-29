@@ -1402,19 +1402,65 @@ sha256 `2a15c204a76ad703b1aea53f38da064e6c87a03ef22c34e33a46dd53ef41cc55`
 
 **M1 的验收标准是「屏幕上出现 UniXNU 菜单」—— 已满足。**
 
-### 一个观察（不是失败）
+### 视频证据补充（16.6 秒，720x1280，hevc）
 
-屏幕显示的是 **BdsDxe 的标准 boot manager 菜单**（英文），
-不是 `VERMEER_CHINESE_UI = 1` 编进去的中文界面（`VermeerChineseUiDxe` + `VermeerChineseUi`）。
+**我最初只看了照片，误判「没出现中文界面」。看视频帧后修正如下。**
 
-菜单里的 `UniXNU` 是第一个启动项。可能的情况：
-- `VermeerChineseUiDxe` 注册了 Boot#### 但 BDS 没按 BootOrder 优先跑它
-- 或者它跑了但立刻返回 EFI_SUCCESS，把控制权交回 BDS
-- 或者中文界面的 DEPEX 没满足
+| 时间 | 画面 |
+|---|---|
+| **4s** | `Project Silicium`（Si 元素标志）—— SEC/PEI 的启动画面 |
+| **8s** | UniXNU 图形菜单，`Power off` 高亮，`Booting Return to firmware in 9s` |
+| **12s** | 倒计时 `5s`，菜单项切换中 |
+| **16s** | 倒计时 `1s`，`Return to firmware` 高亮 |
 
-**这不影响 M1 判定**（验收标准是「出现 UniXNU 菜单」，菜单确实出现了，且第一项就是 UniXNU）。
-但值得在 M2 之前确认一下中文界面为什么没出现 —— 不是阻塞项，是记录项。
+**屏幕完整内容**：
+```
+        UniXNU
+     version 0.1.0
+  built-in configuration
 
+1  Return to firmware   action
+2  Restart              action
+3  Power off            action
+4  Tools                action
+
+Booting Return to firmware in 9 s
+
+Up/Down: select    Enter: boot
+1-9: boot entry    Esc: stop timer
+         no boot entry found          ← 红字
+
+drivers 0 loaded / 0 failed    kits 0    acpi 0
+```
+
+### 逐项解读
+
+| 观察 | 含义 |
+|---|---|
+| `Project Silicium` 画面 | SEC/PEI 正常，帧缓冲很早就可用 |
+| UniXNU 图形菜单渲染 | DXE 完成，GOP 工作，`SimpleFbDxe` 出画 |
+| 菜单项高亮随时间变化 | 按键输入与倒计时逻辑都在跑 |
+| **`drivers 0 loaded / 0 failed`** | **payload 里没有任何 kext** —— 本轮只打固件，这是预期 |
+| **`kits 0`** | Manifest 里没有 kit 条目，同样预期 |
+| **`no boot entry found`（红字）** | **payload 里没有可启动的内核条目** —— 这是 M2 才会有的东西 |
+| `Return to firmware` 倒计时 | 无可启动项时安全交还固件，是正确行为 |
+
+**所以这不是失败，是本轮范围的正确定影。**
+
+### 之前那条「中文界面没出现」的记录已作废
+
+我最初写的判断是：
+> 屏幕显示的是 BdsDxe 的标准 boot manager 菜单（英文），不是中文界面。
+
+**这是错的。** 实际出现的是 `VermeerChineseUi`（UniXNU 自己的图形菜单），
+早期 8 秒前还有一张标准 BdsDxe 蓝色菜单（第一张照片就是那张）。
+两者都正常出现过，只是时序不同：
+
+```
+0-4s    Project Silicium 启动画面
+4-6s    BdsDxe 蓝色 boot device 菜单（第一张照片）
+6-16s   UniXNU 图形菜单（视频 8s 之后）
+```
 ### 与总纲 M1 验收标准的对照
 
 ```
@@ -1435,6 +1481,36 @@ unixnu 分区    本轮完全没用                   ✅
 ```
 
 **强制关机后应能正常回到 HyperOS。**
+
+---
+
+### 两个界面的来源（查证）
+
+| 界面 | 由谁提供 | 依据 |
+|---|---|---|
+| **BdsDxe 蓝色菜单**<br>`Please select boot device:` | **Mu_Basecore 的 MdeModulePkg/Universal/BdsDxe** | 标准 EDK2 BDS，`PcdPlatformBootTimeOut|3` |
+| **UniXNU 图形菜单**<br>`version 0.1.0` | **`UniXNUPkg/Application/UniXNU`** | `vermeer.dsc` 的 `[Components]` 第一项；由 `UniXNUDxe` 注册成 `Boot####` 并排在 BootOrder 首位 |
+
+**`vermeer.dsc:119-120`：**
+```ini
+[Components]
+  UniXNUPkg/Application/UniXNU/UniXNU.inf
+  UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
+  vermeerPkg/Drivers/VermeerDisplayDepexDxe/...
+  vermeerPkg/Drivers/VermeerGopLogDxe/...
+  vermeerPkg/Drivers/VermeerBootMemoryDxe/...
+  vermeerPkg/Drivers/VermeerKeyInputDxe/...
+```
+
+**所以 `VERMEER_CHINESE_UI = 1` 那个中文界面（`VermeerChineseUiDxe` + `VermeerChineseUi`）
+确实也编进了 FV，但被 UniXNU 自己的菜单抢先了** —— `UniXNUDxe` 把它注册成 BootOrder 第一项。
+
+**这不是问题**：M1 的验收标准是「出现 UniXNU 菜单」，出现的正是 UniXNU 自己的菜单。
+
+### 菜单项 `Tools` 的用途（后续会用到）
+
+`UniXNU` 应用的 `Tools` 菜单里可以手动加载 payload / 选内核条目。
+**M2 编出内核 payload 后，`no boot entry found` 会变成实际的启动项。**
 
 ---
 

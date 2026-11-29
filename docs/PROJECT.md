@@ -21,7 +21,7 @@
 
 | # | 里程碑 | 验收标准 | 依赖 |
 |---|---|---|---|
-| **M1** | UEFI 菜单 | 屏幕上出现 UniXNU 菜单；`boot.img` 的主机侧读回校验通过 | — |
+| **M1** ✅ | UEFI 菜单 | 屏幕上出现 UniXNU 菜单；`boot.img` 的主机侧读回校验通过 | 已完成 2026-11-29 |
 | **M2** | 内核启动 | XNU 日志滚动，页粒度确认 | M1 |
 | **M3** | 存储识别 | 控制器/LUN 可读、GPT 匹配、清单可读 | M2 |
 | **M4** | 根盘发布 | **发布所需**的检查通过（窗口/策略/块按读验证），介质按 UUID 发布 | M3 |
@@ -50,11 +50,27 @@
 ### 0.3 当前所处的里程碑
 
 ```
-现在：M0（框架已定，资源未就绪）
-下一个：M1（UEFI 菜单）
+已完成：M1（UEFI 菜单）
+现在：   M2 准备（自建 XNU 内核）
 ```
 
-**M1 的目标产物**：约 1.8 MB 的 `boot.img`，只用 `fastboot boot`，不写任何分区。
+**M1 的完成证据**（2026-11-29）：
+
+| 项 | 值 |
+|---|---|
+| `boot.img` | 1,736,704 字节 |
+| sha256 | `2a15c204a76ad703b1aea53f38da064e6c87a03ef22c34e33a46dd53ef41cc55` |
+| 固件卷 | 3,145,728 字节（`0x300000`）|
+| 屏幕 | `Project Silicium` 启动画面 → UniXNU 图形菜单（`version 0.1.0`）|
+| 菜单项 | Return to firmware / Restart / Power off / Tools |
+| 状态行 | `drivers 0 loaded / 0 failed    kits 0    acpi 0` |
+| 提示 | `no boot entry found`（红字，**预期**：本轮只打固件，未放内核 payload）|
+
+**M1 一次性验证的环节**：ABL 接受 `fastboot boot` → BootShim 搬运 FD 到 `0xA7100000` →
+SEC（打过 DebugLib 补丁的那一环）→ PEI → DXE → BDS → `splash_region` 生效（面板未断电）→
+帧缓冲输出（文字清晰、无花屏）。
+
+**额外收益**：显示通路可用，这是 M7（主屏）、M8（显示合成）的前置验证。
 
 ### 0.4 关于「先做到哪里」的说法
 

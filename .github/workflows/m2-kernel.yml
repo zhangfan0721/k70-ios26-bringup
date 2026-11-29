@@ -442,6 +442,9 @@ jobs:
             out/**/kernel.macho
             out/**/boot/*.img
             out/**/logs/*.log
+            out/**/.prelink*.json
+            out/**/kernel.failed.json
+            out/**/kernel*.json
           if-no-files-found: warn
           retention-days: 14
 

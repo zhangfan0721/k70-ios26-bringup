@@ -300,63 +300,76 @@ jobs:
             exit "$RC"
           fi
 
-      - name: Harvest the generated parser/lexer from the tree the build created
+      - name: Harvest the generated parser/lexer and reproduce the failure
         if: always()
         shell: bash {0}
         run: |
           set +e
           cd UniXNU
-          # `unixnu build kernel` assembles the tree itself and leaves it behind even after a
-          # failed installhdrs, so this runs after the build and takes the real generated files
-          # rather than regenerating them in a directory without the right headers.
-          TREE=$(find out -maxdepth 5 -type d -name ".cache" -print -quit 2>/dev/null)
-          echo "cache dir: ${TREE:-<none>}"
-          [ -n "$TREE" ] || { echo "no tree cache"; exit 0; }
-          XNUW=$(dirname "$TREE")/.cache/xnu-work
-          echo "xnu-work: $XNUW"
-          ls -d "$XNUW" 2>/dev/null || { echo "no xnu-work"; exit 0; }
-          CFG=$(find "$XNUW" -maxdepth 4 -type d -path "*SETUP/config" | head -1)
-          echo "SETUP/config: ${CFG:-<none>}"
-          [ -n "$CFG" ] || exit 0
+          # make runs installhdrs with OBJROOT="$ROOT/build/xnu/obj", so the host tools are
+          # built into the object tree, not beside their sources. Take the real generated
+          # files from there and rebuild them here so the first compiler error is visible.
+          echo "=== where the host objects went ==="
+          find out -maxdepth 8 -type d -name "SETUP" 2>/dev/null | head -5
+          OBJDIRS=$(find out -maxdepth 10 -type d -path "*SETUP/config*" 2>/dev/null | head -5)
+          echo "$OBJDIRS"
           echo
-          echo "=== what the build left in SETUP/config ==="
-          ls -l "$CFG"
+          echo "=== machine and generators ==="
+          sw_vers -productVersion; uname -m
+          xcrun -sdk macosx -find flex;  "$(xcrun -sdk macosx -find flex)"  --version 2>&1 | head -1
+          xcrun -sdk macosx -find gm4;   "$(xcrun -sdk macosx -find gm4)"   --version 2>&1 | head -1
+          xcrun -sdk macosx -find bison; "$(xcrun -sdk macosx -find bison)" --version 2>&1 | head -1
           echo
-          echo "=== machine ==="
-          uname -a
-          xcrun -sdk macosx -find flex; "$(xcrun -sdk macosx -find flex)" --version 2>&1 | head -1
-          xcrun -sdk macosx -find gm4;  "$(xcrun -sdk macosx -find gm4)"  --version 2>&1 | head -1
-          xcrun -sdk macosx -find bison;"$(xcrun -sdk macosx -find bison)" --version 2>&1 | head -1
-          unifdef -V 2>&1 | head -2
-          echo
-          for f in parser.h parser.c lexer.yy.c lexer.yy.h; do
-            if [ -f "$CFG/$f" ]; then
-              cp "$CFG/$f" "$GITHUB_WORKSPACE/gen-$f" 2>/dev/null && echo "saved gen-$f ($(wc -c < "$CFG/$f") bytes)"
-            else
-              echo "missing $f"
-            fi
+          # Harvest whatever the build left behind.
+          for d in $OBJDIRS; do
+            echo "--- $d ---"
+            ls -l "$d" 2>/dev/null | head -20
+            for f in parser.h parser.c lexer.yy.c lexer.yy.h; do
+              [ -f "$d/$f" ] && cp "$d/$f" "$GITHUB_WORKSPACE/gen-$f" && echo "  saved gen-$f"
+            done
           done
           echo
-          # If lexer.yy.c exists, show the region the compiler complains about plus what
-          # precedes it, and dump parser.h so the YYSTYPE definition can be checked.
-          if [ -f "$CFG/lexer.yy.c" ]; then
-            echo "=== lexer.yy.c: where yylex() ends and the first complaint starts ==="
-            grep -n "^yylex" "$CFG/lexer.yy.c" | head
-            grep -n "^YY_DECL" "$CFG/lexer.yy.c" | head
-            echo "--- 1290..1320 ---"; sed -n "1290,1320p" "$CFG/lexer.yy.c"
-            echo "--- the first error line the build reported ---"
-            FIRSTERR=$(grep -m1 -n "lexer.yy.c:.*error:" /tmp/kernel.log 2>/dev/null)
-            echo "${FIRSTERR:-<not in kernel.log>}"
-          fi
-          if [ -f "$CFG/parser.h" ]; then
-            echo "=== parser.h: the YYSTYPE definition ==="
-            grep -n -A12 "union" "$CFG/parser.h" | head -30
-          fi
+          # Reproduce in a clean directory using the real sources and the real generators.
+          SRC=$(find out -maxdepth 8 -type d -path "*xnu-work/SETUP/config" 2>/dev/null | head -1)
+          echo "sources: ${SRC:-<none>}"
+          [ -n "$SRC" ] || { echo "no xnu sources"; exit 0; }
+          W="$GITHUB_WORKSPACE/repro"; rm -rf "$W"; mkdir -p "$W"
+          cp "$SRC"/* "$W"/ 2>/dev/null
+          cd "$W"
+          BISONBIN=$(xcrun -sdk macosx -find bison)
+          FLEXBIN=$(xcrun -sdk macosx -find flex)
+          M4BIN=$(xcrun -sdk macosx -find gm4)
           echo
-          echo "=== the full bootstrap log head (first real compiler error) ==="
-          LOG=$(find out -name "kernel-bootstrap.log" | head -1)
-          echo "log: ${LOG:-<none>}"
-          [ -n "$LOG" ] && grep -n -B2 -A6 "error:" "$LOG" | head -60
+          echo "=== bison (produces parser.c and parser.h) ==="
+          "$BISONBIN" -y -d -d -o parser.c parser.y > bison.log 2>&1; echo "exit=$?"
+          cat bison.log | head -10
+          ls -l parser.c parser.h 2>/dev/null
+          echo
+          echo "=== flex (M4=$M4BIN) ==="
+          env M4="$M4BIN" "$FLEXBIN" --header-file=lexer.yy.h -o lexer.yy.c lexer.l > flex.log 2>&1; echo "exit=$?"
+          cat flex.log | head -10
+          ls -l lexer.yy.c lexer.yy.h 2>/dev/null
+          echo
+          echo "=== compile exactly as SETUP/config/Makefile does ==="
+          SDKP=$(xcrun -sdk macosx --show-sdk-path)
+          xcrun clang -isysroot "$SDKP" -mmacosx-version-min=26.0 -g -O0 -I. -Wall \
+              -DYY_NO_INPUT -c -o lexer.yy.o lexer.yy.c > cc.log 2>&1
+          echo "exit=$?"
+          echo "--- FIRST 8 errors ---"
+          grep -n "error:" cc.log | head -8
+          echo "--- 20 lines before the first error ---"
+          FIRST=$(grep -m1 -n "error:" cc.log | cut -d: -f1)
+          if [ -n "$FIRST" ]; then sed -n "$((FIRST>20?FIRST-20:1)),$((FIRST+3))p" lexer.yy.c; fi
+          echo
+          echo "=== parser.h union (the YYSTYPE definition) ==="
+          grep -n -A10 "union" parser.h 2>/dev/null | head -20
+          echo
+          echo "=== does yylex() come before the complaint ==="
+          grep -n "^yylex\|^YY_DECL\|^static.*yylex" lexer.yy.c | head
+          echo
+          for f in parser.c parser.h lexer.yy.c lexer.yy.h bison.log flex.log cc.log; do
+            [ -f "$f" ] && cp "$f" "$GITHUB_WORKSPACE/gen-$f"
+          done
           exit 0
 
       - name: Report the kernel artefacts
@@ -394,10 +407,7 @@ jobs:
             /tmp/kernel.log
             /tmp/payload.log
             /tmp/bootimg.log
-            gen-parser.h
-            gen-parser.c
-            gen-lexer.yy.c
-            gen-lexer.yy.h
+            gen-*
             out/**/kernel.macho
             out/**/boot/*.img
             out/**/logs/*.log

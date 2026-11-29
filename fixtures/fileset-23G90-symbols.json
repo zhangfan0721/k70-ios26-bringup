@@ -10,6 +10,13 @@
    "original_sha256": "5e7cd767ead159e8dc3f3fb9bb32caaf817f9efff63cc3096689e48d09f20e1d",
    "native_symbol": "_kprintf",
    "evidence": "pe_kprintf.c kprintf. Disassembly of the pinned donor range matches xnu-12377.121.6 pexpert/arm/pe_kprintf.c:99-158 step by step: the two-byte enable check, the two vararg copies, caller saving, disable-interrupts/restore then re-disable on lock contention, the cached CPU number, formatted output through PE_kputc, interrupt restore after unlock, and both paths converging on os_log_with_args. Not PCIe-specific. Native has exactly one _kprintf at 0xfffffff007b52108 (nm -gU over native_sha256 44e6d9d1...); the reference kernel has exactly one at 0xfffffff007976988. 798 of the 1191 unresolved sites in the strict prelink point at this entry."
+  },
+  {
+   "original": "0xfffffe000a785e3c",
+   "original_size": 144,
+   "original_sha256": "6bd22dca7970d6b146c68c40b5cace77f6770ffcd7c79eeb528c29b47e838bd8",
+   "native_symbol": "_vm_kernel_addrhide",
+   "evidence": "osfmk/vm/vm_kern.c:3586 vm_kernel_addrhide. Disassembly of the pinned donor range (144 bytes, __TEXT_EXEC::__text, next start 0xfffffe000a785ecc) matches the RELEASE arm of osfmk/mach/vm_param.h:398: VM_KERNEL_IS_SLID(addr) ? __DO_UNSLIDE(addr) : 0, with the single 'MOV X0,#0' at +0x74. The DEVELOPMENT native kernel originally took the internal arm (vm_param.h:396) and returned the stripped pointer instead of NULL, so a donor kext calling this would read a non-NULL value where the contract says zero. patches/xnu/zzz-addrhide-release-semantics.patch in this profile makes only this entry point keep the RELEASE semantics; the native kernel now emits 'str xzr, [x1]' on that path. Native has exactly one _vm_kernel_addrhide. 50 unresolved sites point here: 34 from com.apple.iokit.IOGPUFamily and 16 from com.apple.iokit.IOSurface."
   }
  ]
 }

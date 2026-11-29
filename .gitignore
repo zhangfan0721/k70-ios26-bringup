@@ -1,0 +1,16 @@
+# decrypted images (too large, reproduce locally from the IPSW)
+ipsw/
+ipsw-out/
+*.dmg
+*.ipsw
+*.aea
+
+# build output
+out/
+Build/
+*.img
+
+# local helpers
+liblzfse-local/
+*.log
+*.tar.gz

@@ -1,72 +1,73 @@
 name: k70-ios26-uefi-boot
 
-# M1: build a ~1.8 MB boot.img that only carries BootShim + the vermeer UEFI
-# firmware volume + the board DTB. `fastboot boot` it; the screen must show the
-# UniXNU / vermeer Chinese menu. Nothing is written to any partition.
+# M1: build a ~1.8 MB boot.img that carries only BootShim + the vermeer UEFI
+# firmware volume + the board DTB, then `fastboot boot` it. The screen must show
+# the Chinese menu. Nothing is written to any partition.
 #
-# Structure (docs/README-vermeer-zh.md):
-#   boot.img = { kernel = gzip(BootShim.bin + SILICIUM_UEFI.fd) + vermeer.dtb,
-#                ramdisk = empty }
+# The build goes THROUGH unixnu, not around it. vermeerPkg/DeviceBuild.py only
+# knows about ../UniXNU/package, but board.toml [firmware] packages additionally
+# needs {tree}/package and {tree}/drivers/DarwinBoot (a submodule of UniXNU).
+# scripts/unixnu/firmware.py turns that list into PACKAGES_PATH, so calling
+# build_uefi.py directly can never assemble a working workspace.
 #
-# Six packer assertions to satisfy:
-#   shim ARM64 header text_offset == 0xA7100000, image_size == 192 + 0x300000
-#   _Payload offset == shim length
-#   gzip round-trip byte-identical to (shim + FD)
-#   trailing dtb == input dtb (in unused_data)
-#   boot.hdr: kernel_addr 0x8000, tags 0x1e00000, page 4096, v0, ramdisk 0
-#   FD size exactly 0x300000
+# REFERENCES["firmware"] == ("edk2",) in scripts/unixnu/cli.py, so this job
+# fetches edk2 and nothing else -- no xnu, no Apple sources.
 
 on:
   workflow_dispatch:
+
+env:
+  # Pinned so an upstream move shows up as a change here, not as a mystery failure.
+  UNIXNU_PIN:     95ad78129203442c3c14c02336303adbddf8d0a3
+  BOARD_PIN:      2b350fb0ed773978e59f5fceb595ca0edf93648a
+  UEFI_PIN:       ae57e93f0eb6b556f1bb964ffb12f0e78aaaf33c
+  BASECORE_PIN:   9b12862efbebdd3d9263843e0b056caa2b8193da
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - name: Checkout this repository (for board/vermeer.dtb)
+      - name: Checkout this repository (board/vermeer.dtb)
         uses: actions/checkout@v4
 
-      - name: Checkout uefi-vermeer (branch vermeer, with submodules)
+      - name: Checkout UniXNU at a pinned commit, with submodules
         run: |
           set -euo pipefail
-          # Pinned, not "the vermeer branch": a moving branch would turn an
-          # upstream change into an apparent regression of this project.
-          UEFI_PIN=ae57e93f0eb6b556f1bb964ffb12f0e78aaaf33c
-          BASECORE_PIN=9b12862efbebdd3d9263843e0b056caa2b8193da
-          git init -q uefi-vermeer
-          cd uefi-vermeer
-          git remote add origin https://github.com/yyx2025/uefi-vermeer.git
-          git fetch -q --depth 1 origin "$UEFI_PIN"
-          git checkout -q FETCH_HEAD
-          git submodule update --init --recursive --depth 1
-          echo "uefi-vermeer HEAD: $(git rev-parse HEAD)"
-          test "$(git rev-parse HEAD)" = "$UEFI_PIN" || { echo "not at the pin"; exit 1; }
-          echo "Mu_Basecore HEAD:  $(git -C Mu_Basecore rev-parse HEAD)"
-          test "$(git -C Mu_Basecore rev-parse HEAD)" = "$BASECORE_PIN" || { echo "Basecore moved"; exit 1; }
-          du -sh .
-          ls Platforms/Xiaomi/vermeerPkg
-
-      - name: Checkout UniXNU (vermeerPkg expects ../UniXNU/package)
-        run: |
-          set -euo pipefail
-          # vermeerPkg/DeviceBuild.py:33 defaults the package root to
-          #   $UNIXNU_ROOT (default: $WorkspaceRoot/../UniXNU) + /package
-          # so UniXNU has to sit beside uefi-vermeer in the workspace.
-          UNIXNU_PIN=95ad78129203442c3c14c02336303adbddf8d0a3
           git init -q UniXNU
-          cd UniXNU
-          git remote add origin https://github.com/UniXNU/UniXNU.git
-          git fetch -q --depth 1 origin "$UNIXNU_PIN"
-          git checkout -q FETCH_HEAD
-          echo "UniXNU HEAD: $(git rev-parse HEAD)"
-          test "$(git rev-parse HEAD)" = "$UNIXNU_PIN" || { echo "not at the pin"; exit 1; }
-          cd ..
-          ls -d UniXNU/package UniXNU/kits UniXNU/scripts
-          echo "UNIXNU_ROOT=$PWD/UniXNU"
-          echo "UNIXNU_ROOT=$PWD/UniXNU" >> "$GITHUB_ENV"
+          git -C UniXNU remote add origin https://github.com/UniXNU/UniXNU.git
+          git -C UniXNU fetch -q --depth 1 origin "$UNIXNU_PIN"
+          git -C UniXNU checkout -q FETCH_HEAD
+          test "$(git -C UniXNU rev-parse HEAD)" = "$UNIXNU_PIN" || { echo "UniXNU not at pin"; exit 1; }
+          git -C UniXNU submodule update -q --init --recursive --depth 1
+          echo "UniXNU HEAD: $(git -C UniXNU rev-parse HEAD)"
+          ls -d UniXNU/package UniXNU/drivers UniXNU/scripts UniXNU/profiles
+          echo "DarwinBoot submodule: $(git -C UniXNU/drivers/DarwinBoot rev-parse HEAD 2>/dev/null || echo MISSING)"
 
-      - name: Install EDK2 toolchain
+      - name: Checkout the board repository beside it
+        run: |
+          set -euo pipefail
+          # board.toml [package] unixnu = "../UniXNU", so the two must be siblings.
+          git init -q UniXNU-vermeer
+          git -C UniXNU-vermeer remote add origin https://github.com/qusno1/UniXNU-vermeer.git
+          git -C UniXNU-vermeer fetch -q --depth 1 origin "$BOARD_PIN"
+          git -C UniXNU-vermeer checkout -q FETCH_HEAD
+          test "$(git -C UniXNU-vermeer rev-parse HEAD)" = "$BOARD_PIN" || { echo "board not at pin"; exit 1; }
+          ls UniXNU-vermeer
+
+      - name: Checkout uefi-vermeer at a pinned commit
+        run: |
+          set -euo pipefail
+          git init -q uefi-vermeer
+          git -C uefi-vermeer remote add origin https://github.com/yyx2025/uefi-vermeer.git
+          git -C uefi-vermeer fetch -q --depth 1 origin "$UEFI_PIN"
+          git -C uefi-vermeer checkout -q FETCH_HEAD
+          test "$(git -C uefi-vermeer rev-parse HEAD)" = "$UEFI_PIN" || { echo "uefi not at pin"; exit 1; }
+          git -C uefi-vermeer submodule update -q --init --recursive --depth 1
+          test "$(git -C uefi-vermeer/Mu_Basecore rev-parse HEAD)" = "$BASECORE_PIN" || { echo "Basecore moved"; exit 1; }
+          echo "uefi-vermeer HEAD: $(git -C uefi-vermeer rev-parse HEAD)"
+
+      - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -74,134 +75,140 @@ jobs:
             build-essential uuid-dev iasl nasm python3 python3-pip \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
             acpica-tools device-tree-compiler \
-            clang llvm lld \
-            mono-complete
-          cd uefi-vermeer
-          python3 -m pip install --break-system-packages -r pip-requirements.txt || \
-          python3 -m pip install -r pip-requirements.txt
-          echo "--- toolchain check ---"
-          which clang clang-18 clang-19 llvm-objcopy llvm-objcopy-18 llvm-objcopy-19 2>/dev/null || true
-          # BootShim/Makefile calls bare "llvm-objcopy"; provide it if only the
-          # versioned binary exists.
+            clang llvm lld mono-complete
+          python3 -m pip install --break-system-packages -r uefi-vermeer/pip-requirements.txt || \
+          python3 -m pip install -r uefi-vermeer/pip-requirements.txt
+          echo "--- toolchain ---"
+          command -v clang llvm-objcopy lld-link iasl nasm mono || true
           if ! command -v llvm-objcopy >/dev/null 2>&1; then
-            for cand in llvm-objcopy-19 llvm-objcopy-18 llvm-objcopy-17; do
-              if command -v "$cand" >/dev/null 2>&1; then
-                sudo ln -sf "$(command -v "$cand")" /usr/local/bin/llvm-objcopy
-                echo "symlinked $cand -> llvm-objcopy"
-                break
+            for c in llvm-objcopy-19 llvm-objcopy-18 llvm-objcopy-17; do
+              if command -v "$c" >/dev/null 2>&1; then
+                sudo ln -sf "$(command -v "$c")" /usr/local/bin/llvm-objcopy; break
               fi
             done
           fi
-          command -v llvm-objcopy && llvm-objcopy --version | head -1
-          echo "--- nuget/mono check (EDK2 needs it on Linux) ---"
-          mono --version 2>/dev/null | head -2 || echo "mono missing"
           if ! command -v nuget >/dev/null 2>&1; then
-            # mono-complete ships the assembly but not always the shim;
-            # write one so stuart can find it.
-            NUGET_DLL=$(find /usr/lib/mono -name "nuget.exe" 2>/dev/null | head -1)
-            if [ -n "$NUGET_DLL" ]; then
-              printf '#!/bin/sh\nexec mono %s "$@"\n' "$NUGET_DLL" | sudo tee /usr/local/bin/nuget >/dev/null
+            N=$(find /usr/lib/mono -name nuget.exe 2>/dev/null | head -1)
+            if [ -n "$N" ]; then
+              printf '#!/bin/sh\nexec mono %s "$@"\n' "$N" | sudo tee /usr/local/bin/nuget >/dev/null
               sudo chmod +x /usr/local/bin/nuget
-              echo "wrote nuget shim -> $NUGET_DLL"
-            else
-              echo "no nuget.exe under /usr/lib/mono"
             fi
           fi
-          which nuget && nuget help 2>&1 | head -3 || echo "(nuget still missing)"
+          command -v llvm-objcopy && llvm-objcopy --version | head -1
+          command -v nuget || echo "(nuget absent; EDK2 may still resolve)"
 
-      - name: Verify Mu_Basecore patch baselines, then retire the obsolete one
+      - name: Report what the tool sees (before building)
         run: |
           set -uo pipefail
-          cd uefi-vermeer/Mu_Basecore
-          echo "=== Mu_Basecore HEAD ==="
-          git rev-parse HEAD
-          echo
-          echo "=== which patches still apply? ==="
-          FAILED=""
-          for p in AsmMacroLib Auth-Service Boot-Manager Timer Usb-Bus; do
-            PATCH="../../uefi-vermeer/Resources/MuPatches/${p}.patch"
-            [ -f "$PATCH" ] || { echo "  ${p}: patch file missing"; continue; }
-            if git apply --check "$PATCH" 2>/tmp/e; then
-              echo "  ${p}: applies cleanly"
-            elif git apply --check -R "$PATCH" 2>/dev/null; then
-              echo "  ${p}: ALREADY APPLIED"
-            else
-              echo "  ${p}: DOES NOT APPLY"
-              sed "s/^/      /" /tmp/e | head -4
-              FAILED="$FAILED $p"
-            fi
-          done
-          echo
-          echo "failing patches:$FAILED"
-          cd ../..
+          cd UniXNU
+          ./unixnu status -D ../UniXNU-vermeer 2>&1 | head -40 || true
 
-          # AsmMacroLib.patch targets a Mu_Basecore predating upstream commit
-          # 701605fd50 (2026-10-22, "Use PE Friendly Section Syntax"). That commit
-          # gave PE targets `.text$<name>`, which is exactly the segment merging the
-          # patch was added for, so the patch is not just unappliable -- it is obsolete.
-          # build_uefi.py exits 1 on any failing patch and handle_git_patch() also
-          # returns False for a missing file, so the name must leave its two lists.
-          bash scripts/retire-obsolete-patches.sh uefi-vermeer
-
-      - name: Build vermeer UEFI firmware
+      - name: Select the board configuration
         run: |
           set -euo pipefail
-          cd uefi-vermeer
+          cd UniXNU
+          ./unixnu defconfig vermeer_defconfig -D ../UniXNU-vermeer
+          ls -l out/vermeer/*.config 2>/dev/null || find out -name "*.config" | head -5
+
+      - name: Assemble the tree (fetches edk2 only for the firmware step)
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          ./unixnu tree -D ../UniXNU-vermeer 2>&1 | tail -30
+          echo "--- tree ---"
+          ls -d out/vermeer 2>/dev/null; ls out/vermeer 2>/dev/null | head -20
+
+      - name: Build the vermeer firmware through unixnu
+        run: |
           set +e
-          python3 build_uefi.py -d vermeer -r RELEASE -c 2>&1 | tee /tmp/uefi-build.log
+          cd UniXNU
+          ./unixnu build firmware -D ../UniXNU-vermeer \
+              --uefi ../uefi-vermeer \
+              --edk2 ../uefi-vermeer/Mu_Basecore \
+              --target RELEASE 2>&1 | tee /tmp/firmware.log
           RC=${PIPESTATUS[0]}
-          echo "build_uefi.py exit=$RC"
+          echo "unixnu build firmware exit=$RC"
           if [ "$RC" -ne 0 ]; then
-            echo "--- last 60 lines ---"
-            tail -60 /tmp/uefi-build.log
+            echo "--- last 80 lines ---"
+            tail -80 /tmp/firmware.log
             exit "$RC"
           fi
-          echo "--- look for the FD ---"
-          find Build -name "*.fd" -exec ls -l {} \;
 
-      - name: Assert the FD size is exactly 0x300000
+      - name: Locate and check the firmware volume
         run: |
           set -euo pipefail
-          cd uefi-vermeer
-          FD=$(find Build -name "SILICIUM_UEFI.fd" -o -name "*.fd" | head -1)
+          echo "=== every .fd under the workspace ==="
+          find . -name "*.fd" -not -path "*/node_modules/*" -exec ls -l {} \; 2>/dev/null || true
+          FD=$(find . -name "SILICIUM_UEFI.fd" | head -1)
           echo "FD=$FD"
-          test -n "$FD"
+          test -n "$FD" || { echo "no SILICIUM_UEFI.fd built"; exit 1; }
           SIZE=$(stat -c %s "$FD")
           echo "size=$SIZE (want 3145728 = 0x300000)"
           test "$SIZE" -eq 3145728
-          sha256sum "$FD"
-          mkdir -p ../out
-          cp "$FD" ../out/SILICIUM_UEFI.fd
+          mkdir -p out
+          cp "$FD" out/SILICIUM_UEFI.fd
+          sha256sum out/SILICIUM_UEFI.fd
 
       - name: Build BootShim
         run: |
           set -euo pipefail
           cd uefi-vermeer/BootShim
-          cat Makefile
-          make 2>&1 | tail -20 || true
-          ls -l
-          SHIM=$(find . -name "*.bin" -o -name "BootShim" -type f | head -1)
-          echo "SHIM=$SHIM"
-          test -n "$SHIM"
+          make 2>&1 | tail -10
+          SHIM=$(find . -name "*.bin" -type f | head -1)
+          test -n "$SHIM" || { echo "no BootShim binary"; exit 1; }
           SIZE=$(stat -c %s "$SHIM")
-          echo "shim size=$SIZE (want 192)"
+          echo "shim=$SHIM size=$SIZE (want 192)"
+          test "$SIZE" -eq 192
           cp "$SHIM" ../../out/BootShim.bin
 
-      - name: Read the board DTB from the repository
+      - name: Read the board DTB from this repository
         run: |
           set -euo pipefail
           mkdir -p out
-          # board/vermeer.dtb is committed so CI never depends on an external host.
           cp board/vermeer.dtb out/vermeer.dtb
-          ls -l out/vermeer.dtb
           python3 - <<"PY"
-          data = open("out/vermeer.dtb","rb").read()
+          import struct
+          data = open("out/vermeer.dtb", "rb").read()
           print("dtb bytes:", len(data))
-          assert data[:4] == b"\xd0\x0d\xfe\xed", f"bad dtb magic {data[:4].hex()}"
-          assert b"splash_region" in data, "splash_region missing -> panel goes dark"
-          assert b"cont_splash_region" in data, "cont_splash_region missing"
-          print("splash_region + cont_splash_region present")
+          assert data[:4] == b"\xd0\x0d\xfe\xed", f"bad FDT magic {data[:4].hex()}"
+          totalsize, off_dt_struct, off_dt_strings, off_mem_rsvmap = struct.unpack_from(">IIII", data, 4)
+          print(f"totalsize={totalsize} struct={off_dt_struct} strings={off_dt_strings}")
+          assert totalsize == len(data), "totalsize disagrees with the file length"
+          # walk the structure block and look for splash_region as a node name
+          pos, depth, found, reg = off_dt_struct, 0, None, None
+          while True:
+              tok, = struct.unpack_from(">I", data, pos); pos += 4
+              if tok == 1:            # FDT_BEGIN_NODE
+                  end = data.index(b"\0", pos)
+                  name = data[pos:end].decode("latin1")
+                  if name.startswith("splash_region") or name.startswith("cont_splash_region"):
+                      found = name
+                  pos = end + 1; depth += 1
+              elif tok == 2:          # FDT_END_NODE
+                  depth -= 1
+              elif tok == 3:          # FDT_PROP
+                  ln, nameoff = struct.unpack_from(">II", data, pos); pos += 8
+                  if found and reg is None:
+                      prop = data[off_dt_strings + nameoff: data.index(b"\0", off_dt_strings + nameoff)].decode()
+                      if prop == "reg":
+                          reg = struct.unpack_from(">" + "I" * (ln // 4), data, pos)
+                  pos += (ln + 3) & ~3
+              elif tok == 4:          # FDT_NOP
+                  continue
+              elif tok == 9:          # FDT_END
+                  break
+              else:
+                  raise SystemExit(f"unexpected FDT token {tok}")
+          print("node:", found, "reg:", [hex(x) for x in reg] if reg else None)
+          assert found, "splash_region node missing -> ABL powers the panel off"
+          assert reg and len(reg) >= 4, "splash_region has no reg property"
+          base, size = (reg[0] << 32) | reg[1], (reg[2] << 32) | reg[3]
+          print(f"splash_region base={base:#x} size={size:#x}")
+          assert base == 0xB8000000, f"splash_region base {base:#x} != 0xB8000000"
+          assert size == 0x2B00000, f"splash_region size {size:#x} != 0x2b00000"
+          print("splash_region parsed and matches the ABL Display Reserved window")
           PY
+
       - name: Pack the M1 boot.img
         run: |
           set -euo pipefail
@@ -217,7 +224,6 @@ jobs:
           assert len(shim) == 192, f"shim {len(shim)} != 192"
           assert len(fd) == 0x300000, f"fd {len(fd):#x} != 0x300000"
 
-          # BootShim ARM64 image header: text_offset at +8, image_size at +16
           text_offset, = struct.unpack_from("<Q", shim, 8)
           image_size,  = struct.unpack_from("<Q", shim, 16)
           print(f"shim text_offset={text_offset:#x} image_size={image_size:#x}")
@@ -231,7 +237,6 @@ jobs:
           kernel = gz + dtb
           print(f"kernel field: {len(kernel)} bytes (gz {len(gz)} + dtb {len(dtb)})")
 
-          # Android boot image header v0, page 4096
           PAGE = 4096
           def pad(b):
               r = len(b) % PAGE
@@ -239,17 +244,17 @@ jobs:
 
           hdr = bytearray(1632)
           struct.pack_into("<8s", hdr, 0, b"ANDROID!")
-          struct.pack_into("<I", hdr, 8,  len(kernel))   # kernel_size
-          struct.pack_into("<I", hdr, 12, 0x8000)        # kernel_addr
-          struct.pack_into("<I", hdr, 16, 0)             # ramdisk_size
-          struct.pack_into("<I", hdr, 20, 0x1000000)     # ramdisk_addr
-          struct.pack_into("<I", hdr, 24, 0)             # second_size
-          struct.pack_into("<I", hdr, 28, 0x0f000000)    # second_addr
-          struct.pack_into("<I", hdr, 32, 0x1e00000)     # tags_addr
-          struct.pack_into("<I", hdr, 36, PAGE)          # page_size
-          struct.pack_into("<I", hdr, 40, 0)             # header_version (v0)
-          struct.pack_into("<I", hdr, 44, 0)             # os_version
-          struct.pack_into("<16s", hdr, 48, b"vermeer-m1\x00\x00\x00\x00\x00\x00")
+          struct.pack_into("<I", hdr, 8,  len(kernel))
+          struct.pack_into("<I", hdr, 12, 0x8000)
+          struct.pack_into("<I", hdr, 16, 0)
+          struct.pack_into("<I", hdr, 20, 0x1000000)
+          struct.pack_into("<I", hdr, 24, 0)
+          struct.pack_into("<I", hdr, 28, 0x0f000000)
+          struct.pack_into("<I", hdr, 32, 0x1e00000)
+          struct.pack_into("<I", hdr, 36, PAGE)
+          struct.pack_into("<I", hdr, 40, 0)
+          struct.pack_into("<I", hdr, 44, 0)
+          struct.pack_into("<16s", hdr, 48, b"vermeer-m1")
 
           img = pad(bytes(hdr)) + pad(kernel)
           (out / "boot-m1.img").write_bytes(img)
@@ -258,16 +263,16 @@ jobs:
           PY
           ls -l out/boot-m1.img
 
-      - name: Verify the boot.img
+      - name: Read the boot.img back and validate it
         run: |
           set -euo pipefail
           python3 - <<"PY"
           import gzip, struct
           from pathlib import Path
-          img = Path("out/boot-m1.img").read_bytes()
-          dtb = Path("out/vermeer.dtb").read_bytes()
+          img  = Path("out/boot-m1.img").read_bytes()
+          dtb  = Path("out/vermeer.dtb").read_bytes()
           shim = Path("out/BootShim.bin").read_bytes()
-          fd = Path("out/SILICIUM_UEFI.fd").read_bytes()
+          fd   = Path("out/SILICIUM_UEFI.fd").read_bytes()
           ok = True
           def chk(c, m):
               global ok
@@ -284,20 +289,17 @@ jobs:
           chk(ps == 4096, f"page_size {ps} == 4096")
           chk(hv == 0, f"header_version {hv} == 0")
           chk(rs == 0, f"ramdisk_size {rs} == 0")
-          koff = 4096
-          kdata = img[koff:koff+ks]
+          kdata = img[4096:4096 + ks]
           chk(len(kdata) == ks, "kernel field length")
-          # the trailing dtb must sit uncompressed at the end of the kernel field
           chk(kdata[-len(dtb):] == dtb, "trailing dtb byte-identical")
-          gz = kdata[:-len(dtb)]
-          payload = gzip.decompress(gz)
+          payload = gzip.decompress(kdata[:-len(dtb)])
           chk(payload == shim + fd, "gzip payload == shim + FD")
           print()
           print("BOOT_IMG_VALID" if ok else "BOOT_IMG_INVALID")
           raise SystemExit(0 if ok else 1)
           PY
 
-      - name: Upload boot.img
+      - name: Upload the boot image
         uses: actions/upload-artifact@v4
         with:
           name: k70-ios26-m1-boot
@@ -314,3 +316,9 @@ jobs:
           echo "=== artefacts ==="
           ls -lh out/ 2>/dev/null || true
           sha256sum out/* 2>/dev/null || true
+          echo
+          echo "=== pins used ==="
+          echo "UniXNU       $GITHUB_WORKSPACE/UniXNU @ $UNIXNU_PIN"
+          echo "board        $GITHUB_WORKSPACE/UniXNU-vermeer @ $BOARD_PIN"
+          echo "uefi-vermeer $GITHUB_WORKSPACE/uefi-vermeer @ $UEFI_PIN"
+          echo "Mu_Basecore  @ $BASECORE_PIN"

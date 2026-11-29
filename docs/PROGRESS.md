@@ -683,6 +683,69 @@ build_uefi.py exit=1
 
 ---
 
+### CI 第 3–4 次失败（2026-11-29 14:42–14:47）
+
+**第 3 次**（run 46234382391）：
+```
+Package nuget is not available, but is referred to by another package.
+E: Package 'nuget' has no installation candidate
+```
+**根因**：Ubuntu 24.04 没有 `nuget` 这个包名，`mono-complete` 已含 NuGet。
+**修复**：删掉 `nuget`，改从 `/usr/lib/mono` 找 `nuget.exe` 写 shim。
+
+**第 4 次**（run 46234686611）——**重大进展**：
+```
+clang --target=aarch64-linux-gnu -c BootShim.S -o BootShim.elf   ✅
+llvm-objcopy -O binary BootShim.elf BootShim.bin                 ✅
+
+PROGRESS - ## Resolving Git Submodule: Binaries / Common/Mu / Common/Mu_OEM_Sample
+                            / Mu_Basecore / Silicium-ACPI / openssl            ✅
+PROGRESS - Success                                                              ✅
+Updating..SECTION - Updated/Verified 3 dependencies                             ✅
+
+Failed to Apply "AsmMacroLib.patch" Git Patch!
+build_uefi.py exit=1
+```
+
+**子模块拉了 3.3 GB 全部完整**，`Mu_Basecore` 检出 `9b12862efbebdd3d9263843e0b056caa2b8193da`。
+
+**根因分析**（`Resources/MuPatches/AsmMacroLib.patch` vs 实际文件）：
+
+patch 期望：
+```diff
+@@ -37,10 +37,10 @@
+   Name:                                           ; \
+   AARCH64_BTI(c)
+ 
+-#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text. ## Name)
++#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text)
+```
+
+实际文件（`Mu_Basecore/MdePkg/Include/AArch64/AsmMacroLib.h`，CRLF 行尾）：
+```c
+ 38: "  AARCH64_BTI(c)"
+ 39: ""
+ 40: "// CLANGPDB does not merge ELF style sections with .text.<name> any longer,"
+ 41: "// which greatly affects the binary size, so we need to name sections in a PE friendly way"
+ 42: "#ifdef __ELF__"
+ 43: "#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text. ## Name)"
+ 47: "#else"
+ 48: "#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text$ ## Name)"
+ 52: "#endif"
+```
+
+**patch 的上下文行匹配不上**：第 38 行之后有注释和 `#ifdef __ELF__`，第 43 行才是它要找的 define。
+
+**推断**：上游 `mu_basecore` 后来加了 `#ifdef __ELF__` 分叉（ELF 用 `.text.<name>`，PE 用 `.text$<name>`），
+**patch 想解决的问题上游已自行解决**，所以 patch 可能已过时。
+
+**待定**：等 GPT 判断是跳过这个 patch、重做 diff、还是回退子模块。
+
+**注意**：`build_uefi.py:handle_git_patch()` 把 `git apply` 的 stdout/stderr 都设为 `DEVNULL`，
+所以看不到具体错误——这是调试障碍。
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

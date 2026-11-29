@@ -67,6 +67,27 @@ jobs:
           test "$(git -C uefi-vermeer/Mu_Basecore rev-parse HEAD)" = "$BASECORE_PIN" || { echo "Basecore moved"; exit 1; }
           echo "uefi-vermeer HEAD: $(git -C uefi-vermeer rev-parse HEAD)"
 
+      - name: Apply the project patch to the uefi-vermeer work tree
+        run: |
+          set -euo pipefail
+          cd uefi-vermeer
+          # Sec.c calls BaseDebugLibSerialPortConstructor() unconditionally, but
+          # SiliciumPkg.dsc.inc maps DebugLib to BaseDebugLibNull for RELEASE, which
+          # does not provide it. Override DebugLib for that one component only; the
+          # Null SerialPortLib and every other RELEASE mapping stay as they are.
+          #
+          # This belongs to the UEFI work tree, NOT the edk2 work tree, so it must
+          # not go into board.toml [firmware].patches (firmware.py applies those to edk2).
+          PATCH="$GITHUB_WORKSPACE/patches/Sec-DebugLib-RELEASE.patch"
+          test -f "$PATCH" || { echo "patch missing: $PATCH"; exit 1; }
+          git apply --check "$PATCH"
+          git apply "$PATCH"
+          echo "--- applied; the SEC block now reads: ---"
+          grep -A4 "SiliciumPkg/Sec/Sec.inf {" Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc
+          echo
+          echo "--- confirm the RELEASE DebugLib mapping above is untouched: ---"
+          grep -A8 "Debug Libraries" Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc | head -12
+
       - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail

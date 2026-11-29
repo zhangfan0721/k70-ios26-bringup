@@ -66,17 +66,31 @@ jobs:
           git -C UniXNU-vermeer checkout -q FETCH_HEAD
           test "$(git -C UniXNU-vermeer rev-parse HEAD)" = "$BOARD_PIN" || { echo "board not at pin"; exit 1; }
 
-      - name: Install the 23G90 profile into UniXNU
+      - name: Install the 23G90 profile into UniXNU (whole directory)
         run: |
           set -euo pipefail
-          # profiles.py:resolve_os() only accepts directory names under profiles/os,
-          # so the iPhone profile has to live there for --os to select it.
-          test -f "profiles/os/$PROFILE_DIR/profile.toml"
-          mkdir -p "UniXNU/profiles/os/$PROFILE_DIR"
-          cp "profiles/os/$PROFILE_DIR/profile.toml" "UniXNU/profiles/os/$PROFILE_DIR/profile.toml"
-          echo "--- installed ---"
-          grep -E '^"(name|xnu_version|ios_version|arch)"' "UniXNU/profiles/os/$PROFILE_DIR/profile.toml"
-
+          # profiles.py:resolve_os() only accepts directory names under profiles/os, and
+          # board.toml [kernel].config_fragments asks for os:configs/ipados.config and the
+          # patch series asks for os:patches/xnu/series. Copying only profile.toml makes
+          # `unixnu defconfig` fail with "configuration fragment missing".
+          SRC="profiles/os/$PROFILE_DIR"
+          DST="UniXNU/profiles/os/$PROFILE_DIR"
+          test -d "$SRC" || { echo "profile directory missing: $SRC"; exit 1; }
+          echo "--- source tree ---"
+          find "$SRC" -type f | sort
+          rm -rf "$DST"
+          mkdir -p "$(dirname "$DST")"
+          cp -R "$SRC" "$DST"
+          echo "--- installed tree ---"
+          find "$DST" -type f | sort
+          echo
+          echo "--- required files ---"
+          for f in profile.toml configs/ipados.config patches/xnu/series; do
+            test -f "$DST/$f" || { echo "MISSING: $DST/$f"; exit 1; }
+            printf "  ok %s\n" "$f"
+          done
+          echo
+          grep -E '^"(name|ios_version|xnu_version|darwin|arch)"' "$DST/profile.toml"
       - name: Point the board at the iPhone profile
         run: |
           set -euo pipefail

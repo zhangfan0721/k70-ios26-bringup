@@ -110,11 +110,15 @@ jobs:
 
       - name: Survey the image toolchain (never fails)
         if: always()
+        # Actions runs this step with `bash --noprofile --norc -eo pipefail {0}`, so
+        # `set -uo pipefail` alone would NOT remove -e: a failing command substitution
+        # aborts the script before the next printf. Turn -e off explicitly.
+        shell: bash {0}
         run: |
-          # Deliberately not set -e/-o pipefail: one unhappy Xcode must not hide the rest.
           set +e
           set +u
           set +o pipefail
+          echo "shell flags now: -$(echo $-)"
           sw_vers
           uname -m
           echo
@@ -123,35 +127,28 @@ jobs:
           if [ -d "${DEVELOPER_DIR:-/nonexistent}" ]; then
             echo "  exists: yes"
           else
-            echo "  exists: NO — falling back to the image default"
-            DEVELOPER_DIR=$(xcode-select -p 2>/dev/null)
-            echo "  fallback: $DEVELOPER_DIR"
+            echo "  exists: NO — listing what is installed instead of switching silently"
+            ls -d /Applications/Xcode*.app 2>/dev/null
+            exit 1
           fi
-          export DEVELOPER_DIR
           echo
-          echo "=== /Applications/Xcode*.app ==="
-          ls -d /Applications/Xcode*.app 2>/dev/null
-          echo
-          echo "=== iPhoneOS SDK per Xcode (from the image manifest first) ==="
+          echo "=== every Xcode on the image (each with its own DEVELOPER_DIR) ==="
           for app in /Applications/Xcode*.app; do
             [ -d "$app" ] || continue
             name=${app##*/}
             dev="$app/Contents/Developer"
-            xc=$(DEVELOPER_DIR="$dev" xcodebuild -version 2>/dev/null | sed -n 1p)
-            sdk=$(DEVELOPER_DIR="$dev" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)
-            [ -n "$xc" ] || xc="(no xcodebuild output)"
-            [ -n "$sdk" ] || sdk="?"
-            echo "  $name | $xc | iPhoneOS SDK $sdk"
+            # Capture fully, then take the first line: a `| head -1` would add a
+            # SIGPIPE failure point to the pipe.
+            xc_all=$(DEVELOPER_DIR="$dev" xcodebuild -version 2>&1); xc_rc=$?
+            sdk_all=$(DEVELOPER_DIR="$dev" xcrun --sdk iphoneos --show-sdk-version 2>&1); sdk_rc=$?
+            xc=$(printf "%s\n" "$xc_all" | sed -n 1p)
+            echo "  $name | rc(xcodebuild)=$xc_rc rc(xcrun)=$sdk_rc | ${xc:-<no output>} | iPhoneOS SDK ${sdk_all:-<no output>}"
           done
           echo
-          echo "=== SDKs on disk under the selected Xcode ==="
-          ls -1 "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/SDKs" 2>/dev/null || echo "  (cannot list)"
-          echo
-          echo "=== the values the gate will use ==="
-          echo -n "  xcodebuild -version : "
-          xcodebuild -version 2>/dev/null | sed -n 1p || echo "(failed)"
-          echo -n "  iphoneos SDK        : "
-          xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || echo "(failed)"
+          echo "=== what the gate will use ==="
+          xc_all=$(xcodebuild -version 2>&1); echo "  xcodebuild -version rc=$?"; printf "%s\n" "$xc_all" | sed "s/^/    /"
+          sdk_v=$(xcrun --sdk iphoneos --show-sdk-version 2>&1); echo "  --show-sdk-version rc=$? -> ${sdk_v:-<none>}"
+          sdk_p=$(xcrun --sdk iphoneos --show-sdk-path 2>&1);    echo "  --show-sdk-path    rc=$? -> ${sdk_p:-<none>}"
           echo
           echo "=== host tools ==="
           for tool in git make clang cmake ninja unifdef ld.lld mformat mcopy dtc xcodebuild python3; do
@@ -163,10 +160,18 @@ jobs:
           df -h "$GITHUB_WORKSPACE" 2>/dev/null | tail -2
           exit 0
       - name: Gate on the deployment target from the profile
+        shell: bash {0}
         run: |
-          set -uo pipefail
-          SDK=$(xcrun --sdk iphoneos --show-sdk-version) || { echo "cannot read the iPhoneOS SDK version"; exit 1; }
-          echo "iPhoneOS SDK in use: $SDK"
+          set +e
+          # Verify the directory, the compiler and the SDK by path, as the review asked.
+          [ -d "${DEVELOPER_DIR:-/nonexistent}" ] || { echo "DEVELOPER_DIR missing: ${DEVELOPER_DIR:-<unset>}"; ls -d /Applications/Xcode*.app; exit 1; }
+          echo "DEVELOPER_DIR = $DEVELOPER_DIR"
+          echo -n "xcodebuild     = "; xcodebuild -version 2>&1 | sed -n 1p
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version 2>&1) || { echo "cannot read the SDK version"; exit 1; }
+          SDKPATH=$(xcrun --sdk iphoneos --show-sdk-path 2>&1) || { echo "cannot read the SDK path"; exit 1; }
+          echo "SDK version    = $SDK"
+          echo "SDK path       = $SDKPATH"
+          [ -d "$SDKPATH" ] || { echo "SDK path does not exist"; exit 1; }
           PROFILE="profiles/os/$PROFILE_DIR/profile.toml"
           test -f "$PROFILE" || { echo "profile missing: $PROFILE"; exit 1; }
           echo "--- profile fields ---"

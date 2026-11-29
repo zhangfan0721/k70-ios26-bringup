@@ -73,23 +73,45 @@ def main():
     # the BuildManifest Digest. scripts/unixnu/ipsw.py:kernelcache() writes that
     # Mach-O to out/ipsw/kernelcache.decompressed and checks the pin against it;
     # scripts/unixnu/kernel.py re-checks it before the prelink runs.
-    # So the value has to come from the same unwrap, never from ["components"].
+    # The pin is mandatory: returning silently would leave the template value in
+    # place, which is another build's kernelcache.
     kc = comps.get("KernelCache", {})
-    kc_sha256 = None
     unwrapped = args.unwrapped_kernelcache
-    if unwrapped is not None:
-        import hashlib
-        data = unwrapped.read_bytes()
-        if data[:4] != b"\xcf\xfa\xed\xfe":
-            sys.exit(f"{unwrapped}: not a 64-bit little-endian Mach-O ({data[:4].hex()})")
-        kc_sha256 = hashlib.sha256(data).hexdigest()
-        t = replace_key(t, "kernelcache_sha256", f'"{kc_sha256}"', '["kernel"."prelink"]')
-    elif kc.get("Digest"):
+    if unwrapped is None:
         sys.exit(
-            "refusing to write kernelcache_sha256 from the BuildManifest Digest:\n"
-            f"  the Digest is a {len(kc['Digest']) * 4}-bit hash of a different stage\n"
-            "  pass --unwrapped-kernelcache PATH (the output of the IM4P+LZFSE unwrap)"
+            "kernelcache_sha256 requires --unwrapped-kernelcache PATH.\n"
+            "  The field pins the SHA-256 of the decompressed arm64 Mach-O, which is\n"
+            "  the output of the IM4P -> LZFSE -> arm64-slice unwrap. The BuildManifest\n"
+            "  Digest is a " + str(len(kc.get("Digest", "")) * 4) + "-bit hash of a different stage and cannot be used."
         )
+    if not unwrapped.is_file():
+        sys.exit(f"--unwrapped-kernelcache {unwrapped}: not a file")
+    import hashlib
+    data = unwrapped.read_bytes()
+    # A four-byte magic alone also matches an ordinary arm64 executable or a
+    # kernelcache from another build, so check the header fields the prelink
+    # actually needs: 64-bit, little-endian, CPU_TYPE_ARM64, and a fileset.
+    if len(data) < 32:
+        sys.exit(f"{unwrapped}: too short to be a Mach-O header")
+    magic = int.from_bytes(data[0:4], "little")
+    cputype = int.from_bytes(data[4:8], "little", signed=True)
+    filetype = int.from_bytes(data[12:16], "little")
+    ncmds = int.from_bytes(data[16:20], "little")
+    constants = {0xFEEDFACF: "MH_MAGIC_64", 0xFEEDFACE: "MH_MAGIC"}
+    if magic != 0xFEEDFACF:
+        sys.exit(f"{unwrapped}: not a 64-bit little-endian Mach-O (magic {magic:#010x})")
+    if cputype != 0x0100000C:
+        sys.exit(f"{unwrapped}: cputype {cputype:#x} is not CPU_TYPE_ARM64 (0x0100000c)")
+    if filetype != 12:
+        sys.exit(
+            f"{unwrapped}: filetype {filetype} is not MH_FILESET (12).\n"
+            "  UniXNU pins the decompressed fileset kernelcache, not a kext or a standalone executable."
+        )
+    if ncmds == 0:
+        sys.exit(f"{unwrapped}: Mach-O declares zero load commands")
+    kc_sha256 = hashlib.sha256(data).hexdigest()
+    t = replace_key(t, "kernelcache_sha256", f'"{kc_sha256}"', '["kernel"."prelink"]')
+    print(f"  kernelcache header: {constants[magic]}, CPU_TYPE_ARM64, MH_FILESET, {ncmds} load commands")
 
     # ---- ["adt"] ----
     t = replace_key(t, "model", f'"{PRODUCT}"', '["adt"."root"."string"]')

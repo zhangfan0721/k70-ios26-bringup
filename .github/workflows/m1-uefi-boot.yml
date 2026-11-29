@@ -44,16 +44,39 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential uuid-dev iasl nasm python3 python3-pip \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
-            acpica-tools device-tree-compiler
+            acpica-tools device-tree-compiler \
+            clang llvm lld
           cd uefi-vermeer
           python3 -m pip install --break-system-packages -r pip-requirements.txt || \
           python3 -m pip install -r pip-requirements.txt
+          echo "--- toolchain check ---"
+          which clang clang-18 clang-19 llvm-objcopy llvm-objcopy-18 llvm-objcopy-19 2>/dev/null || true
+          # BootShim/Makefile calls bare "llvm-objcopy"; provide it if only the
+          # versioned binary exists.
+          if ! command -v llvm-objcopy >/dev/null 2>&1; then
+            for cand in llvm-objcopy-19 llvm-objcopy-18 llvm-objcopy-17; do
+              if command -v "$cand" >/dev/null 2>&1; then
+                sudo ln -sf "$(command -v "$cand")" /usr/local/bin/llvm-objcopy
+                echo "symlinked $cand -> llvm-objcopy"
+                break
+              fi
+            done
+          fi
+          command -v llvm-objcopy && llvm-objcopy --version | head -1
 
       - name: Build vermeer UEFI firmware
         run: |
           set -euo pipefail
           cd uefi-vermeer
-          python3 build_uefi.py -d vermeer -r RELEASE -c 2>&1 | tail -80
+          set +e
+          python3 build_uefi.py -d vermeer -r RELEASE -c 2>&1 | tee /tmp/uefi-build.log
+          RC=${PIPESTATUS[0]}
+          echo "build_uefi.py exit=$RC"
+          if [ "$RC" -ne 0 ]; then
+            echo "--- last 60 lines ---"
+            tail -60 /tmp/uefi-build.log
+            exit "$RC"
+          fi
           echo "--- look for the FD ---"
           find Build -name "*.fd" -exec ls -l {} \;
 

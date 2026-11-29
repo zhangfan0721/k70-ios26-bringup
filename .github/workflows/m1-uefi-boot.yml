@@ -46,7 +46,7 @@ jobs:
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
             acpica-tools device-tree-compiler \
             clang llvm lld \
-            mono-complete nuget
+            mono-complete
           cd uefi-vermeer
           python3 -m pip install --break-system-packages -r pip-requirements.txt || \
           python3 -m pip install -r pip-requirements.txt
@@ -65,8 +65,20 @@ jobs:
           fi
           command -v llvm-objcopy && llvm-objcopy --version | head -1
           echo "--- nuget/mono check (EDK2 needs it on Linux) ---"
-          which mono nuget 2>/dev/null || true
           mono --version 2>/dev/null | head -2 || echo "mono missing"
+          if ! command -v nuget >/dev/null 2>&1; then
+            # mono-complete ships the assembly but not always the shim;
+            # write one so stuart can find it.
+            NUGET_DLL=$(find /usr/lib/mono -name "nuget.exe" 2>/dev/null | head -1)
+            if [ -n "$NUGET_DLL" ]; then
+              printf '#!/bin/sh\nexec mono %s "$@"\n' "$NUGET_DLL" | sudo tee /usr/local/bin/nuget >/dev/null
+              sudo chmod +x /usr/local/bin/nuget
+              echo "wrote nuget shim -> $NUGET_DLL"
+            else
+              echo "no nuget.exe under /usr/lib/mono"
+            fi
+          fi
+          which nuget && nuget help 2>&1 | head -3 || echo "(nuget still missing)"
 
       - name: Build vermeer UEFI firmware
         run: |

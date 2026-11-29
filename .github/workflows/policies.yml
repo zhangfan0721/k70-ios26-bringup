@@ -178,7 +178,7 @@ jobs:
           print("every BuildIdentity:")
           for i, item in enumerate(m["BuildIdentities"]):
               info = item.get("Info", {})
-              print(f"  [{i}] class={info.get('DeviceClass')} rb={info.get('RestoreBehavior', '<none>')} "')
+              print(f"  [{i}] class={info.get('DeviceClass')} rb={info.get('RestoreBehavior', '<none>')} " +
                     f"chip={item.get('ApChipID')} board={item.get('ApBoardID')} variant={info.get('Variant')}")
           print()
           sel = src.identity

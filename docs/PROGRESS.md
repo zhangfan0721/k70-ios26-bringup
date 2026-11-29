@@ -1073,6 +1073,115 @@ $ python3 gen-profile.py ipsw-info.json template.toml out.toml \
 
 ---
 
+## 2026-11-29 17:35 — GPT 复核：确认哈希推理，指出生成器两处缺口
+
+**GPT 的确认**：
+
+> Q1 的哈希推理成立，但「不需要苹果的 manifest/ticket」只限于生成和验证自建的 VerifiedRoot 策略。
+> Q3：23G90 arm64e 的首个完整构建走 macOS CI；UniXNU 有 Linux 分支，
+> 但当前锁定版本的 Linux 配置针对普通 arm64／iOS 17，不是这套目标。
+
+### 确认的部分
+
+`VerifiedRoot/tools/manifest.py:24-56` 对输入镜像的**每个字节**累加 SHA-256，
+同时生成每 4096 字节的块哈希表；签名覆盖的头里包含镜像长度、卷 UUID、整镜像摘要、
+块表摘要和公钥锚点摘要。
+
+**所以只要最终 OS／SystemOS 窗口与本地解出的 APFS 原始镜像逐字节一致，
+`6fd8b6cf…` 和 `48f22bc4…` 就是应填的值。**
+
+**但哈希范围是「各自窗口的实际镜像字节」**，不是整个 SHNGROOT 容器、
+不是 Android sparse 文件，也不是迁移时添加的对齐填充。
+
+**边界要分清**：
+
+| 结果 | 证明什么 | 不证明什么 |
+|---|---|---|
+| 镜像哈希正确 | 与本地解出的镜像一致 | — |
+| owner manifest 验签成功 | 符合**我们选定的** owner 策略 | 不通过 Apple 的 APFS seal / Image4 / Cryptex / AMFI |
+| 内核接受根卷 | M5b | 不等于 loader 交付了同一份策略、公钥锚点匹配 |
+
+### Q3 的结论（已自己核实）
+
+`scripts/unixnu/kernel.py:86-105` 的 `linux_env()` 文档字符串原话：
+> The xcrun shim answers every --sdk query with the fakeroot this build makes.
+> **The target is plain arm64 for iOS 17**, so the clang wrapper adds only the flag that
+> keeps C++ static destructors in __mod_term_func.
+
+```python
+'UNIXNU_SDKROOT': str(fakeroot), 'UNIXNU_SDK_VERSION': '17.0',
+```
+
+**是「普通 arm64 / iOS 17」，不是 arm64e / 23G90。**
+
+**编内核与跑预链接要分开**：预链接消费已构建的 native Mach-O 和 donor kernelcache，
+再调用 Python emitter，**不重新编 XNU**。所以预链接本身能在 Linux 跑。
+
+### GPT 指出的两处生成器缺口（已修）
+
+**缺口 1**：`--unwrapped-kernelcache` 不是始终必填。原实现只在 `kc["Digest"]` 存在时才退出；
+两者都没有时会静默沿用模板值。
+
+→ **已改为无条件报错**，无论有没有 Digest。
+
+**缺口 2**：四字节 magic 只证明「像 64 位小端 Mach-O」。
+
+→ **已加完整头部校验**：
+```python
+if magic != 0xFEEDFACF:    # 64 位小端
+if cputype != 0x0100000C:  # CPU_TYPE_ARM64
+if filetype != 12:         # MH_FILESET
+if ncmds == 0:             # 至少一条 load command
+```
+
+**实测三种输入**：
+```
+不传参数          → kernelcache_sha256 requires --unwrapped-kernelcache PATH.  exit=1
+传 IM4P 文件      → not a 64-bit little-endian Mach-O (magic 0x50018430)        exit=1
+传 kernel.macho   → MH_MAGIC_64, CPU_TYPE_ARM64, MH_FILESET, 311 load commands  exit=0
+```
+
+### 同时完成的加固
+
+**workflow 固定上游提交**（原来是跟踪可变的 `vermeer` 分支）：
+```
+UEFI_PIN=ae57e93f0eb6b556f1bb964ffb12f0e78aaaf33c
+BASECORE_PIN=9b12862efbebdd3d9263843e0b056caa2b8193da
+# 检出后立即校验两个 HEAD，不匹配就退出
+```
+
+**`retire-obsolete-patches.sh` 改为严格校验**：
+- 必须恰好找到 **2 个** patch 列表
+- 必须恰好修改 **2 个**
+- 退休的名字必须消失
+- 其余 4 个必须都在，**且顺序不变**
+
+**在真实的 `build_uefi.py` 上验证通过**：
+```
+before: 488 行与 509 行各有一个 5 元素列表
+after:  488 行与 509 行各剩 4 元素，顺序为 Auth-Service, Boot-Manager, Timer, Usb-Bus
+order preserved: both lists are exactly [...]
+OK
+```
+
+### 总纲的对应改动
+
+| 改动 | 内容 |
+|---|---|
+| 里程碑表 | **M5 拆成 M5a（挂载）/ M5b（认证）** |
+| 同上 | M4 措辞改为「发布所需的检查」，不写「已校验整个分区」|
+| 同上 | M7 标注「需要最小版 M8/M9/M10 已可用」|
+| 同上 | M8/M9/M10 改为「完整化」|
+| 同上 | M16 不归因 SEP，改为四个独立工作项 |
+| 同上 | M18 标注「写入隔离与可回滚从首次接 UFS 起」|
+| §2.5 | 补入四条写入边界的表格 |
+| §5.2 | 「唯一未确认项」→ **「开放的验收项」（5 项）** |
+| §5.2 | `early_security_init` 分三层记录 |
+| §5.3 | 改为 **M1 线与 M2–M6 线并行** |
+| §5.4 | 新增：内核构建的宿主要求（附 `linux_env` 原文）|
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

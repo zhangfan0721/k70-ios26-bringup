@@ -32,7 +32,7 @@
 | iOS 26 profile | `ipados-26.5.2-23F84`（iPad） | UniXNU 官方**只有 iPad 版**，没有 iPhone 版 |
 | 目标机型 | iPad17,3 | **iPhone18,3（iPhone 17 Pro）** |
 | device_class | d93ap（错） | **v57ap** |
-| chip_id | 33090 | **0x8150 (33040)** |
+| chip_id | 33090 | **0x8150 (33104)** |
 | board_id | 12 | **0x08 (8)** |
 
 **证据**：
@@ -83,7 +83,7 @@ ProductBuildVersion = 23G90
 SupportedProductTypes = [iPhone18,3]
 
 BuildIdentities: 5 个，全部是 DeviceClass=v57ap
-  ApChipID  = 0x8150 (33040)
+  ApChipID  = 0x8150 (33104)
   ApBoardID = 0x08 (8)
   ApSecurityDomain = 0x01
 ```
@@ -1519,6 +1519,76 @@ drivers 0 loaded / 0 failed    kits 0    acpi 0
 
 `UniXNU` 应用的 `Tools` 菜单里可以手动加载 payload / 选内核条目。
 **M2 编出内核 payload 后，`no boot entry found` 会变成实际的启动项。**
+
+---
+
+## 2026-11-29 19:45 — 修正一个从第一天就存在的根本错误：chip_id
+
+### 错误
+
+```
+真值：  ApChipID = "0x8150" = 33104
+我写的：chip_id  = 33040            ← 33040 = 0x8110，是另一个芯片
+```
+
+**我在最早提取参数时把 `0x8150` 的十进制算错了**，错误值随后扩散到 profile、总纲、过程记录和所有汇报。
+
+### 这个错误解释了之前所有的怪现象
+
+`ipsw.py:126`：
+```python
+int(item["ApChipID"], 16) == c["chip_id"]
+# 33104 == 33040  →  False（永远不成立）
+```
+
+**所以 `[0]`（Customer Erase Install）从来没有被选中过。**
+`DeviceClass` 匹配后，`chip_id` 不匹配，循环继续走到 `[2]`（无 `RestoreBehavior` 键）→ `KeyError`。
+
+**GPT 当时的判断是对的：**
+> 实际 `KeyError` 说明触发异常的 Research 条目**匹配了 class**，但此前没有完整命中；
+> 例如 class 正确而 chip 或 board ID 不符。
+
+**我没能查出是哪个，因为我一直拿错误值在比对。**
+
+### 修正
+
+| 位置 | 改前 | 改后 |
+|---|---|---|
+| `profile.toml` `["ipsw"].chip_id` | 33040 | **33104** |
+| 总纲 §1.1 | `0x8150 (33040)` | `0x8150 (33104)` |
+| 本记录两处 | `0x8150 (33040)` | `0x8150 (33104)` |
+
+### 验证
+
+修完后本地真跑身份预检（用真实 HTTP range 读 Apple CDN 的 `BuildManifest.plist`）：
+```
+every BuildIdentity:
+  [0] class=v57ap rb=Erase   chip=0x8150 board=0x08 variant=Customer Erase Install (IPSW)
+  [1] class=v57ap rb=Update  chip=0x8150 board=0x08 variant=Customer Upgrade Install (IPSW)
+  [2] class=v57ap rb=<none>  chip=0x8150 board=0x08 variant=Research Customer Erase Install (IPSW)
+  [3] class=v57ap rb=<none>  chip=0x8150 board=0x08 variant=Research Customer Upgrade Install (IPSW)
+  [4] class=v57ap rb=Erase   chip=0x8150 board=0x08 variant=Recovery Customer Install
+
+SELECTED index=0
+  Variant        = Customer Erase Install (IPSW)
+  RestoreBehavior= Erase
+  ApChipID       = 0x8150
+  ApBoardID      = 0x08
+
+  OS                 094-96558-090.dmg.aea
+  Cryptex1,SystemOS  094-95851-092.dmg.aea
+  KernelCache        kernelcache.release.v57
+  DeviceTree         Firmware/all_flash/DeviceTree.v57ap.im4p
+
+selected identity matches the pinned 23G90 expectations exactly
+```
+
+**顺带证明了 HTTP range 通路可行** —— 这段代码真的从 Apple CDN 拉到了 manifest。
+
+### 教训
+
+**提取参数时，十六进制转十进制必须用工具算，不能用脑算。**
+而且**同一个数字在多个地方引用时，应该只有一处定义**（profile），文档引用而非重写。
 
 ---
 

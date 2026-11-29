@@ -1277,6 +1277,94 @@ of the device in one run, with a manifest」—— 一条命令做完依赖、�
 
 ---
 
+## 2026-11-29 18:15 — M1 主机侧完成，首次真机启动
+
+### CI 全绿（run 46250994113）
+
+18 步全部 success，最后的独立读回验证打印 `BOOT_IMG_VALID`。
+
+### 产物与校验
+
+| 项 | 值 |
+|---|---|
+| **`boot-m1.img`** | **1,736,704 字节（1.66 MiB）** |
+| **sha256** | **`2a15c204a76ad703b1aea53f38da064e6c87a03ef22c34e33a46dd53ef41cc55`** |
+| `SILICIUM_UEFI.fd` | 3,145,728 字节（恰好 `0x300000`）|
+| FD sha256 | `be8239b86e0148b44125148340221a2fde249ca861124dc7e7adb1ed52b342b9` |
+| `BootShim.bin` | 192 字节 |
+| BootShim 头 | `text_offset=0xa7100000`、`image_size=0x3000c0` |
+| DTB | `splash_region` base=`0xb8000000` size=`0x2b00000` label=`cont_splash_region` |
+
+**artifact 下载后本地复核**：sha256 与 CI 记录**逐字节一致**，大小一致。
+
+### 六条打包断言（全部通过）
+
+```
+shim 192 字节                      ✅
+FD 0x300000                        ✅
+text_offset == 0xA7100000          ✅
+image_size == 192 + 0x300000       ✅
+gzip 往返一致                       ✅
+尾部 DTB 逐字节相同                  ✅
+```
+
+### 独立读回验证
+
+```
+magic ANDROID!                     ✅
+kernel_addr 0x8000 == 0x8000       ✅
+tags_addr 0x1e00000 == 0x1e00000   ✅
+page_size 4096 == 4096             ✅
+header_version 0 == 0              ✅
+ramdisk_size 0 == 0                ✅
+kernel field length                ✅
+trailing dtb byte-identical        ✅
+gzip payload == shim + FD          ✅
+→ BOOT_IMG_VALID
+```
+
+### 首次真机 fastboot boot（18:20:47）
+
+```
+$ fastboot boot boot-m1.img
+Sending 'boot.img' (1696 KB)                       OKAY [  0.042s]
+Booting                                            OKAY [  0.092s]
+Finished. Total time: 0.134s
+```
+
+**传输成功。** 之后设备从 fastboot 模式退出（`fastboot devices` 为空），
+说明 ABL 已接手并跳转，**但设备既不在 adb 也不在 fastboot 模式**。
+
+**待确认**：屏幕上的实际内容（中文菜单 / 黑屏 / 花屏 / 卡住 / 自动重启）。
+
+### 这一轮解决的关键问题（GPT 的诊断是决定性的）
+
+**根因**：`Sec.c:182-190` **手工、无条件调用** `BaseDebugLibSerialPortConstructor()`，
+而 `SiliciumPkg.dsc.inc:161-167` 在 RELEASE 下把 `DebugLib` 映射到 `BaseDebugLibNull`，
+后者不提供该符号。
+
+**补丁**（`patches/Sec-DebugLib-RELEASE.patch`）：
+```ini
+  SiliciumPkg/Sec/Sec.inf {
+    <LibraryClasses>
+      DebugLib|MdePkg/Library/BaseDebugLibSerialPort/BaseDebugLibSerialPort.inf
+      NULL|MdeModulePkg/Library/LzmaCustomDecompressLib/LzmaCustomDecompressLib.inf
+  }
+```
+
+**注意**：这个补丁属于 **`uefi` 工作树**，不能进 `board.toml [firmware].patches`
+（那个列表被 `firmware.py` 应用到 `edk2` 工作树）。
+
+### 另有三个我自己修的问题
+
+| # | 问题 | 修法 |
+|---|---|---|
+| 1 | 路线错误：直接调 `build_uefi.py` 绕过 `unixnu` | 改走 `unixnu defconfig/tree/build firmware` |
+| 2 | `BootShim` 的 `make` 没传变量，`clang` 报 `invalid token` | 传 `REQUIRES_KERNEL_HEADER=1 FD_BASE=0xa7100000 FD_SIZE=0x300000` |
+| 3 | 手写 FDT walker 报 `unexpected FDT token 0` | 改用 `dtc` 反编译 + `scripts/check-dtb.py` 断言 |
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

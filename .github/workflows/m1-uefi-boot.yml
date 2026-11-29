@@ -198,49 +198,20 @@ jobs:
           set -euo pipefail
           mkdir -p out
           cp board/vermeer.dtb out/vermeer.dtb
-          python3 - <<"PY"
-          import struct
-          data = open("out/vermeer.dtb", "rb").read()
-          print("dtb bytes:", len(data))
-          assert data[:4] == b"\xd0\x0d\xfe\xed", f"bad FDT magic {data[:4].hex()}"
-          totalsize, off_dt_struct, off_dt_strings, off_mem_rsvmap = struct.unpack_from(">IIII", data, 4)
-          print(f"totalsize={totalsize} struct={off_dt_struct} strings={off_dt_strings}")
-          assert totalsize == len(data), "totalsize disagrees with the file length"
-          # walk the structure block and look for splash_region as a node name
-          pos, depth, found, reg = off_dt_struct, 0, None, None
-          while True:
-              tok, = struct.unpack_from(">I", data, pos); pos += 4
-              if tok == 1:            # FDT_BEGIN_NODE
-                  end = data.index(b"\0", pos)
-                  name = data[pos:end].decode("latin1")
-                  if name.startswith("splash_region") or name.startswith("cont_splash_region"):
-                      found = name
-                  pos = end + 1; depth += 1
-              elif tok == 2:          # FDT_END_NODE
-                  depth -= 1
-              elif tok == 3:          # FDT_PROP
-                  ln, nameoff = struct.unpack_from(">II", data, pos); pos += 8
-                  if found and reg is None:
-                      prop = data[off_dt_strings + nameoff: data.index(b"\0", off_dt_strings + nameoff)].decode()
-                      if prop == "reg":
-                          reg = struct.unpack_from(">" + "I" * (ln // 4), data, pos)
-                  pos += (ln + 3) & ~3
-              elif tok == 4:          # FDT_NOP
-                  continue
-              elif tok == 9:          # FDT_END
-                  break
-              else:
-                  raise SystemExit(f"unexpected FDT token {tok}")
-          print("node:", found, "reg:", [hex(x) for x in reg] if reg else None)
-          assert found, "splash_region node missing -> ABL powers the panel off"
-          assert reg and len(reg) >= 4, "splash_region has no reg property"
-          base, size = (reg[0] << 32) | reg[1], (reg[2] << 32) | reg[3]
-          print(f"splash_region base={base:#x} size={size:#x}")
-          assert base == 0xB8000000, f"splash_region base {base:#x} != 0xB8000000"
-          assert size == 0x2B00000, f"splash_region size {size:#x} != 0x2b00000"
-          print("splash_region parsed and matches the ABL Display Reserved window")
-          PY
-
+          # Decompile with dtc rather than hand-walking the FDT: it handles padding,
+          # NOPs and string offsets, and it fails loudly on a malformed blob.
+          # Write the .dts into the workspace, not /tmp, so it survives the step.
+          dtc -I dtb -O dts -o out/vermeer.dts out/vermeer.dtb
+          echo "=== dtb -> dts ok ==="
+          ls -l out/vermeer.dtb out/vermeer.dts
+          echo
+          echo "=== splash_region node ==="
+          grep -n -A4 "splash_region {" out/vermeer.dts
+          echo
+          python3 scripts/check-dtb.py out/vermeer.dts
+          echo
+          echo "=== the blob we ship must equal the one we checked ==="
+          sha256sum out/vermeer.dtb
       - name: Pack the M1 boot.img
         run: |
           set -euo pipefail

@@ -283,6 +283,60 @@ jobs:
           cd UniXNU
           ./unixnu defconfig vermeer_defconfig -D ../UniXNU-vermeer
 
+      - name: Diagnose the lexer generation the XNU bootstrap depends on
+        shell: bash {0}
+        run: |
+          set +e
+          cd UniXNU
+          # SETUP/config/lexer.l is turned into lexer.yy.c by whatever `xcrun -find flex`
+          # returns. The bootstrap pass fails with "function definition is not allowed here",
+          # which is what a flex other than macOS's 2.5.35 tends to produce here.
+          echo "=== which flex will the build use ==="
+          xcrun -sdk macosx -find flex
+          flex --version
+          echo
+          echo "=== every flex on PATH ==="
+          type -a flex 2>/dev/null || true
+          ls -l /usr/bin/flex 2>/dev/null
+          ls -l /opt/homebrew/bin/flex 2>/dev/null || echo "  no homebrew flex"
+          ls -l /usr/local/bin/flex 2>/dev/null || echo "  no /usr/local flex"
+          echo
+          echo "=== the two other tools that shape this file ==="
+          xcrun -sdk macosx -find bison; bison --version | head -1
+          xcrun -sdk macosx -find gm4;   gm4 --version | head -1
+          echo
+          WORK=$(ls -d out/vermeer/*/vermeer/tree 2>/dev/null | head -1)
+          echo "tree: $WORK"
+          test -n "$WORK" || { echo "no assembled tree yet"; exit 0; }
+          LEXER="$WORK/.cache/xnu-work/SETUP/config/lexer.l"
+          test -f "$LEXER" || { echo "no lexer.l at $LEXER"; exit 0; }
+          echo
+          echo "=== generate lexer.yy.c exactly as the Makefile does ==="
+          OUT=$(mktemp -d)
+          cp "$LEXER" "$OUT/lexer.l"
+          cp "$WORK/.cache/xnu-work/SETUP/config/parser.y" "$OUT/" 2>/dev/null
+          ( cd "$OUT" && env M4="$(xcrun -sdk macosx -find gm4)" "$(xcrun -sdk macosx -find flex)" \
+              --header-file=lexer.yy.h -o lexer.yy.c lexer.l 2>&1 )
+          echo "exit=$?"
+          ls -l "$OUT"
+          echo
+          if [ -f "$OUT/lexer.yy.c" ]; then
+            echo "=== lexer.yy.c around the reported lines ==="
+            for n in 1300 1350 1390 1440 1470; do
+              echo "--- line $n ---"
+              sed -n "$((n-3)),$((n+8))p" "$OUT/lexer.yy.c"
+            done
+            echo
+            echo "=== does it compile the way the Makefile compiles it ==="
+            SDKP=$(xcrun -sdk macosx --show-sdk-path)
+            ( cd "$OUT" && xcrun clang -isysroot "$SDKP" -mmacosx-version-min=26.0 -g -O0 \
+                -I. -Wall -DYY_NO_INPUT -c -o lexer.yy.o lexer.yy.c 2>&1 | head -30 )
+            echo "compile exit=$?"
+            cp "$OUT/lexer.yy.c" "$GITHUB_WORKSPACE/lexer.yy.c" 2>/dev/null
+            cp "$OUT/lexer.yy.h" "$GITHUB_WORKSPACE/lexer.yy.h" 2>/dev/null
+          fi
+          exit 0
+
       - name: Build the kernel
         env:
           # prepare-xnu-source.py lists Apple sources through the GitHub API; anonymous
@@ -335,6 +389,8 @@ jobs:
             /tmp/kernel.log
             /tmp/payload.log
             /tmp/bootimg.log
+            lexer.yy.c
+            lexer.yy.h
             out/**/kernel.macho
             out/**/boot/*.img
             out/**/logs/*.log

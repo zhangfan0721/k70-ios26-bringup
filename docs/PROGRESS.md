@@ -1592,6 +1592,97 @@ selected identity matches the pinned 23G90 expectations exactly
 
 ---
 
+## 2026-11-29 19:55 — GPT 在真实 ADT 上推翻了我的两个判断
+
+### GPT 的发现（我逐项核实，全部成立）
+
+**① ADT 身份是 `V57` / `V57AP`，不是 `D93` / `D93AP`**
+
+`DeviceTree.v57ap.im4p` 的 SHA-256 我本地算过：
+```
+912c9f38ce44fcf1e60727e1ae3a8ab0ee15675459c7e9ec606686c69109220a
+```
+（与 GPT 报的一致）
+
+解开它（IM4P → DER 第 4 项 → LZFSE → 359,172 字节 ADT），逐字节读：
+```
+0x148: "target-type" ...
+0x16c: 04 00 00 00 "V57\0"                    ← 长度 4
+
+0x31a: 1a 00 00 00 "V57AP\0iPhone18,3\0AppleARM\0"   ← 长度 0x1a = 26，NUL 分隔多值
+```
+
+**`D93` 在整个 blob 里一次都没出现。** 我之前那对值是凭印象填的，没有依据。
+
+**② donor 的 Darwin 是 25.6.0 / xnu-12377.162.14~4，不是 25.5.0 / 12377.121.6**
+
+从我们自己的 `kernel.macho` 里读到的字符串：
+```
+Darwin Kernel Version 25.6.0: Thu Jul 30 12:43:49 PDT 2026;
+  root:xnu-12377.162.14~4/RELEASE_ARM64_T8150
+```
+
+**两者要分开记：**
+| 项 | 值 | 来源 |
+|---|---|---|
+| donor 零售内核 | Darwin **25.6.0** / **xnu-12377.162.14~4** | 23G90 kernelcache 实测 |
+| 自建源码 | Darwin 25.5.0 / xnu **12377.121.6** | 我们编译的版本 |
+
+**改任一字符串都不等于 ABI 适配。**
+
+### 顺带纠正的机型归属
+
+| 机型 | 标识 | device_class | board_id |
+|---|---|---|---|
+| **iPhone 17** | **iPhone18,3** | **v57ap** | **8** |
+| iPhone 17 Pro | iPhone18,1 | v53ap | 0x0C |
+| iPhone 16 Pro | — | D93AP | — |
+
+**本项目一直用的是 iPhone 17（iPhone18,3），不是 Pro。** 之前文档写成 Pro 是错的。
+
+**保留 `iPhone18,3` 继续跑**（23G90 donor 就是它）。若真要 Pro，得换 donor 并重新提取全部 pin，
+不能只改 ADT 字符串。
+
+### 已修
+
+| 位置 | 改前 | 改后 |
+|---|---|---|
+| `profile.toml` `target-type` | `D93` | **`V57`** |
+| `profile.toml` `compatible` | `D93AP` | **`V57AP`** |
+| `profile.toml` `[userdata].windows` | `SystemOS ... optional = true` | **去掉 optional** |
+| `profile.toml` darwin 注释 | 混为一谈 | **分列 donor / 自建** |
+| `gen-profile.py` `BOARD` / `BOARD_COMPAT` | `D93` / `D93AP` | **`V57` / `V57AP`** |
+| `gen-profile.py` | **不替换 `[ipsw].url`** | **新增 `--ipsw-url`，现在会替换** |
+| 总纲 / 过程记录 | 「iPhone 17 Pro」 | **「iPhone 17」** |
+
+### `optional` 的处理（GPT 指出打包器会跳过整个窗口）
+
+`scripts/unixnu/userdata.py:92-105`：组件缺失时**跳过整个窗口**，
+所以标 `optional = true` 确实可能产出只有 OS 的容器。
+
+而运行时 `NativeUfs.cpp:2614` 要求双窗口。**两者矛盾，已去掉 `optional`**，
+让缺 SystemOS 在主机端直接失败。
+
+### `slide = "-0x1000000"` 的澄清（GPT 核对 XnuPrelink 源码）
+
+`617ddc02` 的 MH_FILESET 分支**不使用旧 `--slide`**，fileset 重定位量由实际基址差计算。
+CLI 仍要求这个参数，**保留并注明是旧路径参数，不是本次 donor 的真实位移**。
+
+### 两个仍待解决的结构问题
+
+**① 两个 workflow 的 pin 不同**
+```
+m2-kernel.yml   95ad7812
+policies.yml    18ff86afcb
+```
+而且 **M2 没有下载 policy job 产物的步骤** —— 策略 CI 绿了，M2 也拿不到。
+
+**② policies.yml 的本地后备有实错**
+身份预检**硬读 `cfg["url"]`** 并继续用自写 `RangeFile`，
+所以开了本地后备，预检仍可能被同一个远程 Range 故障挡住。
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

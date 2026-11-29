@@ -24,6 +24,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
+      - name: Checkout this repository (for board/vermeer.dtb)
+        uses: actions/checkout@v4
+
       - name: Checkout uefi-vermeer (branch vermeer, with submodules)
         run: |
           set -euo pipefail

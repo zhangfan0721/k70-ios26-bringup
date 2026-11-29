@@ -61,7 +61,7 @@
 | `boot.img` | 1,736,704 字节 |
 | sha256 | `2a15c204a76ad703b1aea53f38da064e6c87a03ef22c34e33a46dd53ef41cc55` |
 | 固件卷 | 3,145,728 字节（`0x300000`）|
-| 屏幕 | `Project Silicium` 启动画面 → UniXNU 图形菜单（`version 0.1.0`）|
+| 屏幕 | 四段：`Project Silicium` → BdsDxe 蓝底菜单 → UniXNU 图形菜单（`0.1.0`）→ **红米 K70 中文启动器** |
 | 菜单项 | Return to firmware / Restart / Power off / Tools |
 | 状态行 | `drivers 0 loaded / 0 failed    kits 0    acpi 0` |
 | 提示 | `no boot entry found`（红字，**预期**：本轮只打固件，未放内核 payload）|

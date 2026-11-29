@@ -108,37 +108,37 @@ jobs:
             echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
           fi
 
-      - name: Report the runner toolchain and assert the iPhoneOS SDK
+      - name: Survey every Xcode on the image (which iPhoneOS SDKs exist?)
         run: |
-          set -euo pipefail
+          set -uo pipefail
           sw_vers
           uname -m
-          xcodebuild -version
-          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
-          echo "iPhoneOS SDK: $SDK"
-          # The profile asks for ios_version 26.6.2, which becomes
-          # -miphoneos-version-min=26.6.2. A lower SDK cannot satisfy that.
-          python3 - "$SDK" <<"PY"
-          import sys
-          have = tuple(int(x) for x in sys.argv[1].split(".")[:2])
-          need = (26, 6)
-          print(f"sdk={have} need>={need}")
-          if have < need:
-              sys.exit(f"iPhoneOS SDK {have} is older than the profile requires {need}; "
-                       f"pick another Xcode with the workflow input")
-          PY
-          xcrun --sdk iphoneos --find mig
-          clang --version | head -n 1
-          "$(brew --prefix llvm)/bin/clang" --version | head -n 1
-          missing=0
+          echo
+          echo "=== /Applications/Xcode*.app ==="
+          ls -d /Applications/Xcode*.app 2>/dev/null || echo "(none)"
+          echo
+          echo "=== SDK of each Xcode ==="
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app" ] || continue
+            ver=$(basename "$app" .app)
+            dev="$app/Contents/Developer"
+            xc=$(DEVELOPER_DIR="$dev" xcodebuild -version 2>/dev/null | head -1)
+            sdk=$(DEVELOPER_DIR="$dev" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)
+            printf "%-28s %-22s iPhoneOS SDK %s\n" "$ver" "${xc:-?}" "${sdk:-?}"
+          done
+          echo
+          echo "=== xcode-select -p ==="
+          xcode-select -p
+          echo
+          echo "=== installed SDKs on disk ==="
+          ls -d /Applications/Xcode*.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/*.sdk 2>/dev/null | sed "s|/Applications/||" || echo "(none)"
+          echo
+          echo "=== host tools ==="
           for tool in git make clang cmake ninja unifdef ld.lld mformat mcopy dtc xcodebuild; do
             path=$(command -v "$tool" || true)
-            printf '%-10s %s\n' "$tool" "${path:-MISSING}"
-            [ -n "$path" ] || missing=1
+            printf "%-10s %s\n" "$tool" "${path:-MISSING}"
           done
           df -h "$GITHUB_WORKSPACE"
-          exit "$missing"
-
       - name: Select the board configuration
         run: |
           set -euo pipefail

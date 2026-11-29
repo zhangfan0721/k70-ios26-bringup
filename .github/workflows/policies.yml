@@ -1,0 +1,262 @@
+name: k70-ios26-policies
+
+# M2 precondition: prove that the donor IPSW can be unwrapped and that the 23G90
+# root policies can be generated from it, WITHOUT compiling the kernel.
+#
+# Why this step exists on its own:
+#   board.toml [kernel] archives contains "component:ShengUfs", and
+#   build-arm-driver.py:25 routes ShengUfs + arm64e unconditionally to
+#   build-sheng-source-storage.py, which refuses to start without
+#   build/verified-root-23G90/ or scripts/policies/*23G90. No shipped policy set
+#   matches 23G90, so the owner-signed policies must be produced first.
+#
+# Disk is the constraint, not CPU: the decrypted images are 9.76 GiB + 5.26 GiB.
+# This job frees the IPSW cache between phases and reports df before each one.
+
+on:
+  workflow_dispatch:
+
+env:
+  # 2026-11-10: introduces scripts/make-root-policies.py.
+  # Diffed against the previous pin 95ad7812: components.toml unchanged, and the
+  # profiles/payload/kernel changes are all additive for this board.
+  UNIXNU_PIN:    18ff86afcb26764c80d18e76bc3189da05a18371
+  BOARD_PIN:     2b350fb0ed773978e59f5fceb595ca0edf93648a
+  PROFILE_DIR:   ios-26.6.2-23G90-iphone18,3
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  HOMEBREW_NO_ENV_HINTS: 1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  policies:
+    runs-on: macos-26
+    timeout-minutes: 300
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+
+      - name: Report the disk before anything is downloaded
+        shell: bash {0}
+        run: |
+          set +e
+          df -h / "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
+          echo "--- largest writable volumes ---"
+          df -h | sort -k4 -h | tail -5
+          exit 0
+
+      - name: Checkout UniXNU at the pinned commit, with submodules
+        run: |
+          set -euo pipefail
+          git init -q UniXNU
+          git -C UniXNU remote add origin https://github.com/UniXNU/UniXNU.git
+          git -C UniXNU fetch -q --depth 1 origin "$UNIXNU_PIN"
+          git -C UniXNU checkout -q FETCH_HEAD
+          test "$(git -C UniXNU rev-parse HEAD)" = "$UNIXNU_PIN" || { echo "not at pin"; exit 1; }
+          # The kernel submodules are not needed for this step; only the ipsw module's deps.
+          git -C UniXNU submodule update -q --init --depth 1 drivers/DarwinBoot
+          echo "UniXNU: $(git -C UniXNU rev-parse HEAD)"
+          ls scripts/make-root-policies.py
+
+      - name: Checkout the board repository beside it
+        run: |
+          set -euo pipefail
+          git init -q UniXNU-vermeer
+          git -C UniXNU-vermeer remote add origin https://github.com/qusno1/UniXNU-vermeer.git
+          git -C UniXNU-vermeer fetch -q --depth 1 origin "$BOARD_PIN"
+          git -C UniXNU-vermeer checkout -q FETCH_HEAD
+          test "$(git -C UniXNU-vermeer rev-parse HEAD)" = "$BOARD_PIN" || { echo "board not at pin"; exit 1; }
+
+      - name: Install the IPSW and AEA tools
+        run: |
+          set -euo pipefail
+          brew install blacktop/tap/ipsw openssl@3
+          echo "ipsw: $(ipsw version 2>&1 | head -2 | tr "\n" " ")"
+          echo "aea:  $(ls -l /usr/bin/aea)"
+          echo "openssl@3: $(brew --prefix openssl@3)"
+
+      - name: Install the 23G90 profile into UniXNU (whole directory)
+        run: |
+          set -euo pipefail
+          SRC="profiles/os/$PROFILE_DIR"
+          DST="UniXNU/profiles/os/$PROFILE_DIR"
+          test -d "$SRC" || { echo "missing $SRC"; exit 1; }
+          rm -rf "$DST"; mkdir -p "$(dirname "$DST")"; cp -R "$SRC" "$DST"
+          for f in profile.toml configs/ipados.config patches/xnu/series; do
+            test -f "$DST/$f" || { echo "MISSING $f"; exit 1; }
+            echo "  ok $f"
+          done
+
+      - name: Point the board at the iPhone profile
+        run: |
+          set -euo pipefail
+          cd UniXNU-vermeer
+          python3 - <<"PY"
+          import os, re
+          from pathlib import Path
+          p = Path("board.toml")
+          text = p.read_text()
+          new = re.sub(r'^os_profile\s*=\s*"[^"]*"', 'os_profile = "%s"' % os.environ["PROFILE_DIR"],
+                       text, count=1, flags=re.M)
+          if new == text: raise SystemExit("os_profile not rewritten")
+          p.write_text(new)
+          print("os_profile:", re.search(r'^os_profile\s*=\s*"([^"]*)"', new, re.M).group(1))
+          PY
+
+      - name: Phase 1 — unwrap the donor disk images
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          cd UniXNU
+          ./unixnu defconfig vermeer_defconfig -D ../UniXNU-vermeer --os "$PROFILE_DIR" || exit 1
+          df -h . | tail -1
+          echo "=== unwrapping OS and Cryptex1,SystemOS ==="
+          date +%s > /tmp/unwrap.start
+          python3 - <<"PY"
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from unixnu.cli import parser
+          from unixnu.config import Context
+          from unixnu import ipsw as ipsw_mod
+          ctx = Context(parser().parse_args(["status"]))
+          src = ipsw_mod.Ipsw(ctx)
+          out = {}
+          for component in ("OS", "Cryptex1,SystemOS"):
+              p = src.disk_image(component)
+              print(f"  {component}: {p} ({p.stat().st_size} bytes)", flush=True)
+              out[component] = str(p)
+          env = Path(os.environ["GITHUB_ENV"])
+          env.open("a").write("OS_DMG=%s\n" % out["OS"])
+          env.open("a").write("SYSTEMOS_DMG=%s\n" % out["Cryptex1,SystemOS"])
+          PY
+          RC=$?
+          echo "unwrap exit=$RC elapsed=$(( $(date +%s) - $(cat /tmp/unwrap.start) ))s"
+          [ "$RC" -ne 0 ] && exit "$RC"
+          df -h . | tail -1
+
+      - name: Verify the decrypted images against the profile
+        run: |
+          set -euo pipefail
+          python3 - <<"PY"
+          import hashlib, os, tomllib
+          from pathlib import Path
+          prof = tomllib.loads(Path(os.environ["GITHUB_WORKSPACE"], "profiles/os",
+                                    os.environ["PROFILE_DIR"], "profile.toml").read_text())
+          for env, key in (("OS_DMG", "os_image_sha256"), ("SYSTEMOS_DMG", "systemos_image_sha256")):
+              p = Path(os.environ[env])
+              h = hashlib.sha256()
+              with p.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1 << 20), b""):
+                      h.update(chunk)
+              ok = h.hexdigest() == prof["root"][key]
+              print(f"  {p.name}: {p.stat().st_size} bytes")
+              print(f"    sha256 {h.hexdigest()}")
+              print(f"    profile {prof['root'][key]}")
+              print(f"    match={ok}")
+              if not ok: raise SystemExit(f"{p.name} does not match the profile")
+          print("both images match the profile")
+          PY
+
+      - name: Phase 2 — generate the owner-signed policies
+        run: |
+          set +e
+          cd UniXNU
+          OS_UUID=$(python3 -c "import tomllib,sys;print(tomllib.load(open(sys.argv[1],'rb'))['root']['os_volume_uuid'])" "../profiles/os/$PROFILE_DIR/profile.toml") || exit 1
+          SYS_UUID=$(python3 -c "import tomllib,sys;print(tomllib.load(open(sys.argv[1],'rb'))['root']['systemos_volume_uuid'])" "../profiles/os/$PROFILE_DIR/profile.toml") || exit 1
+          echo "OS uuid:       $OS_UUID"
+          echo "SystemOS uuid: $SYS_UUID"
+          df -h . | tail -1
+          echo "=== make-root-policies ==="
+          date +%s > /tmp/pol.start
+          python3 scripts/make-root-policies.py \
+              --tree . \
+              --output build/verified-root-23G90 \
+              --window "OS=${OS_DMG}:${OS_UUID}" \
+              --window "SystemOS=${SYSTEMOS_DMG}:${SYS_UUID}" 2>&1 | tee /tmp/policies.log
+          RC=${PIPESTATUS[0]}
+          echo "exit=$RC elapsed=$(( $(date +%s) - $(cat /tmp/pol.start) ))s"
+          [ "$RC" -ne 0 ] && { echo "--- tail ---"; tail -60 /tmp/policies.log; exit "$RC"; }
+          echo
+          echo "=== produced ==="
+          find build/verified-root-23G90 -type f -exec ls -l {} \;
+          echo "=== block tables (outside the policy dir) ==="
+          ls -l build/verified-root-OS/hashes.bin build/verified-root-SystemOS/hashes.bin
+          df -h . | tail -1
+
+      - name: Cross-check every report against the profile
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          python3 - <<"PY"
+          import json, os, tomllib
+          from pathlib import Path
+          root = tomllib.loads(Path(os.environ["GITHUB_WORKSPACE"], "profiles/os",
+                                    os.environ["PROFILE_DIR"], "profile.toml").read_text())["root"]
+          ok = True
+          keys = Path("build/verified-root-host/keys")
+          print("owner anchor (public) exists:", (keys / "owner-public.pem").is_file())
+          for name, uk, hk in (("OS", "os_volume_uuid", "os_image_sha256"),
+                               ("SystemOS", "systemos_volume_uuid", "systemos_image_sha256")):
+              p = Path("build/verified-root-23G90", name, "verification.json")
+              if not p.is_file():
+                  print(f"  {name}: MISSING"); ok = False; continue
+              r = json.loads(p.read_text())
+              u = r["volume_uuid"] == root[uk].upper()
+              h = r["image_sha256"] == root[hk]
+              t = (Path("build/verified-root-23G90", name, "trusted-key.bin").read_bytes())
+              print(f"  {name}: uuid={u} hash={h} bytes={r['image_bytes']} blocks={r['blocks_verified']} anchor_len={len(t)}")
+              ok = ok and u and h and len(t) == 395
+          if not ok: raise SystemExit("policy reports disagree with the profile")
+          print("policies are consistent with the profile")
+          PY
+
+      - name: Upload only the small policy artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k70-ios26-policies
+          # 544-byte headers, 395-byte anchors, verification records and a 112 MiB block table
+          # set. The decrypted images (15 GiB) are NOT uploaded.
+          path: |
+            UniXNU/build/verified-root-23G90/**
+            UniXNU/build/verified-root-OS/hashes.bin
+            UniXNU/build/verified-root-SystemOS/hashes.bin
+            /tmp/policies.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Summary
+        if: always()
+        shell: bash {0}
+        run: |
+          set +e
+          {
+            echo "## 23G90 policy generation"
+            echo
+            echo "| item | value |"
+            echo "| --- | --- |"
+            echo "| profile | $PROFILE_DIR |"
+            echo "| UniXNU pin | $UNIXNU_PIN |"
+            echo "| board pin | $BOARD_PIN |"
+            echo "| OS image | ${OS_DMG:-<none>} |"
+            echo "| SystemOS image | ${SYSTEMOS_DMG:-<none>} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          df -h "$GITHUB_WORKSPACE" | tail -2
+          exit 0
+
+      - name: Remove the proprietary images before the runner is recycled
+        if: always()
+        shell: bash {0}
+        run: |
+          set +e
+          rm -rf UniXNU/out/ipsw
+          [ -n "${OS_DMG:-}" ] && rm -f "$OS_DMG"
+          [ -n "${SYSTEMOS_DMG:-}" ] && rm -f "$SYSTEMOS_DMG"
+          rm -rf UniXNU/.cache/firmware
+          echo "cleaned"; df -h "$GITHUB_WORKSPACE" | tail -2
+          exit 0

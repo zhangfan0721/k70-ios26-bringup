@@ -148,8 +148,8 @@ MinimumOSVersion           = 26.6
 ```toml
 [OS]
 volume_name   = "LuckG23G90.V57OS"
-volume_uuid   = "8b502f54-95fa-40d0-b5cc-2cefa737dfd0"
-container_uuid= "e28e7fb5-863c-4a96-a2dc-079fa23c1c46"
+volume_uuid   = "8B502F54-95FA-40D0-B5CC-2CEFA737DFD0"
+container_uuid= "E28E7FB5-863C-4A96-A2DC-079FA23C1C46"
 bytes         = 9,758,048,256
 sha256        = "6fd8b6cfea6cdca8b3ef6e6e5847cd12f7a301207cd8c31b1877600d3dfcb2e7"
 sha384        = "e606feed815c06ce7c14648f640107f035d7c6b35b5b7b2ad309f3652a9deae20466c18057fcb29bea8b61afd2b72b08"
@@ -158,8 +158,8 @@ files / dirs  = 215,818 / 232,092
 
 [SystemOS]
 volume_name   = "LuckG23G90.V57SystemCryptex"
-volume_uuid   = "fd6a9957-3b99-47db-952f-93a5416d29bf"
-container_uuid= "e4b01793-9136-4c44-a02b-a92268be992a"
+volume_uuid   = "FD6A9957-3B99-47DB-952F-93A5416D29BF"
+container_uuid= "E4B01793-9136-4C44-A02B-A92268BE992A"
 bytes         = 5,261,754,368
 sha256        = "48f22bc4e265db11d42f5604f36e77cbac94b5ab372ecf9dceb88079a1aa346d"
 sha384        = "a1046f5c886b812f62ae1331ba16fc87bc2a393ad400fa819a86bd6aa35c30058990037480b803c9032ebfe135578668"

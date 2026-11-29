@@ -1,0 +1,614 @@
+# K70 · iOS 26 过程记录
+
+> **用途**：按「模板 A」建立的**过程**记录。记录每一步做了什么、结果如何、怎么复现。
+> **与总纲的分工**：
+> - `K70-iOS26-项目总纲.md` = **静态参考**（参数、原理、里程碑、踩过的坑）
+> - **本文件** = **动态流水**（按时间倒序，每步一条，含证据）
+>
+> **启动本记录**：2026-11-29 12:20 (Asia/Shanghai)
+> **当前阶段**：M0 → M1 准备中
+
+---
+
+## 记录规则
+
+1. **每条带日期时刻**（精确到分钟）
+2. 每条写：**做了什么 / 结果 / 证据 / 下一步**
+3. **只记结论和可复现的方法**，不记猜测和弯路
+4. 失败也记，写清失败原因 —— 和成功一样有价值
+5. 被推翻的结论不删，加标记「【已推翻，见 XXX】」
+6. 新的固定参数 → 更新总纲 §1；本文件只引用不重复
+
+---
+
+## 2026-11-29 12:20 — 确认 iOS 26 的 iPhone 版参数（重大修正）
+
+**做了什么**：从 UniXNU 官方 profiles 目录查找 iOS 26，发现只有 iPad 版。
+
+**结果**：
+
+| 项 | 我之前以为 | 实际 |
+|---|---|---|
+| iOS 26 profile | `ipados-26.5.2-23F84`（iPad） | UniXNU 官方**只有 iPad 版**，没有 iPhone 版 |
+| 目标机型 | iPad17,3 | **iPhone18,3（iPhone 17 Pro）** |
+| device_class | d93ap（错） | **v57ap** |
+| chip_id | 33090 | **0x8150 (33040)** |
+| board_id | 12 | **0x08 (8)** |
+
+**证据**：
+```
+UniXNU profiles/os 目录：
+  ipados-17.7.11-21H461
+  ipados-26.5.2-23F84
+  ipados-27.0.1-24A446
+  macos-27.3-26C5035r
+→ 2320 个文件中，路径含 iphone 的 0 个
+```
+
+**结论**：iOS 26 的 iPhone profile 要自己造。
+
+**下一步**：从 iPhone 17 Pro 的 IPSW 提取全部参数。
+
+---
+
+## 2026-11-29 02:50 — 下载并校验 iPhone 17 Pro IPSW
+
+**做了什么**：用 `Invoke-WebRequest` 下载 11.48 GB 的 IPSW。
+
+**结果**：
+```
+url    = https://updates.cdn-apple.com/2026SummerFCS/c2f9fa07-0acc-4038-99f4-d7a4b1ac9c06/
+         iPhone18,3_26.6.2_23G90_Restore.ipsw
+bytes  = 11,481,186,987
+sha256 = df5557bbfb2461e77b85dc7bef660af40e431d27e9750087850852d6890e8a3a
+速度   = 7.75 MB/s，用时 1412 秒
+```
+
+**证据**：`From HEAD 响应` 的 `x-amz-meta-digest-sha256` 与本地计算一致。
+
+**踩的坑**：`curl.exe` 只有 26 KB/s，`Invoke-WebRequest` 有 7.75 MB/s，**快 300 倍**。
+
+**下一步**：解析 BuildManifest。
+
+---
+
+## 2026-11-29 03:00 — 解析 BuildManifest，拿到设备身份
+
+**做了什么**：用 `zipfile` 直接读 IPSW 里的 `BuildManifest.plist`（不解压整个包）。
+
+**结果**：
+```
+ProductVersion      = 26.6.2
+ProductBuildVersion = 23G90
+SupportedProductTypes = [iPhone18,3]
+
+BuildIdentities: 5 个，全部是 DeviceClass=v57ap
+  ApChipID  = 0x8150 (33040)
+  ApBoardID = 0x08 (8)
+  ApSecurityDomain = 0x01
+```
+
+**踩的坑**：第一次把 DeviceClass 硬编码成 `d93ap`（那是 iPhone 17，不是 Pro），
+脚本报 `no BuildIdentity for device class d93ap`。改成 `v57ap` 后成功。
+
+**证据**：`ios26/ipsw-info.json`
+
+**下一步**：提取 kernelcache。
+
+---
+
+## 2026-11-29 03:10 — 提取并校验 kernelcache
+
+**做了什么**：从 IPSW 抽出 `kernelcache.release.v57`，算 SHA384 对比 manifest。
+
+**结果**：
+```
+path   = kernelcache.release.v57
+bytes  = 22,036,069
+sha384 = 0b5988ef0e2042b45b07114b2d3ea9309e4b0aa8045ba917c5d4914f242dddc2bc86232bd4b16e2420e5684292042886
+match  = True   ← 与 BuildManifest 的 Digest 完全一致
+```
+
+**下一步**：解密两个 dmg。
+
+---
+
+## 2026-11-29 03:20 — 打通 .aea 解密（Windows/WSL 环境）
+
+**做了什么**：
+```
+① 下载 K90 项目的 aea-key.py 和 aea.py
+② aea-key.py 从 dmg 头读 wkms-public.apple.com 的 URL
+   → 取 PEM 私钥 → HPKE(P-256, AES-256-GCM) 解出 archive key
+③ aea.py 用 HKDF-SHA256 派生 + AES-256-CTR + LZFSE 解压
+```
+
+**踩的三个坑**：
+
+**坑 1：WSL 没有 liblzfse**
+```bash
+apt-get download liblzfse1          # 不需要 sudo，先下载 deb
+dpkg-deb -x liblzfse1_1.0-1_amd64.deb liblzfse-local   # 解压到本地目录
+export AEA_LZFSE_LIB="$PWD/liblzfse-local/usr/lib/x86_64-linux-gnu/liblzfse.so.1"
+```
+
+**坑 2：`ctypes.util.find_library("lzfse")` 返回 None**
+因为系统数据库里没有。改 `aea.py` 的 `lzfse_decoder()` 支持 `AEA_LZFSE_LIB` 环境变量。
+
+**坑 3：路径带空格导致 `$PWD` 被截断**
+`MultiTool: /mnt/d/DeepSeek Harness/...` 在 bash 里展开时断在空格处。
+解法：写 `.sh` 文件而不是 `bash -c`，或用绝对路径引号。
+
+**下一个坑：解码函数被我改错了**
+第一次改写的 `decode(src, dst_size)` 丢了原版的尺寸校验，输出 5018 MB（应为 1920 MB 的压缩对应）。
+恢复原版的 `check(n == size, ...)` 语义后正常。
+
+**下一步**：解密两个 dmg 并校验。
+
+---
+
+## 2026-11-29 03:44 — OS.dmg 与 SystemOS.dmg 解密完成并校验
+
+**结果**：
+
+| dmg | .aea 压缩大小 | 解密后大小 | SHA384 匹配 manifest |
+|---|---|---|---|
+| OS | 8,388,608,000 | **9,758,048,256** | ✅ `e606feed...` |
+| SystemOS | 2,013,265,920 | **5,261,754,368** | ✅ `a1046f5c...` |
+
+**重要发现**：
+```
+BuildManifest 的 Digest = 解密后 dmg 的 SHA384
+不是 .aea 文件的 SHA384
+```
+**这一点必须记住**，否则校验永远对不上。
+
+**格式确认**：`file` 命令识别为 `Apple File System (APFS), blocksize 4096`。
+
+**踩的坑**：`os.dmg` 我预估 20.4 GB，实际 9.09 GB（压缩比不是线性的）。
+
+**下一步**：读 APFS 卷 UUID。
+
+---
+
+## 2026-11-29 03:55 — 用 7z 读 APFS 卷 UUID（省掉自己实现 omap）
+
+**做了什么**：先尝试自己写 APFS 超级块解析器，发现 `nx_fs_oid` 是虚拟 OID，
+要通过 `nx_omap_oid` 解析映射表，工作量太大。改用 `7z l`。
+
+**结果**：
+```
+OS.dmg:
+  volume_name      = LuckG23G90.V57OS
+  vol_uuid         = 8b502f54-95fa-40d0-b5cc-2cefa737dfd0
+  container_uuid   = e28e7fb5-863c-4a96-a2dc-079fa23c1c46
+  num_files        = 215,818
+  num_directories  = 232,092
+
+SystemOS.dmg:
+  volume_name      = LuckG23G90.V57SystemCryptex
+  vol_uuid         = fd6a9957-3b99-47db-952f-93a5416d29bf
+  container_uuid   = e4b01793-9136-4c44-a02b-a92268be992a
+```
+
+**关键**：`7z` 直接输出 `vol_uuid`，**不需要自己实现 APFS omap 遍历**。
+
+**下一步**：解开 kernelcache 找 prelink 信息。
+
+---
+
+## 2026-11-29 03:59 — 解开 IM4P kernelcache
+
+**做了什么**：写 `unwrap-kc.py`，从 IM4P（DER 结构）里定位 OCTET STRING 载荷，
+用 liblzfse 解压。
+
+**结果**：
+```
+payload at 0x3a, 22,035,685 字节, magic 0x62767832 ("bvx2" = LZFSE)
+decompressed: 72,712,192 字节
+输出 magic: 0xcffaedfe (= MH_FILESET)
+```
+
+**下一步**：解析 __PRELINK_INFO。
+
+---
+
+## 2026-11-29 04:10 — 解析 __PRELINK_INFO，拿到 316 个 kext
+
+**做了什么**：
+```
+① 在 kernelcache 里扫所有 <plist version= 到 </plist> 的区间
+② 逐个尝试 plistlib 解析
+③ 找到含 _PrelinkInfoDictionary 的那个（文件偏移 0x3efc08e）
+```
+
+**踩的坑**：XML plist 里有 `\x00` 填充字节，直接解析报 `not well-formed`。
+解法：`raw.replace(b"\x00", b"")` 后再解析。
+
+**结果**：**316 个 kext**。
+
+**5 个带 `AppleSecurityExtension = true`**：
+```
+com.apple.security.AKSAnalytics                0xfffffe0007124c10
+com.apple.security.AppleImage4                 0xfffffe0007491150
+com.apple.driver.AppleMobileFileIntegrity      0xfffffe0007570420
+com.apple.kext.CoreTrust                       0xfffffe000779f6c0
+com.apple.security.sandbox                     0xfffffe0007a26d50
+```
+
+**下一步**：解析 MH_FILESET 找 AMFI 的段布局。
+
+---
+
+## 2026-11-29 04:20 — 解析 MH_FILESET，定位 AMFI 段与函数表
+
+**踩的坑**：我以为 fileset entry 的 LC 常量是 `0x1F`，实际是 **`0x80000035`**。
+用错的常量导致"0 fileset entries"。
+
+**正确常量表**（从实测得来）：
+```
+0x80000035  LC_FILESET_ENTRY     x298
+0x00000019  LC_SEGMENT_64        x9
+0x0000001b  LC_UUID              x1
+0x00000005  LC_UNIXTHREAD        x1
+0x00000032  ?                    x1
+0x80000034  LC_FILESET_ENTRY_ALT x1
+```
+
+**AMFI 的段布局**：
+```
+child header @ fileoff 0x56c420, filetype=11 (MH_KEXT_BUNDLE), ncmds=10
+__TEXT          0xfffffe0007570420  vmsize=0xd675
+__TEXT_EXEC     0xfffffe0008ef2590  vmsize=0x283c8
+__DATA          0xfffffe000b3e07e0  vmsize=0x5f9
+__DATA_CONST    0xfffffe0007fa4c08  vmsize=0x6ed8
+__LINKEDIT      0xfffffe000b4e8000  vmsize=0x6e401
+```
+
+**LC_FUNCTION_STARTS 解析出 900 个函数**（ULEB128 delta 编码）。
+
+**下一步**：找 early_security_init。
+
+---
+
+## 2026-11-29 04:30 — early_security_init 未确认（当前卡点）
+
+**做了什么**：尝试各种方法推断 23G90 的 `early_security_init` 地址。
+
+**发现**：
+```
+23F84 profile 的值 : 0xfffffe0008f13c80
+在 23G90 里是否函数起点 : False
+它所在的函数起点       : 0xfffffe0008f13b30（偏移 0x150）
+该地址处的指令         : bl +0x1ea4（分支，不是入口）
+```
+
+**找到两个候选 null trampoline**：
+```
+0xfffffe0008f13b08:  d503245f  d65f03c0   ([hint #0x22] + ret)
+0xfffffe0008f13b28:  d503245f  d65f03c0   同上
+```
+
+**GPT 的判断（采信）**：
+> 不要填 `0xfffffe0008f13b08`，也不要沿用 23F84 的 `0xfffffe0008f13c80`。
+> `LC_FUNCTION_STARTS` 可以排除函数中间的地址，但**不会告诉你哪个函数是早期初始化入口**。
+> `hint; ret` 也不能区分两个外观相同、用途不同的短函数。
+> **填错不一定触发 panic** —— 区间内的错误地址可能正常返回却**漏掉初始化**，
+> 直到后续阶段才失败。**「没 panic」不是入口正确的证据。**
+
+**三个地址域（重要）**：
+```
+① profile 填的     = 原始 donor kernelcache 里的 VA（未重定位）
+② 生成的属性值     = ① + 预链接重定位量
+③ 内核运行时目标   = ② + vm_kernel_slide
+```
+我之前直接拿 `0xfffffe0008f13c80` 和 23G90 的 `__TEXT_EXEC` 区间比较，
+**是把两个地址域混在一起了，比较无效**。
+
+**当前结论**：
+```
+early_security_init = 未确认（unconfirmed）
+可以做的：主机侧留空跑预链接，验证 donor 摘要/依赖闭包/重定位/最终元数据
+不能做的：把留空后的启动当作有效基线；认为「没 panic」就是对的
+```
+
+**下一步**：生成 profile，留 TODO 标记，跑离线预链接验证其余 26 个参数。
+
+---
+
+## 待办清单
+
+- [x] 生成 `profiles/os/ios-26.6.2-23G90-iphone18,3/profile.toml`（2026-11-29 04:13 完成）
+- [ ] 下载 `yyx2025/uefi-vermeer`（131 MB）
+- [ ] 下载 `UniXNU` 主仓库（200 MB）
+- [ ] 跑离线预链接，验证 26 个参数
+- [ ] 构建 boot.img（M1：UEFI 菜单）
+- [ ] 定位 `early_security_init`（阻塞 M5 之后的验收）
+- [ ] 打包 SHNGROOT 容器（14 GiB，按真实长度）
+
+---
+
+## 2026-11-29 13:10 — 旧项目复盘 + 他人记录对照（带出处）
+
+**做了什么**：回头看旧 K70 iOS 16 项目、读别人的实机记录，做带出处的对照。
+
+### A. 旧项目：值得留 vs 不要带
+
+**值得留（实机证实过）：**
+
+| 项 | 证据 |
+|---|---|
+| fastboot 分片刷 16 GB | 24 片 `-S 512M` 全 OKAY，531 秒 |
+| `max-download-size = 768 MB` | `fastboot getvar` 实测 |
+| `unixnu` = `/dev/block/sda30`，32 GB | `dd` 读回验证 SHNGROOT 头 |
+| K70 支持 PAC | `/proc/cpuinfo` 有 `paca pacg bti` |
+| `.aea` 解密链路 | 两个 dmg 的 SHA384 匹配 manifest |
+| 7z 读 APFS UUID | OS/SystemOS vol_uuid 已取得 |
+| `Invoke-WebRequest` 比 `curl.exe` 快 300 倍 | 7.75 MB/s vs 0.026 MB/s |
+
+**不要带回来：**
+
+| 项 | 原因 |
+|---|---|
+| HFS+ 手工镜像（128 MB / 2 文件） | 旧项目核心错误，APFS 原样才对 |
+| 4 KiB 页内核（BCM2837） | 应沿用选定 profile 的页配置 |
+| `k70_cp_note` 探针体系（44 个镜像） | 为定位 ENOTSUP 造的，新项目不需要 |
+| `decmpfs` / `vn_rdwr` / `cluster_read` 全部补丁 | 错误路线上的诊断 |
+| `prepare.py` 补丁路径 hack | 新项目用 UniXNU 的 patch series |
+| 自写 NativeUfs | 改用 `qusno1/ShengUfs` |
+
+**旧项目时间线修正**：11-25 至 11-26 的「UFS 卡一周」，实际卡的是 **HFS 根分区被当压缩文件**；
+`NativeUfs` 在 11-23 之前已通（IOMedia 发布、vfs_mountroot 返回 0）。
+
+---
+
+### B. 他人记录（带出处）
+
+#### B1. SadNutWall/unixnu-fuxi — BUILD-PROGRESS.md
+
+`https://github.com/SadNutWall/unixnu-fuxi/blob/HEAD/BUILD-PROGRESS.md`（21 KB）
+
+**核心经验：没有串口时用 `native-ufs-probe=N` 分档验证 + panic 屏输出。**
+
+| probe | 作用 | 判据 |
+|---|---|---|
+| 2 | 只读 GCC/UFS 寄存器 | panic 屏 |
+| 7 | 只读 SMMU stream 0x60 映射 | panic 屏 |
+| 10 | LUN0 GPT → userdata → 首块 + manifest | `manifest status=0 windows=2`，magic `474e4853 544f4f52` |
+| 11 | 逐窗口读扇区 1 的 `EFI PART` | OS 窗口 `gpt=45464920 50415254`；SystemOS 为 `00000000` 正常 |
+| 12 | 完整 `startRoot()` + media 报告 | `published=2 failures=0`，三个 UUID 命中 |
+
+**实机输出（2026-10-25）**：`NATIVE_UFS media report: published=2 reads=829 failures=0 media=6`
+
+**硬件事实**：UFS 主机 `0x1d84000`/`0x3000`、GCC `0x100000`、apps_smmu `0x15000000`、
+stream id `0x60`、compatible `qcom,sm8550-ufshc`、userdata GPT `first=0x2f7840 last=0x3afc3fa`
+
+**§十 关键根因（dyld 共享缓存 slide）**：
+- `text_fixups` 里 `dyld_shared_cache_arm64.*` 的 fixup **永远打不上**（走 shared-region 路径，不经过 `cs_text_fixup_page`）
+- sheng 的做法：`CONFIG_XNU_OWNER_CACHE_MOUNT` + `UNION_SYSTEMOS`，挂载后置 `dyld_flags |= 8` 进入 no-ignition
+- **`owned_memory_size` 必须是 `0x130000000`（4.75 GiB）**，不是 Android 报的总量
+
+#### B2. Kerfand/UniXNU-Fuxi-Arm64e-iOS17
+
+`https://github.com/Kerfand/UniXNU-Fuxi-Arm64e-iOS17`（iOS 17.7 / 21H16 / arm64e）
+
+**逐日记录的价值**：11-11 到 11-20 每天记一条，含根因。
+
+| 日期 | 关键改动 | 根因 |
+|---|---|---|
+| 11-11 | 首次进桌面 | GPU/IOSurface/触摸/按键/GPU 插件 |
+| 11-13 | 键盘能打字 | mobileassetd 因**未关用户态 PAC** 在 dyld FPAC 崩溃；`native-user-jop-disable.patch` 清 SCTLR_EL1 |
+| 11-14 | 存储/迁移/壁纸 | Data 种子扩到 **48G**；`PERSIST=2` 必须配 48G，否则写坏 userdata |
+| 11-17 | 扬声器出声 | VirtualAudio 的 `siri_ducking_for_speaker` 开关 |
+| 11-20 | Safari 根因 | launchd 的 `sandbox_check_by_audit_token` 拒绝回 159 |
+
+#### B3. qusno1/UniXNU-vermeer — porting.toml（同机型 K70）
+
+`porting.toml` 第 272–278 行，**五次 boot 的完整记录**：
+
+| 次序 | 结果 | 根因 / 修复 |
+|---|---|---|
+| v59 | `UFS start failed (root step 3)` | step1/2 已过；同时 36 次 `Couldn't alloc class "NativeUfs"`，因 `CONFIG_XNU_NATIVE_UFS=y` |
+| v60 | `stage=no capacity-matching policy` | 窗口 6,072,625,792 字节 ≠ signed header（OS 9,613,344,768 / SystemOS 6,016,729,088）|
+| 第3次 | 挂根后 panic `rootvp not authenticated` | 需 `offline-owner-root-binding-audit.patch` |
+| 第4次 | 存储栈全过，panic 移到 `memorystatus_init` | `jetsam_threads` 还是 NULL，需 `vermeer-jetsam-thread-wake-guard.patch` |
+| 第5次 | 到 launchd：`unexpected SIGKILL`（EXEC / SECURITY_POLICY）| **缺 trust cache**，日志 `no external trust caches found` |
+
+---
+
+### C. 我上一版省略掉的步骤
+
+| # | 步骤 | 出处 | 我们状态 |
+|---|---|---|---|
+| 1 | 分档 probe 验证 UFS | B1 §三 | ❌ 未规划 |
+| 2 | `owned_memory_size = 0x130000000` (4.75 GiB) | B1 §十 | ❌ 我写的 11.46 GB **错了** |
+| 3 | 去掉 `text_fixups` 里的 dyld cache 条目 | B1 §十 | ❌ 不知情 |
+| 4 | trust cache 打进 payload | B3 第 278 行 | ❌ 未规划 |
+| 5 | `vermeer-jetsam-thread-wake-guard.patch` | B3 第 277 行 | ❌ 不知情 |
+| 6 | `offline-owner-root-binding-audit.patch` | B3 第 259 行 | ❌ 不知情 |
+| 7 | `CONFIG_XNU_NATIVE_UFS` 必须关 | B3 第 273 行 | ❌ 不知情 |
+| 8 | `ShengUfs` 分区名要可配 | B3 第 255 行 | ⚠️ 下载的 fork 已改 |
+| 9 | 根分区长度必须匹配 signed header | B3 第 274 行 | ✅ 9,758,048,256 / 5,261,754,368 是真实值 |
+| 10 | APFS 卷 UUID 三件套（OS/SystemOS/Data） | B1 §一 | ⚠️ 只有前两个 |
+
+---
+
+### D. 真实位置（核对实际文件，非文档描述）
+
+```
+✅ profile.toml      5.1 KB  2026-11-29T04:13:51Z  (early_security_init 已注释)
+✅ kernel.macho      69 MB
+✅ os.dmg            9.09 GB
+✅ systemos.dmg      4.90 GB
+❌ UniXNU 主仓库     未下载
+❌ uefi-vermeer      未下载
+❌ 预链接            从未跑过
+❌ boot.img          没有
+❌ SHNGROOT 容器     没有
+```
+
+**里程碑位置：M0。参数层完备，内核还没编过。**
+
+**「profile.toml 存在」≠「预链接成功」≠「真机跑通」。**
+
+---
+
+### E. 下一步的过关标准（照抄他人判据）
+
+**M1（UEFI 菜单）**：
+```
+产物：约 1.8 MB 的 boot.img
+验证：fastboot boot 后屏幕上出现 UniXNU 菜单
+证据：拍照 + boot.img 的 sha256
+```
+**不是「CI 绿」也不是「编译通过」，是屏幕上真的出现菜单。**
+
+**M3（UFS）**（照抄 B1 的判据）：
+```
+probe=10: manifest status=0 windows=2, 首块 magic = 474e4853 544f4f52
+probe=12: published=2 failures=0, 三个卷 UUID 命中
+```
+
+---
+
+## 2026-11-29 13:30 — 读到 K70 官方移植文档，补齐 M1 的确切步骤
+
+**做了什么**：读 `yyx2025/uefi-vermeer` 的两份文档。
+
+### 出处
+
+- `docs/README-vermeer-zh.md`（9 KB）：UEFI 菜单层
+- `docs/README-ios-boot.md`（8 KB）：iOS 内核引导层
+- 仓库：`https://github.com/yyx2025/uefi-vermeer` 分支 `vermeer`
+
+已存本地：`ios26/ref-docs_README-vermeer-zh.md`、`ios26/ref-docs_README-ios-boot.md`
+
+### 发现 1：M1 的确切产物结构
+
+```
+boot.img
+├─ kernel = gzip( BootShim.bin(192B) + SILICIUM_UEFI.fd(3MiB) ) + vermeer-splash.dtb
+│                                        └─ FVMAIN_COMPACT ── LZMA ──> FVMAIN(55 个模块)
+└─ ramdisk = 空
+```
+
+**验证命令（带已知 SHA256）**：
+```bash
+python tools/ipsw/verify_boot_image.py vermeer-zh-boot.img \
+    --expect-sha256 a49d0f97888aad002099300be92b982b603e14258eef373b3b9661d28bc1febc
+```
+**预期**：`firmware 3,145,728 bytes` / `dtb 510,680 bytes, splash_region present` / 两个 UI 模块 present
+
+**它列了 6 条打包断言**（每步都 assert，不是「看起来对」）：
+
+| 检查项 | 内容 |
+|---|---|
+| BootShim ARM64 头 | `text_offset == 0xA7100000`，`image_size == 192 + 0x300000` |
+| `_Payload` 位置 | 必须等于 shim 长度 |
+| gzip 往返 | 解压必须逐字节等于 `shim + FD` |
+| 附加 DTB | 解压后的 `unused_data` 必须逐字节等于输入 DTB |
+| boot.img 头 | `kernel_addr=0x8000`、`tags=0x1e00000`、`page=4096`、v0、ramdisk=0 |
+| FD 体积 | 必须精确等于 `0x300000` |
+
+### 发现 2：`splash_region` 是黑屏陷阱
+
+> 原厂 ABL 在交接前点亮面板并持续扫描输出帧缓冲；如果设备树里没有
+> `/reserved-memory/splash_region` 节点，**ABL 会把面板断电，屏幕全黑**。
+>
+> `vermeer.dtb` 原本缺少该节点，本项目用纯 Python FDT 工具补上：
+> ```
+> /reserved-memory/splash_region
+>   reg = <0 0xb8000000 0 0x2b00000>
+> ```
+
+**注意**：我们下载的 `vermeer.dtb`（在 `UniXNU-vermeer/firmware/dtb/`，789 KB）需要检查有没有这个节点。
+
+### 发现 3（最关键）：kernelcache 是 MH_FILESET，DarwinBoot 要 MH_EXECUTE
+
+> DarwinBoot 的 `ParseKernel` 只接受 **MH_EXECUTE**（filetype 2）：
+> ```c
+> if ((Size < 32) || (U32 (Data) != 0xfeedfacf) || (U32 (Data + 4) != 0x100000c) ||
+>     (U32 (Data + 8) != 0) || (U32 (Data + 12) != 2)) {
+>   return EFI_UNSUPPORTED;
+> }
+> ```
+
+**它给出的提取参数（K70 某 build）**：
+```
+嵌套起点    文件偏移 0xC58000
+段数        14
+输出大小    70,556,719 字节
+SHA-256     07c813e5…678e8d
+```
+
+**两个技术细节（它踩过的坑）**：
+1. **段偏移是相对容器的绝对偏移**，不是相对嵌套头（否则 `__LINKEDIT` 越界）
+2. **`cpusubtype` 必须是 0**，不是 arm64e 的 `0xC0000002`（两个消费者都要求 0）
+
+**对我们的直接影响**：我们解开的 `kernel.macho` 是 `filetype=12`（MH_FILESET），
+**必须先转成 MH_EXECUTE 才能给 DarwinBoot**。
+
+### 发现 4：`type = "xnu"` 的条目绝对不能写 `dtb`
+
+> DarwinBoot 明确拒绝带设备树的请求，而 `UniXNU` 在 `RunXnu` 里会 `Request.DeviceTree = Fdt`，
+> `Fdt` 只在条目写了 `dtb` 时才非空。**所以写了 `dtb` 就等于拒绝启动。**
+>
+> **它要的设备树是 `.adt` 侧边文件，不是配置里的 `dtb`。**
+
+### 发现 5（硬约束）：kernel 链接缺符号
+
+**缺的符号**：
+```
+vtable for IOBlockStorageDevice
+IOBlockStorageDevice::getProperty(OSSymbol const*) const
+_verified_root_key / _verified_root_policies / _verified_root_policy_count
+_vr_open / _vr_verify_block / _vr_xnu_crypto
+_boot_progress_poll（弱符号，不致命）
+```
+
+**根因**（`scripts/build-arm-driver.py:77-79`）：
+```python
+if component == 'NativeUfs':
+    command += [..., '-DNATIVE_VERIFIED_BLOCK=1', '-DNATIVE_VERIFIED_BLOCK_MULTI_POLICY=1', ...]
+```
+> `NativeUfs` **无条件**进入 verified-block 模式，而 `vermeer_defconfig` 把这些都关了：
+> ```
+> CONFIG_XNU_VERIFIED_ROOT_PROBE=n
+> CONFIG_XNU_OWNER_ROOT_TRUST=n
+> CONFIG_XNU_BOOT_PROGRESS=n
+> ```
+
+**两条出路**：
+
+| 方案 | 做法 | 代价 |
+|---|---|---|
+| **A. 关闭** | 去掉第 79 行的无条件 `-DNATIVE_VERIFIED_BLOCK=1` | kernel 能链接，但放弃 iOS 卷签名验证 |
+| **B. 打开** | 编进 VerifiedRoot kit + `verified_root_key`（395 字节 RSA-3072 公钥）+ `verified_root_policies` | 需真实 IPSW 的 manifest 与 trusted key |
+
+**方案 B 我们已有条件**：IPSW 已下载，`StaticTrustCache`（85,897 字节）和
+`Cryptex1,SystemTrustCache`（2,807 字节）都已抽出。
+
+### 结论：M1 的实际路径
+
+```
+① 下载 UniXNU 主仓库 + uefi-vermeer
+② 用 EDK2 编出 SILICIUM_UEFI.fd（3 MiB）
+③ 检查 vermeer.dtb 有没有 splash_region 节点（没有就补）
+④ 按 6 条断言打包 boot.img（约 1.8 MB，ramdisk 空）
+⑤ fastboot boot
+⑥ 屏幕上应出现中文菜单（不是黑屏）
+```
+
+**M1 的过关证据**：拍照 + `boot.img` 的 sha256 + `verify_boot_image.py` 的输出。
+**不是「CI 绿」，是屏幕上真的出现菜单。**
+
+---
+
+## 一句话接续
+
+> **如果上下文丢了，从这里开始：**
+> 「项目在 `D:\DeepSeek Harness\XUNiosK70\ios26\`，目标是 **iPhone 17 Pro（iPhone18,3）**
+> 的 **iOS 26.6.2（23G90）**，用 UniXNU + 自建 XNU 12377.121.6。
+> 全部参数已提取并校验（IPSW、kernelcache、两个 dmg、APFS UUID）。
+> 唯一未确认的是 `early_security_init`（AMFI 早期初始化入口地址）。
+> 下一步：生成 profile.toml（该字段标 TODO），跑离线预链接验证其余参数。」

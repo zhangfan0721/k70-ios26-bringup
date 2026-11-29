@@ -47,6 +47,25 @@ jobs:
           du -sh .
           ls Platforms/Xiaomi/vermeerPkg
 
+      - name: Checkout UniXNU (vermeerPkg expects ../UniXNU/package)
+        run: |
+          set -euo pipefail
+          # vermeerPkg/DeviceBuild.py:33 defaults the package root to
+          #   $UNIXNU_ROOT (default: $WorkspaceRoot/../UniXNU) + /package
+          # so UniXNU has to sit beside uefi-vermeer in the workspace.
+          UNIXNU_PIN=95ad78129203442c3c14c02336303adbddf8d0a3
+          git init -q UniXNU
+          cd UniXNU
+          git remote add origin https://github.com/UniXNU/UniXNU.git
+          git fetch -q --depth 1 origin "$UNIXNU_PIN"
+          git checkout -q FETCH_HEAD
+          echo "UniXNU HEAD: $(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD)" = "$UNIXNU_PIN" || { echo "not at the pin"; exit 1; }
+          cd ..
+          ls -d UniXNU/package UniXNU/kits UniXNU/scripts
+          echo "UNIXNU_ROOT=$PWD/UniXNU"
+          echo "UNIXNU_ROOT=$PWD/UniXNU" >> "$GITHUB_ENV"
+
       - name: Install EDK2 toolchain
         run: |
           set -euo pipefail

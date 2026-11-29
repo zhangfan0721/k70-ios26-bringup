@@ -468,26 +468,30 @@ jobs:
         run: |
           set +e
           cd UniXNU
+
           echo "--- native ---"
           NATF=$(find out -name "mach.development.bcm2837.unstripped.noctf" | head -1)
+          echo "  path: ${NATF:-<none>}"
           if [ -n "$NATF" ]; then
-            echo "  path  $NATF"
-            echo "  bytes $(wc -c < "$NATF")"
-            echo "  sha256 $(shasum -a 256 "$NATF" | cut -d" " -f1)"
-            xcrun nm -gU "$NATF" | grep -E " _kprintf$" 
-          else echo "  not found"; fi
-          echo
+            echo "  bytes:  $(wc -c < "$NATF")"
+            echo "  sha256: $(shasum -a 256 "$NATF" | cut -d" " -f1)"
+            echo "  kprintf:" ; xcrun nm -gU "$NATF" | grep " _kprintf$"
+          fi
+
           echo "--- reference ---"
           REFF=$(find . -name "mach.release.bcm2837.unstripped.noctf" | head -1)
+          echo "  path: ${REFF:-<none>}"
           if [ -n "$REFF" ]; then
-            echo "  path  $REFF"
-            echo "  bytes $(wc -c < "$REFF")"
-            echo "  sha256 $(shasum -a 256 "$REFF" | cut -d" " -f1)"
-            xcrun nm -gU "$REFF" | grep -E " _kprintf$"
-          else echo "  not found"; fi
-          echo
+            echo "  bytes:  $(wc -c < "$REFF")"
+            echo "  sha256: $(shasum -a 256 "$REFF" | cut -d" " -f1)"
+            echo "  kprintf:" ; xcrun nm -gU "$REFF" | grep " _kprintf$"
+          fi
+
           echo "--- map reference_sha256 ---"
-          grep -o '"reference_sha256": "[^"]*"' out/vermeer/*/vermeer/kernel/kernel.map.json 2>/dev/null | head -1
+          MAP=$(find out -name "kernel.map.json" | head -1)
+          echo "  map: ${MAP:-<none>}"
+          [ -n "$MAP" ] && grep -o '"reference_sha256": "[^"]*"' "$MAP" | head -1
+          [ -n "$MAP" ] && grep -o '"native_sha256": "[^"]*"' "$MAP" | head -1
           exit 0
 
       - name: Report the kernel artefacts

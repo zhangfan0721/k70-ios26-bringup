@@ -272,7 +272,9 @@ jobs:
 
       - name: Summary
         if: always()
+        shell: bash {0}
         run: |
+          set +e
           {
             echo "## M2 kernel build"
             echo
@@ -281,6 +283,6 @@ jobs:
             echo "| profile | $PROFILE_DIR |"
             echo "| UniXNU pin | $UNIXNU_PIN |"
             echo "| board pin | $BOARD_PIN |"
-            echo "| Xcode | $(xcodebuild -version 2>/dev/null | head -1) |"
+            echo "| Xcode | $(xcodebuild -version 2>/dev/null | sed -n 1p) |"
             echo "| iPhoneOS SDK | $(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null) |"
           } >> "$GITHUB_STEP_SUMMARY"

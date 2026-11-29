@@ -82,22 +82,21 @@ jobs:
           echo "shim size=$SIZE (want 192)"
           cp "$SHIM" ../../out/BootShim.bin
 
-      - name: Fetch vermeer DTB
+      - name: Read the board DTB from the repository
         run: |
           set -euo pipefail
-          # The board DTB ships in the board repository, not in uefi-vermeer.
-          curl -fL --retry 3 \
-            "https://raw.githubusercontent.com/qusno1/UniXNU-vermeer/2b350fb0ed773978e59f5fceb595ca0edf93648a/firmware/dtb/vermeer.dtb" \
-            -o out/vermeer.dtb
+          mkdir -p out
+          # board/vermeer.dtb is committed so CI never depends on an external host.
+          cp board/vermeer.dtb out/vermeer.dtb
           ls -l out/vermeer.dtb
           python3 - <<"PY"
           data = open("out/vermeer.dtb","rb").read()
           print("dtb bytes:", len(data))
           assert data[:4] == b"\xd0\x0d\xfe\xed", f"bad dtb magic {data[:4].hex()}"
           assert b"splash_region" in data, "splash_region missing -> panel goes dark"
-          print("splash_region present")
+          assert b"cont_splash_region" in data, "cont_splash_region missing"
+          print("splash_region + cont_splash_region present")
           PY
-
       - name: Pack the M1 boot.img
         run: |
           set -euo pipefail

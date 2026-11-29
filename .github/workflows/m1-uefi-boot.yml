@@ -80,6 +80,32 @@ jobs:
           fi
           which nuget && nuget help 2>&1 | head -3 || echo "(nuget still missing)"
 
+      - name: Diagnose the Mu_Basecore patches (visible git apply errors)
+        run: |
+          set -uo pipefail
+          cd uefi-vermeer/Mu_Basecore
+          echo "=== Mu_Basecore HEAD ==="
+          git rev-parse HEAD
+          echo
+          for p in AsmMacroLib Auth-Service Boot-Manager Timer Usb-Bus; do
+            PATCH="../../uefi-vermeer/Resources/MuPatches/${p}.patch"
+            if [ ! -f "$PATCH" ]; then echo "--- ${p}: patch file missing ---"; continue; fi
+            echo "=== ${p}.patch ==="
+            if git apply --check "$PATCH" 2>/tmp/err.txt; then
+              echo "  applies cleanly"
+            elif git apply --check -R "$PATCH" 2>/dev/null; then
+              echo "  ALREADY APPLIED (reverse applies)"
+            else
+              echo "  FAILS:"
+              head -20 /tmp/err.txt | sed "s/^/    /"
+              echo "  --- first target file ---"
+              head -3 "$PATCH" | sed "s/^/    /"
+            fi
+          done
+          echo
+          echo "=== AsmMacroLib.h around the patched hunk ==="
+          sed -n "36,56p" MdePkg/Include/AArch64/AsmMacroLib.h | cat -A | head -25
+
       - name: Build vermeer UEFI firmware
         run: |
           set -euo pipefail

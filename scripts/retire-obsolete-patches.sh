@@ -2,24 +2,28 @@
 # Retire the MuPatches that upstream Mu_Basecore has already absorbed.
 #
 # AsmMacroLib.patch was written against a Mu_Basecore predating commit
-# 701605fd50 (2026-10-22, "Use PE Friendly Section Syntax"). That upstream
-# commit added an `#ifdef __ELF__` fork so PE targets use `.text$<name>` and
-# segments merge. The project patch instead forces `.text` unconditionally,
-# which would break the ELF branch and change nothing for PE. It no longer
-# applies: its recorded base blob ccd834359a is gone from the repository.
+# 701605fd50 (2026-10-22, "Use PE Friendly Section Syntax"). That commit gave PE
+# targets `.text$<name>`, which is exactly the segment merging the patch was
+# added for, so the patch is obsolete as well as unappliable. It cannot simply be
+# deleted: build_uefi.py's handle_git_patch() returns False for a missing file and
+# the caller exits 1. The name has to leave build_uefi.py's two hard-coded lists.
 #
-# build_uefi.py cannot simply be given a missing patch file --
-# handle_git_patch() returns False when the file is absent, which also exits 1.
-# So the name has to leave the two hard-coded lists.
+# This script insists on changing exactly two lists and on keeping the remaining
+# four patch names in their original order, so an upstream restructure is
+# reported instead of silently accepted.
 set -euo pipefail
 cd "${1:-uefi-vermeer}"
 
-PATCHES_TO_RETIRE="${RETIRE_PATCHES:-AsmMacroLib.patch}"
+RETIRE="${RETIRE_PATCHES:-AsmMacroLib.patch}"
+KEEP="${KEEP_PATCHES:-Auth-Service.patch Boot-Manager.patch Timer.patch Usb-Bus.patch}"
 
 echo "=== before ==="
 grep -n "for patch_name in" build_uefi.py
+BEFORE_COUNT=$(grep -c "for patch_name in" build_uefi.py || true)
+echo "patch lists found: $BEFORE_COUNT"
+test "$BEFORE_COUNT" -eq 2 || { echo "expected exactly 2 patch lists, found $BEFORE_COUNT"; exit 1; }
 
-python3 - "$PATCHES_TO_RETIRE" <<'PY'
+python3 - "$RETIRE" <<'PY'
 import re, sys
 from pathlib import Path
 
@@ -28,26 +32,55 @@ p = Path("build_uefi.py")
 src = p.read_text()
 
 pattern = re.compile(r'(for patch_name in \[)([^\]]*)(\])')
+changed = 0
 
 def repl(m):
-    names = [n.strip().strip(chr(34)).strip(chr(39)) for n in m.group(2).split(",") if n.strip()]
+    global changed
+    names = [n.strip().strip(chr(34)).strip(chr(39))
+             for n in m.group(2).split(",") if n.strip()]
+    removed = [n for n in names if n in retire]
+    if not removed:
+        return m.group(0)
+    changed += 1
     kept = [n for n in names if n not in retire]
-    body = ", ".join(chr(34) + n + chr(34) for n in kept)
-    return m.group(1) + body + m.group(3)
+    return m.group(1) + ", ".join(chr(34) + n + chr(34) for n in kept) + m.group(3)
 
-new, count = pattern.subn(repl, src)
-if count == 0:
-    sys.exit("no patch list found in build_uefi.py")
+new = pattern.sub(repl, src)
+if changed != 2:
+    sys.exit("expected 2 lists to change, changed %d" % changed)
 p.write_text(new)
-print("rewrote %d patch list(s)" % count)
+print("rewrote %d patch list(s)" % changed)
 PY
 
 echo "=== after ==="
 grep -n "for patch_name in" build_uefi.py
 
-echo "=== confirm the retired name is gone ==="
+echo "=== the retired name must be gone ==="
 if grep -q "for patch_name in .*AsmMacroLib" build_uefi.py; then
-  echo "FAIL: AsmMacroLib still listed"
+  echo "FAIL: the retired name is still listed"
   exit 1
 fi
+
+echo "=== the other four must survive, in order ==="
+for want in $KEEP; do
+  if ! grep -q "for patch_name in .*\"$want\"" build_uefi.py; then
+    echo "FAIL: $want disappeared from the lists"
+    exit 1
+  fi
+  echo "  ok $want"
+done
+
+echo "=== order preserved ==="
+python3 - <<'PY'
+import re
+from pathlib import Path
+src = Path("build_uefi.py").read_text()
+want = ["Auth-Service.patch", "Boot-Manager.patch", "Timer.patch", "Usb-Bus.patch"]
+for m in re.finditer(r'for patch_name in \[([^\]]*)\]', src):
+    names = [n.strip().strip(chr(34)) for n in m.group(1).split(",") if n.strip()]
+    if names != want:
+        raise SystemExit("order/content mismatch: %r != %r" % (names, want))
+print("both lists are exactly %r" % (want,))
+PY
+
 echo "OK"

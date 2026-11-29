@@ -16,7 +16,7 @@ from pathlib import Path
 
 NAME = "ios-26.6.2-23G90-iphone18,3"
 PRODUCT = "iPhone18,3"
-DEVICE_CLASS = "d93ap"
+DEVICE_CLASS = "v57ap"      # iPhone 17 Pro (NOT d93ap -- that is the plain iPhone 17)
 BOARD = "D93"          # iPhone 17 Pro
 BOARD_COMPAT = "D93AP"
 
@@ -44,6 +44,9 @@ def main():
     ap.add_argument("info", type=Path, help="JSON from extract-iphone18-3-profile.py")
     ap.add_argument("template", type=Path, help="profile.toml of ipados-26.5.2-23F84")
     ap.add_argument("out", type=Path, help="output profile.toml")
+    ap.add_argument("--unwrapped-kernelcache", type=Path, default=None,
+                    help="the decompressed arm64 Mach-O (IM4P payload -> LZFSE -> arm64 slice). "
+                         "Required for kernelcache_sha256; the BuildManifest Digest is not it.")
     args = ap.parse_args()
 
     info = json.loads(args.info.read_text())
@@ -66,9 +69,27 @@ def main():
     t = replace_key(t, "board_id", str(ident["ApBoardID"]), '["ipsw"]')
 
     # ---- ["kernel"."prelink"] ----
+    # kernelcache_sha256 pins the DECOMPRESSED arm64 Mach-O, not the IM4P and not
+    # the BuildManifest Digest. scripts/unixnu/ipsw.py:kernelcache() writes that
+    # Mach-O to out/ipsw/kernelcache.decompressed and checks the pin against it;
+    # scripts/unixnu/kernel.py re-checks it before the prelink runs.
+    # So the value has to come from the same unwrap, never from ["components"].
     kc = comps.get("KernelCache", {})
-    if kc.get("Digest"):
-        t = replace_key(t, "kernelcache_sha256", f'"{kc["Digest"]}"', '["kernel"."prelink"]')
+    kc_sha256 = None
+    unwrapped = args.unwrapped_kernelcache
+    if unwrapped is not None:
+        import hashlib
+        data = unwrapped.read_bytes()
+        if data[:4] != b"\xcf\xfa\xed\xfe":
+            sys.exit(f"{unwrapped}: not a 64-bit little-endian Mach-O ({data[:4].hex()})")
+        kc_sha256 = hashlib.sha256(data).hexdigest()
+        t = replace_key(t, "kernelcache_sha256", f'"{kc_sha256}"', '["kernel"."prelink"]')
+    elif kc.get("Digest"):
+        sys.exit(
+            "refusing to write kernelcache_sha256 from the BuildManifest Digest:\n"
+            f"  the Digest is a {len(kc['Digest']) * 4}-bit hash of a different stage\n"
+            "  pass --unwrapped-kernelcache PATH (the output of the IM4P+LZFSE unwrap)"
+        )
 
     # ---- ["adt"] ----
     t = replace_key(t, "model", f'"{PRODUCT}"', '["adt"."root"."string"]')
@@ -88,8 +109,10 @@ def main():
     print(f"  device_class {DEVICE_CLASS}")
     print(f"  chip_id      {ident['ApChipID']}")
     print(f"  board_id     {ident['ApBoardID']}")
+    if kc_sha256:
+        print(f"  kernelcache  {kc_sha256[:32]}...  (sha256 of the decompressed Mach-O)")
     if kc.get("Digest"):
-        print(f"  kernelcache  {kc['Digest'][:32]}...")
+        print(f"  manifest Digest {kc['Digest'][:32]}...  (NOT the pin; different stage)")
     print()
     print("STILL MANUAL (needs the decrypted dmgs):")
     print("  [root] os_volume_uuid / os_image_sha256")

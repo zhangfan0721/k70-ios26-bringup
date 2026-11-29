@@ -1,0 +1,219 @@
+name: k70-ios26-kernel
+
+# M2: build a self-built arm64e XNU, prelink it against the 23G90 donor kernelcache,
+# and pack a boot.img that can carry it. macOS is required:
+#   UniXNU/scripts/unixnu/kernel.py:254  tool("xcodebuild", "the kernel step builds with the Xcode iphoneos SDK")
+# and the build passes SDKROOT=iphoneos with -miphoneos-version-min=$UNIXNU_IOS_VERSION.
+#
+# ios_version is 26.6.2 in our profile, so the runner image has to carry an Xcode whose
+# iPhoneOS SDK is at least 26.6. UniXNU's own workflow pins macos-26 + Xcode 26.6 for
+# that reason; this job does the same and asserts the SDK version before building.
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Steps to build
+        type: choice
+        options:
+          - kernel
+          - kernel payload
+        default: kernel
+      xcode:
+        description: Xcode version under /Applications/Xcode_<version>.app
+        default: "26.6"
+
+env:
+  UNIXNU_PIN:    95ad78129203442c3c14c02336303adbddf8d0a3
+  BOARD_PIN:     2b350fb0ed773978e59f5fceb595ca0edf93648a
+  PROFILE_DIR:   ios-26.6.2-23G90-iphone18,3
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  HOMEBREW_NO_ENV_HINTS: 1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    # macos-26 is arm64 and carries the Xcode 26 line this build targets.
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ inputs.xcode }}.app/Contents/Developer
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+
+      - name: Checkout UniXNU at a pinned commit, with submodules
+        run: |
+          set -euo pipefail
+          git init -q UniXNU
+          git -C UniXNU remote add origin https://github.com/UniXNU/UniXNU.git
+          git -C UniXNU fetch -q --depth 1 origin "$UNIXNU_PIN"
+          git -C UniXNU checkout -q FETCH_HEAD
+          test "$(git -C UniXNU rev-parse HEAD)" = "$UNIXNU_PIN" || { echo "UniXNU not at pin"; exit 1; }
+          git -C UniXNU submodule update -q --init --recursive --depth 1
+          echo "DarwinBoot: $(git -C UniXNU/drivers/DarwinBoot rev-parse HEAD)"
+
+      - name: Checkout the board repository beside it
+        run: |
+          set -euo pipefail
+          git init -q UniXNU-vermeer
+          git -C UniXNU-vermeer remote add origin https://github.com/qusno1/UniXNU-vermeer.git
+          git -C UniXNU-vermeer fetch -q --depth 1 origin "$BOARD_PIN"
+          git -C UniXNU-vermeer checkout -q FETCH_HEAD
+          test "$(git -C UniXNU-vermeer rev-parse HEAD)" = "$BOARD_PIN" || { echo "board not at pin"; exit 1; }
+
+      - name: Install the 23G90 profile into UniXNU
+        run: |
+          set -euo pipefail
+          # profiles.py:resolve_os() only accepts directory names under profiles/os,
+          # so the iPhone profile has to live there for --os to select it.
+          test -f "profiles/os/$PROFILE_DIR/profile.toml"
+          mkdir -p "UniXNU/profiles/os/$PROFILE_DIR"
+          cp "profiles/os/$PROFILE_DIR/profile.toml" "UniXNU/profiles/os/$PROFILE_DIR/profile.toml"
+          echo "--- installed ---"
+          grep -E '^"(name|xnu_version|ios_version|arch)"' "UniXNU/profiles/os/$PROFILE_DIR/profile.toml"
+
+      - name: Point the board at the iPhone profile
+        run: |
+          set -euo pipefail
+          cd UniXNU-vermeer
+          # board.toml [board] os_profile selects the donor; the iPad reference value
+          # cannot describe an iPhone restore image.
+          python3 - <<"PY"
+          import re, os
+          from pathlib import Path
+          p = Path("board.toml")
+          text = p.read_text()
+          before = re.search(r'^os_profile\s*=\s*"([^"]*)"', text, re.M)
+          print("os_profile before:", before.group(1) if before else "(missing)")
+          new = re.sub(r'^os_profile\s*=\s*"[^"]*"',
+                       'os_profile = "%s"' % os.environ["PROFILE_DIR"], text, count=1, flags=re.M)
+          if new == text:
+              raise SystemExit("os_profile not rewritten")
+          p.write_text(new)
+          after = re.search(r'^os_profile\s*=\s*"([^"]*)"', new, re.M)
+          print("os_profile after: ", after.group(1))
+          PY
+
+      - name: Install host tools
+        run: |
+          set -euo pipefail
+          brew install llvm lld mtools dtc
+          if ! command -v unifdef >/dev/null; then
+            brew install unifdef
+            echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Report the runner toolchain and assert the iPhoneOS SDK
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -m
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iPhoneOS SDK: $SDK"
+          # The profile asks for ios_version 26.6.2, which becomes
+          # -miphoneos-version-min=26.6.2. A lower SDK cannot satisfy that.
+          python3 - "$SDK" <<"PY"
+          import sys
+          have = tuple(int(x) for x in sys.argv[1].split(".")[:2])
+          need = (26, 6)
+          print(f"sdk={have} need>={need}")
+          if have < need:
+              sys.exit(f"iPhoneOS SDK {have} is older than the profile requires {need}; "
+                       f"pick another Xcode with the workflow input")
+          PY
+          xcrun --sdk iphoneos --find mig
+          clang --version | head -n 1
+          "$(brew --prefix llvm)/bin/clang" --version | head -n 1
+          missing=0
+          for tool in git make clang cmake ninja unifdef ld.lld mformat mcopy dtc xcodebuild; do
+            path=$(command -v "$tool" || true)
+            printf '%-10s %s\n' "$tool" "${path:-MISSING}"
+            [ -n "$path" ] || missing=1
+          done
+          df -h "$GITHUB_WORKSPACE"
+          exit "$missing"
+
+      - name: Select the board configuration
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          ./unixnu defconfig vermeer_defconfig -D ../UniXNU-vermeer
+
+      - name: Build the kernel
+        env:
+          # prepare-xnu-source.py lists Apple sources through the GitHub API; anonymous
+          # calls from hosted runners hit the shared rate limit.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          cd UniXNU
+          ./unixnu build kernel -D ../UniXNU-vermeer --os "$PROFILE_DIR" 2>&1 | tee /tmp/kernel.log
+          RC=${PIPESTATUS[0]}
+          echo "unixnu build kernel exit=$RC"
+          if [ "$RC" -ne 0 ]; then
+            echo "--- last 100 lines ---"
+            tail -100 /tmp/kernel.log
+            exit "$RC"
+          fi
+
+      - name: Report the kernel artefacts
+        if: always()
+        run: |
+          set +e
+          echo "=== kernel.macho ==="
+          find out -name "kernel.macho" -exec ls -l {} \; 2>/dev/null
+          echo "=== prelink map / report ==="
+          find out -name "kernel.map.json" -o -name "*.json" -path "*prelink*" 2>/dev/null | head -10
+          echo "=== logs ==="
+          find out -name "*.log" 2>/dev/null | head -20
+
+      - name: Pack the payload and boot image
+        if: contains(inputs.steps, 'payload')
+        run: |
+          set +e
+          cd UniXNU
+          ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" 2>&1 | tee /tmp/payload.log
+          RC=${PIPESTATUS[0]}
+          echo "unixnu build payload exit=$RC"
+          [ "$RC" -ne 0 ] && { tail -100 /tmp/payload.log; exit "$RC"; }
+          ./unixnu bootimg -D ../UniXNU-vermeer --os "$PROFILE_DIR" 2>&1 | tee /tmp/bootimg.log
+          RC=${PIPESTATUS[0]}
+          echo "unixnu bootimg exit=$RC"
+          [ "$RC" -ne 0 ] && { tail -100 /tmp/bootimg.log; exit "$RC"; }
+          ls -l out/*/boot/ 2>/dev/null
+
+      - name: Upload the kernel log and any boot image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k70-ios26-m2-kernel
+          path: |
+            /tmp/kernel.log
+            /tmp/payload.log
+            /tmp/bootimg.log
+            out/**/kernel.macho
+            out/**/boot/*.img
+            out/**/logs/*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## M2 kernel build"
+            echo
+            echo "| item | value |"
+            echo "| --- | --- |"
+            echo "| profile | $PROFILE_DIR |"
+            echo "| UniXNU pin | $UNIXNU_PIN |"
+            echo "| board pin | $BOARD_PIN |"
+            echo "| Xcode | $(xcodebuild -version 2>/dev/null | head -1) |"
+            echo "| iPhoneOS SDK | $(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null) |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -92,13 +92,35 @@ profile      = "ios-26.6.2-23G90-iphone18,3"   # 要自己造，UniXNU 官方只
 xnu_version  = "12377.121.6"
 xnu_revision = "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
 arch         = "arm64e"
+# 两个不同的东西：
+#   donor（23G90 零售 kernelcache，实测）: Darwin 25.6.0 / xnu-12377.162.14~4/RELEASE_ARM64_T8150
+#   自建源码（我们要编的）:              xnu 12377.121.6, Darwin 25.5.0
+# 预链接把我们的内核与 donor 的 kext 配对，两者都重要；改任一版本字符串都不等于 ABI 适配。
 darwin       = "25.5.0"
-product      = "iPhone18,3"        # iPhone 17 Pro
-device_class = "v57ap"             # 注意：不是 d93ap（那是 iPhone 17）
+product      = "iPhone18,3"        # iPhone 17
+device_class = "v57ap"             # iPhone 17（不是 Pro：Pro 是 iPhone18,1 / v53ap）
 chip_id      = 0x8150  (33104)   ← 注意：0x8150 十进制是 33104，不是 33040
 board_id     = 0x08    (8)
 security_domain = 0x01
 ```
+
+**ADT 身份（从 donor 的 `DeviceTree.v57ap.im4p` 实测，sha256 `912c9f38...`）：**
+
+```
+/target-type   = "V57"                                    (4 字节，NUL 结尾)
+/compatible    = "V57AP\0iPhone18,3\0AppleARM\0"          (NUL 分隔多值，标量取首项)
+/model         = "iPhone18,3"
+```
+
+**该 blob 里不存在 `D93` 或任何 `D93AP`。** 之前的 `D93/D93AP` 是未经验证的猜测，已修正。
+
+| 机型 | 标识 | device_class | board_id |
+|---|---|---|---|
+| iPhone 17 | iPhone18,3 | v57ap | 8 |
+| iPhone 17 Pro | **iPhone18,1** | **v53ap** | **0x0C** |
+| iPhone 16 Pro | D93AP | — | — |
+
+**本项目用的是 iPhone 17（iPhone18,3）。**
 
 **这是 iPhone 用户态，不是 iPad。**
 
@@ -247,35 +269,24 @@ bytes = 14,680,064
 path  = 094-96441-094.dmg（未加密）
 
 **容器总长** = 4096 (头) + 9,758,048,256 + 5,261,754,368 = 15,019,806,720 字节（约 14 GiB）
-**⚠️ `optional = true` 的陷阱（2026-11-29 查证）**
+**⚠️ `optional` 的语义（2026-11-29 查证，已按结论改配置）**
 
-profile 里写的是：
+**打包器**（`scripts/unixnu/userdata.py:92-105`）在找不到该 IPSW 组件时**会跳过整个窗口**，
+所以标 `optional = true` 确实可能产出只有 OS 的容器。
+
+**而运行时**（`drivers/ShengUfs/NativeUfs.cpp:2614`）要求双窗口：
+```cpp
+if (!ufsBuildRootPlan(names, layout->windows, gPublicationPlan)) {
+    rootDiagnosticFailure("root windows require distinct OS and SystemOS");
+```
+
+**两者矛盾。** 对当前要求双窗口的板级路径，**已去掉 `optional = true`**，
+让缺 SystemOS 在主机端直接失败，而不是产出一个装到手机上才炸的容器。
+
+**现在的写法：**
 ```toml
 windows = [{ name = "OS", component = "OS" },
-           { name = "SystemOS", component = "Cryptex1,SystemOS", optional = true }]
-```
-
-`optional` 的含义是**「这个组件在 IPSW 里允许缺失」**，不是「窗口可以不放」。
-
-**但运行时驱动要求两个窗口都在**（`drivers/ShengUfs/NativeUfs.cpp:2614`）：
-```cpp
-const char *names[4] = {};
-for (unsigned i = 0; i < layout->windows; ++i) names[i] = layout->window[i].name;
-if (!ufsBuildRootPlan (names, layout->windows, gPublicationPlan)) {
-    rootDiagnosticFailure ("root windows require distinct OS and SystemOS");
-```
-
-**关键区分：**
-
-| 层 | 数据来源 | 要求 |
-|---|---|---|
-| profile 的 `windows` | 构建时决定打哪些 dmg 进容器 | SystemOS 标了 optional |
-| **运行时 `RootLayout.windows`** | **SHNGROOT 容器头里的窗口数** | **必须恰为 2** |
-
-**推论：M4 打包容器时，两个 dmg 都必须写进去。**
-若只写 OS，容器头只有 1 个窗口，运行时会命中上面那条 `rootDiagnosticFailure`。
-
-**这块可以放进 32 GB 的 unixnu 分区，余量充足。**
+           { name = "SystemOS", component = "Cryptex1,SystemOS" }]
 ```
 
 ### 1.4.1 解密方法（已验证可行）
@@ -524,7 +535,7 @@ unixnu 分区 (32 GB)
 | fastboot 能刷 16 GB（分片） | 24 片 `-S 512M` 全部 OKAY |
 | iOS 26 profile 存在（iPad 版） | UniXNU `profiles/os/ipados-26.5.2-23F84` |
 | iPhone 版 iOS 26 profile 需自造 | UniXNU 2320 个文件中，路径含 iphone 的 0 个 |
-| iPhone 17 Pro 身份 | `iPhone18,3` / `v57ap` / chip_id 0x8150 / board_id 8（从 BuildManifest 实测） |
+| iPhone 17 身份 | `iPhone18,3` / `v57ap` / chip_id 0x8150 / board_id 8（从 BuildManifest 实测） |
 | kernelcache 是 IM4P+LZFSE | `kernelcache.release.v57` 22,036,069 字节 → 解压 72,712,192 字节 |
 | BuildManifest 的 Digest 指解密后 dmg | 不是 `.aea` 文件的哈希（实测验证） |
 | 根分区必须用 APFS 原样 | UUID 是苹果生成、写进 APFS 元数据的 |

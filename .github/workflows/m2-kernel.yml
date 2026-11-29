@@ -445,6 +445,21 @@ jobs:
             echo "build: $(sed -n 1308p "$CAP/build/lexer.yy.c")"
             echo "repro: $(sed -n 1308p "$CAP/repro/lexer.yy.c")"
           fi
+          echo "=== native / reference symbol evidence (text only) ==="
+          NATF=$(find out -name "mach.development.bcm2837.unstripped.noctf" 2>/dev/null | head -1)
+          REFF=$(find . -name "mach.release.bcm2837.unstripped.noctf" 2>/dev/null | head -1)
+          for pair in "native:$NATF" "reference:$REFF"; do
+            role="${pair%%:*}"
+            path="${pair#*:}"
+            if [ -z "$path" ]; then echo "  $role: not found"; continue; fi
+            echo "  $role bytes  $(wc -c < "$path")"
+            echo "  $role sha256 $(shasum -a 256 "$path" | cut -d" " -f1)"
+            xcrun nm -gU "$path" > "$CAP/$role-nm.txt" 2>/dev/null
+            echo "  $role globals: $(wc -l < "$CAP/$role-nm.txt")"
+            echo "  $role _kprintf occurrence: $(grep -cE " _kprintf$" "$CAP/$role-nm.txt")"
+            grep -E " _kprintf$| _vprintf$| _printf$| _os_log_with_args$| _pe_kputc$" "$CAP/$role-nm.txt" | head -20
+            echo
+          done
           exit 0
 
       - name: Report the kernel artefacts

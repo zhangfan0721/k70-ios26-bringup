@@ -59,7 +59,7 @@ jobs:
           # The kernel submodules are not needed for this step; only the ipsw module's deps.
           git -C UniXNU submodule update -q --init --depth 1 drivers/DarwinBoot
           echo "UniXNU: $(git -C UniXNU rev-parse HEAD)"
-          ls scripts/make-root-policies.py
+          ls -l UniXNU/scripts/make-root-policies.py
 
       - name: Checkout the board repository beside it
         run: |

@@ -29,7 +29,7 @@ env:
   # profiles/payload/kernel changes are all additive for this board.
   UNIXNU_PIN:    18ff86afcb26764c80d18e76bc3189da05a18371
   BOARD_PIN:     2b350fb0ed773978e59f5fceb595ca0edf93648a
-  PROFILE_DIR:   ios-26.6.2-23G90-iphone18,3
+  PROFILE_DIR:   ios-26.6.2-23G90-iphone18_3
   HOMEBREW_NO_AUTO_UPDATE: 1
   HOMEBREW_NO_INSTALL_CLEANUP: 1
   HOMEBREW_NO_ENV_HINTS: 1

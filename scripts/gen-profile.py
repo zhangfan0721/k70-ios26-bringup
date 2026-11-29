@@ -15,10 +15,11 @@ import sys
 from pathlib import Path
 
 NAME = "ios-26.6.2-23G90-iphone18,3"
-PRODUCT = "iPhone18,3"
-DEVICE_CLASS = "v57ap"      # iPhone 17 Pro (NOT d93ap -- that is the plain iPhone 17)
-BOARD = "D93"          # iPhone 17 Pro
-BOARD_COMPAT = "D93AP"
+PRODUCT = "iPhone18,3"        # iPhone 17 (v57ap); the Pro is iPhone18,1 / v53ap
+DEVICE_CLASS = "v57ap"      # iPhone 17. libirecovery: iPhone18,3/v57ap/0x08 = iPhone 17,
+                            # iPhone18,1/v53ap/0x0C = iPhone 17 Pro, D93AP = iPhone 16 Pro
+BOARD = "V57"            # read from DeviceTree.v57ap.im4p: /target-type
+BOARD_COMPAT = "V57AP"        # and /compatible, first of its NUL-separated values
 
 
 def replace_key(text, key, value, section=None):
@@ -44,6 +45,8 @@ def main():
     ap.add_argument("info", type=Path, help="JSON from extract-iphone18-3-profile.py")
     ap.add_argument("template", type=Path, help="profile.toml of ipados-26.5.2-23F84")
     ap.add_argument("out", type=Path, help="output profile.toml")
+    ap.add_argument("--ipsw-url", type=str, default=None,
+                    help="url of the donor IPSW to write into [\"ipsw\"].url; the template's own url is a different donor")
     ap.add_argument("--unwrapped-kernelcache", type=Path, default=None,
                     help="the decompressed arm64 Mach-O (IM4P payload -> LZFSE -> arm64 slice). "
                          "Required for kernelcache_sha256; the BuildManifest Digest is not it.")
@@ -61,6 +64,10 @@ def main():
     t = replace_key(t, "ios_version", f'"{man["ProductVersion"]}"', '["os"]')
 
     # ---- ["ipsw"] ----
+    # The template's url points at its own donor (23F84); it must be replaced too or the
+    # profile would describe one IPSW and name another.
+    if args.ipsw_url:
+        t = replace_key(t, "url", f'"{args.ipsw_url}"', '["ipsw"]')
     t = replace_key(t, "product", f'"{PRODUCT}"', '["ipsw"]')
     t = replace_key(t, "version", f'"{man["ProductVersion"]}"', '["ipsw"]')
     t = replace_key(t, "build", f'"{man["ProductBuildVersion"]}"', '["ipsw"]')

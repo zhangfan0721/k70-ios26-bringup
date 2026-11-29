@@ -120,6 +120,29 @@ jobs:
           p.write_text(new)
           after = re.search(r'^os_profile\s*=\s*"([^"]*)"', new, re.M)
           print("os_profile after: ", after.group(1))
+
+          # emit_prelink.py accepts --fileset-reference: a symbol-bearing RELEASE comparison
+          # kernel. build-fileset-release-reference.py already produces it, but nothing passes
+          # it, so the matcher pairs by address and shape only. kernel.py appends
+          # [kernel.prelink].extra_args verbatim and runs the prelink with cwd=ctx.tree, which
+          # is why the relative path below resolves.
+          text = p.read_text()
+          if "fileset-reference" in text:
+              print("extra_args already present")
+          else:
+              marker = "[kernel.prelink]"
+              if marker not in text:
+                  raise SystemExit("[kernel.prelink] missing from board.toml")
+              extra = ('extra_args = ["--fileset-reference", '
+                       '"build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"]' + chr(10))
+              text = text.replace(marker + chr(10), marker + chr(10) + extra, 1)
+              p.write_text(text)
+              print("added --fileset-reference to [kernel.prelink].extra_args")
+          import tomllib
+          parsed = tomllib.loads(p.read_text())
+          pre = parsed["kernel"]["prelink"]
+          print("roots:", len(pre["roots"]))
+          print("extra_args:", pre.get("extra_args"))
           PY
 
       - name: Install host tools

@@ -519,20 +519,20 @@ jobs:
           [ -n "$MAP" ] && grep -o '"native_sha256": "[^"]*"' "$MAP" | head -1
           echo
           echo
-          echo "--- _vm_kernel_addrhide (native) ---"
-          if [ -n "$NATF" ]; then
-            xcrun otool -tV "$NATF" 2>/dev/null | grep -A30 "_vm_kernel_addrhide:" | head -34
-          fi
           echo
-          echo "--- _vm_kernel_addrhide (reference) ---"
-          if [ -n "$REFF" ]; then
-            xcrun otool -tV "$REFF" 2>/dev/null | grep -A30 "_vm_kernel_addrhide:" | head -34
-          fi
+          echo "--- which disassembler is available ---"
+          for c in llvm-objdump otool; do printf "  %-14s " "$c"; command -v "$c" || echo "(missing)"; done
+          echo "  xcrun llvm-objdump: $(xcrun -f llvm-objdump 2>/dev/null || echo missing)"
           echo
-          echo "--- vm_kernel_addrperm_external / addrhash for context ---"
-          if [ -n "$NATF" ]; then
-            xcrun otool -tV "$NATF" 2>/dev/null | grep -A8 -E "^_vm_kernel_addr(perm_external|hash):" | head -30
-          fi
+          echo "--- native file type ---"
+          [ -n "$NATF" ] && file -b "$NATF"
+          [ -n "$NATF" ] && xcrun otool -hv "$NATF" 2>&1 | head -3
+          echo
+          echo "--- _vm_kernel_addrhide via python symtab ---"
+          [ -n "$NATF" ] && python3 "$GITHUB_WORKSPACE/scripts/disasm-symbol.py" "$NATF" _vm_kernel_addrhide
+          echo
+          echo "--- reference ---"
+          [ -n "$REFF" ] && python3 "$GITHUB_WORKSPACE/scripts/disasm-symbol.py" "$REFF" _vm_kernel_addrhide
           exit 0
 
       - name: Report the kernel artefacts

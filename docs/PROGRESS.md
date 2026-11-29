@@ -949,6 +949,130 @@ workflow 新增步骤「Verify Mu_Basecore patch baselines, then retire the obso
 
 ---
 
+## 2026-11-29 17:20 — GPT 审查发现实质错误：kernelcache_sha256 填错
+
+**触发**：请 GPT 审查总纲、过程记录、云端仓库三份材料。
+
+**GPT 指出的首要问题**：`kernelcache_sha256` 实际填了 SHA-384（96 字符），
+而该字段要求 SHA-256（64 字符）。
+
+### 核实过程（不采信，自己验）
+
+**① 长度对比**
+```
+我的值   0b5988ef...（96 字符）= SHA-384  ❌
+23F84 模板 0f7d50ac...（64 字符）= SHA-256  ✅
+```
+
+**② 查谁读这个字段**
+
+`scripts/unixnu/ipsw.py:388`：
+```python
+def kernelcache(ctx, source):
+    """The decompressed arm64 kernelcache Mach-O of the IPSW, in out/ipsw (checked against the board pin)."""
+    out = source.cache / "kernelcache.decompressed"
+    pin = spec.get("kernelcache_sha256")
+    if out.is_file() and (pin is None or sha256_file(out) == pin):
+        return out
+```
+
+`scripts/unixnu/kernel.py:362`：
+```python
+wanted = spec.get("kernelcache_sha256")
+if wanted and sha256_file(cache) != wanted:
+    raise Error(f"{cache} does not match the kernelcache this board was qualified against")
+```
+
+**结论：校验对象是解压后的 `kernelcache.decompressed`（MH_FILESET），不是 IM4P，不是 manifest Digest。**
+
+**③ 解包链**（`ipsw.py:373-424`）
+```
+im4p_payload()   → DER 第 4 项
+lzfse -decode    → 解压
+如果是 fat       → 挑 cputype 0x0100000c 的 arm64 slice
+校验头部         → 必须 0xcffaedfe
+写盘             → kernelcache.decompressed
+校验 pin
+```
+
+**④ 本地严格复现**（`verify-kc-pin.py`，按上述算法逐行实现）
+```
+IM4P bytes      : 22,036,069
+payload bytes   : 22,035,685   magic 62767832 ("bvx2")
+decompressed    : 72,712,192
+magic           : cffaedfe
+sha256 (uniXNU path) = a17cd978b8c20c5a1099d2bbd5a142e5cbc80f36fc85a6676d4b7fa9ea7d6165
+sha256 (我的 unwrap) = a17cd978b8c20c5a1099d2bbd5a142e5cbc80f36fc85a6676d4b7fa9ea7d6165
+byte-identical       = True
+```
+
+**⑤ 交叉印证**：`XnuPrelink/fixtures/fileset-23F84-symbols.json` 里的 `inputs.kernelcache_sha256`
+与 23F84 profile 的值相同（64 字符），用于 fileset 输入校验。
+
+### 三个阶段的完整摘要
+
+| 阶段 | 对象 | 字节 | 摘要 |
+|---|---|---|---|
+| ① IPSW 组件 | `kernelcache.release.v57`（IM4P）| 22,036,069 | SHA-256 `ca27ef86c6153f2dc1639fbdb7713ae3fef66b90f8466ac73fa4f6c6a4ce1da7` |
+| ② BuildManifest | `Digest` | — | **SHA-384** `0b5988ef...` |
+| ③ **解压后 Mach-O** | **`kernelcache.decompressed`** | **72,712,192** | **SHA-256 `a17cd978b8c20c5a1099d2bbd5a142e5cbc80f36fc85a6676d4b7fa9ea7d6165`** ← profile 用这个 |
+
+### 顺带核对的其他字段（都对）
+
+| 字段 | 值 | 校验依据 |
+|---|---|---|
+| `os_image_sha256` | `6fd8b6cf...`（64 字符）| `VerifiedRoot/tools/manifest.py` 逐 4096 字节累加整个文件 |
+| `systemos_image_sha256` | `48f22bc4...`（64 字符）| 同上 |
+| `os_volume_uuid` | `8B502F54-...`（大写）| `root_policies.py` 要求 `.upper()` |
+| `systemos_volume_uuid` | `FD6A9957-...`（大写）| 同上 |
+
+**`image_sha256` 的性质（重要澄清）**：
+
+`make-root-policies.py` 的文档说明：
+> The owner key pair is made once in `TREE/build/verified-root-host/keys` (**never committed**);
+> all windows of one run share it.
+
+`VerifiedRoot/tools/manifest.py:30-48`：
+```python
+image_hash = hashlib.sha256()
+while remaining:
+    data = stream.read(min(4096, remaining))
+    image_hash.update(data)          # 逐块累加 = 整个文件的 SHA-256
+...
+header = struct.pack("<8s4I2Q16s32s32s32sQ", b"VROOT01\0", ..., image_hash.digest(), ...)
+```
+
+**所以 `os_image_sha256` 是我们自己解出的 dmg 的 SHA-256，由我们自己的 owner 密钥签进 manifest。**
+**不是苹果的签名值。** 24A446 的 `8a12cdad...` 是原作者对他那份 24A446 dmg 算出的哈希。
+
+### 修复清单
+
+| # | 文件 | 改动 | 状态 |
+|---|---|---|---|
+| 1 | `profile.toml` | `kernelcache_sha256` → `a17cd978...` | ✅ |
+| 2 | `scripts/gen-profile.py` | 必须传 `--unwrapped-kernelcache`，不传就报错退出 | ✅ |
+| 3 | 同上的 `DEVICE_CLASS` | `d93ap` → `v57ap` | ✅ |
+| 4 | 总纲 | 新增 §1.3.1 三阶段摘要 | ✅ |
+| 5 | 本记录 | 本节 | ✅ |
+
+### 验证生成器的新行为
+
+```
+$ python3 gen-profile.py ipsw-info.json template.toml out.toml
+refusing to write kernelcache_sha256 from the BuildManifest Digest:
+  the Digest is a 384-bit hash of a different stage
+  pass --unwrapped-kernelcache PATH (the output of the IM4P+LZFSE unwrap)
+
+$ python3 gen-profile.py ipsw-info.json template.toml out.toml \
+      --unwrapped-kernelcache ipsw-out/kernel.macho
+  kernelcache  a17cd978b8c20c5a1099d2bbd5a142e5...  (sha256 of the decompressed Mach-O)
+  manifest Digest 0b5988ef0e2042b45b07114b2d3ea930...  (NOT the pin; different stage)
+```
+
+**现在这个错误不可能再犯。**
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

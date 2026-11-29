@@ -40,6 +40,145 @@
 | **M16** | 基带 | 能识别 SIM。基带固件、传输链路、CommCenter 接口、运营商能力是**独立工作项**，逐项验收 | M7 |
 | **M17** | 日常可用 | 连续使用不崩，续航可接受 | M11–M16 |
 | **M18** | 双系统切换 | 开机菜单可选 Android / iOS，互不破坏。**写入隔离与可回滚从首次接 UFS 起就是验收条件** | M7 |
+### 0.2.1 M2 实际进度（2026-11-30 03:20 结账）
+
+**一句话：native link PASS；23G90 strict prelink FAIL，343 个未解析位点（85 个目标）。**
+
+| 环节 | 状态 | 证据 |
+|---|---|---|
+| 策略生成（23G90 owner policies）| ✅ | 367 万块 C verifier 全验签；双窗口；RSA-3072；544 B 头 + 395 B 锚点 |
+| 策略交付到 M2 | ✅ | `gh run download` + UUID/哈希/块数/锚点/头摘要五项断言全绿 |
+| 76 个 XNU 补丁 | ✅ | 全部按序应用 |
+| `prepare-xnu-source.py` | ✅ | Restored 5 omitted public headers |
+| 宿主工具链（SETUP/config）| ✅ | 见 §0.2.2 的逗号根因 |
+| 内核全部 `.o` 编译 | ✅ | bsd / iokit / osfmk / libkern 全编完 |
+| 10 个归档 / 组件 | ✅ | corecrypto×2、ArmDTPlatform、ArmCpu、libpthread、AppleKeyStoreState、VirtioMmioBlock、**ShengUfs**、RamBlock、fileset-reference |
+| native link | ✅ | `mach.development.bcm2837.unstripped.noctf`，24.6 MB |
+| 23G90 prelink | ❌ **343 位点** | 111 pointer + 232 branch，85 个目标（79 函数 + 6 数据）|
+
+**收敛轨迹：**
+```
+27106  未接入 --fileset-reference
+ 1191  接入 reference（-96%）
+  393  + reviewed fixture: _kprintf（-798 位点）
+  343  + 补丁统一语义 & reviewed fixture: _vm_kernel_addrhide（-50 位点）
+```
+
+### 0.2.2 两个根因（都已修，都值得记住）
+
+**① profile 目录名的逗号（`ios-26.6.2-23G90-iphone18,3`）**
+
+flex 生成动作块的 `#line` 指令时把路径写进 C 源，**在逗号处截断**：
+```c
+#line 70 "/Users/runner/work/.../out/vermeer/ios-26.6.2-23G90-iphone18
+              ↑ 引号未闭合，20 个连锁 "function definition is not allowed here"
+```
+**改成 `ios-26.6.2-23G90-iphone18_3` 后 `SETUP/config` 一次通过。**
+**`lexer.yy.c` 从 44,201 B / 2 个 case 变成 51,943 B / 17 个 case。**
+
+**② `--fileset-reference` 从未被传入**
+
+`archive-10-build-fileset-release-reference` 生成了带符号的对比内核，
+但 `emit_prelink.py` 的调用里没有 `--fileset-reference`，`reference_sha256` 一直是 `null`。
+
+**在 `board.toml [kernel.prelink].extra_args` 补上后：**
+```
+functions 配对      8469 → 17666  (40% → 84%)
+kext 目标命名       1670/3093 → 2814/3093
+未解析位点          27106 → 1191
+map 里出现          reference symbol anchors: 4728
+```
+
+### 0.2.3 reviewed fixture 方法论（已验证）
+
+**`fileset_match.py:327` 只加载 `kits/XnuPrelink/fixtures/fileset-*-symbols.json` 中
+`inputs.kernelcache_sha256` 与 `entry` 精确匹配的记录。**
+
+**每条记录需要：**
+```json
+{
+  "original": "0xfffffe000aea415c",
+  "original_size": 400,
+  "original_sha256": "5e7cd767...",   // 函数字节哈希，防篡改
+  "native_symbol": "_kprintf",         // 必须在 native 唯一
+  "evidence": "..."                    // 反汇编对照 + 源码行号
+}
+```
+
+**`anchor_reviewed()` 会校验 `original_sha256`，不符就 `ValueError`。**
+
+**已建两条（`fixtures/fileset-23G90-symbols.json`）：**
+
+| 目标 | 位点 | 手段 |
+|---|---:|---|
+| `_kprintf` | 798 | fixture（两侧行为本就一致）|
+| `_vm_kernel_addrhide` | 50 | **补丁统一语义 + fixture** |
+
+### 0.2.4 donor 与 native 的语义差异（重要发现）
+
+**23G90 零售 kernelcache 是 RELEASE；我们的 native 是 DEVELOPMENT。**
+
+`osfmk/mach/vm_param.h:395-399`：
+```c
+#if DEBUG || DEVELOPMENT
+#define VM_KERNEL_ADDRHIDE(_v) (VM_KERNEL_IS_SLID(_v) ? __DO_UNSLIDE(_v) : (vm_address_t)VM_KERNEL_STRIP_PTR(_v))
+#else
+#define VM_KERNEL_ADDRHIDE(_v) (VM_KERNEL_IS_SLID(_v) ? __DO_UNSLIDE(_v) : (vm_address_t)0)
+#endif
+```
+
+**donor 的 `vm_kernel_addrhide` 反汇编（144 B）：**
+```asm
++0x74: MOV X0, #0        ← 非 slid 地址返回 0（RELEASE 语义）
+```
+
+**native 补丁前：**
+```asm
+fffffff007425c4c: str x0, [x19]   ← 无条件写回（bfxil 或 unslide 的结果）
+```
+**没有置零路径 —— donor kext 会读到非 NULL，而契约要求 0。**
+
+**补丁 `patches/xnu/zzz-addrhide-release-semantics.patch` 只改这一个函数体：**
+```c
+#if DEBUG || DEVELOPMENT
+	*hide_addr = VM_KERNEL_IS_SLID(addr) ? __DO_UNSLIDE(addr) : (vm_address_t)0;
+#else
+	*hide_addr = VM_KERNEL_ADDRHIDE(addr);
+#endif
+```
+**补丁后 native 出现 `str xzr, [x1]`，与 donor 的 `MOV X0,#0` 等价。**
+
+**`functions_native: 51396` vs `functions_original: 21134` —— DEVELOPMENT 比 RELEASE 多 3 万个函数（断言、调试、测试代码）。这个差异是系统性的，后续每个 reviewed 目标都要检查语义。**
+
+### 0.2.5 剩余 343 位点的完整清单
+
+**已存 `remaining-targets.json`（85 个目标的 report 地址、donor VA、位点数）。**
+
+**按位点分组：**
+```
+>=10 位点:  7 个目标
+ 5-9 位点: 12 个目标
+ 3-4 位点: 24 个目标
+   2 位点: 37 个目标
+   1 位点:  5 个目标
+```
+
+**前 10 个（占 39%）：**
+```
+0xfffffe000abf0434   21   16 B
+0xfffffe000a840270   19   12 B
+0xfffffe000a71877c   17   68 B
+0xfffffe000ae4294c   15  660 B
+0xfffffe000abcfddc   15    8 B
+0xfffffe000abf5bc4   14   44 B
+0xfffffe000a7c6558   11   44 B
+0xfffffe000a837d00    8   16 B
+0xfffffe000abf04d4    8   48 B
+0xfffffe000aed9d30    7  164 B
+```
+
+**约 20 个目标聚集在 `0xfffffe000abf0xxx`~`0xfffffe000abf6xxx`** —— 可能是同一模块的导出集合。
+
 
 **关于 M5 的拆分**：同机型记录里出现过「已经挂上，随后 `rootvp not authenticated`」，
 那是 **M5a 通过、M5b 未通过**。合并成一个里程碑会把这两件事记混。

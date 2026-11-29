@@ -174,14 +174,25 @@ jobs:
         run: |
           set -euo pipefail
           cd uefi-vermeer/BootShim
-          make 2>&1 | tail -10
-          SHIM=$(find . -name "*.bin" -type f | head -1)
-          test -n "$SHIM" || { echo "no BootShim binary"; exit 1; }
-          SIZE=$(stat -c %s "$SHIM")
-          echo "shim=$SHIM size=$SIZE (want 192)"
+          # BootShim/Makefile takes three variables and has no defaults; without
+          # them clang sees -DREQUIRES_KERNEL_HEADER= and the #if on line 5 fails.
+          # These are the values board.toml [firmware] sets for this FD window.
+          make REQUIRES_KERNEL_HEADER=1 FD_BASE=0xa7100000 FD_SIZE=0x300000 2>&1 | tail -10
+          test -f BootShim.bin || { echo "BootShim.bin not produced"; ls -l; exit 1; }
+          SIZE=$(stat -c %s BootShim.bin)
+          echo "BootShim.bin size=$SIZE (want 192)"
           test "$SIZE" -eq 192
-          cp "$SHIM" ../../out/BootShim.bin
-
+          python3 - <<"PY"
+          import struct
+          data = open("BootShim.bin", "rb").read()
+          text_offset, = struct.unpack_from("<Q", data, 8)
+          image_size,  = struct.unpack_from("<Q", data, 16)
+          print(f"text_offset={text_offset:#x} image_size={image_size:#x}")
+          assert text_offset == 0xA7100000, "text_offset must be 0xA7100000"
+          assert image_size == 192 + 0x300000, "image_size must be 192 + 0x300000"
+          print("BootShim ARM64 header is correct")
+          PY
+          cp BootShim.bin ../../out/BootShim.bin
       - name: Read the board DTB from this repository
         run: |
           set -euo pipefail

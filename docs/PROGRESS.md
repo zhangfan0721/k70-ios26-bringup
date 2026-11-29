@@ -1683,6 +1683,190 @@ policies.yml    18ff86afcb
 
 ---
 
+## 2026-11-30 02:00-03:25 — M2 从 27106 收敛到 343，并找到 DEVELOPMENT/RELEASE 语义差异
+
+### 起点
+
+上一轮结束时：native link ✅，但 23G90 prelink 报 27106 个未解析引用。
+
+### 三个关键发现（按顺序）
+
+**① 逗号根因（已在总纲 §0.2.2 详述）**
+
+`profiles/os/ios-26.6.2-23G90-iphone18,3` 的逗号让 flex 在 `#line` 指令处截断路径：
+```c
+#line 70 "/Users/runner/work/.../ios-26.6.2-23G90-iphone18
+```
+改名 `_3` 后 `SETUP/config` 一次通过，`lexer.yy.c` 2 个 case → 17 个 case。
+
+**这一条把整条链从「80 秒失败」推到「5 分钟编译完整个内核」。**
+
+**② `--fileset-reference` 从未接入**
+
+`archive-10` 生成了带符号的 RELEASE 对比内核，`emit_prelink.py` 也支持 `--fileset-reference`，
+但 `kernel.py:284-290` 的调用里没有它，`reference_sha256` 一直是 `null`。
+
+通过 `board.toml [kernel.prelink].extra_args` 补上：
+```toml
+extra_args = ["--fileset-reference",
+              "build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"]
+```
+
+效果：
+| 指标 | 接入前 | 接入后 |
+|---|---:|---:|
+| functions 配对 | 8469 (40%) | **17666 (84%)** |
+| kext 目标命名 | 1670/3093 | **2814/3093** |
+| 未解析位点 | 27106 | **1191** |
+
+日志出现 `reference symbol anchors: 4728`、`reference order anchors: 12725`。
+
+**③ donor 是 RELEASE，native 是 DEVELOPMENT —— 语义系统性不同**
+
+这是今晚最重要的发现，也解释了一批目标为什么配不上。
+
+`vm_param.h:395-399`：
+```c
+#if DEBUG || DEVELOPMENT
+#define VM_KERNEL_ADDRHIDE(_v) (... : (vm_address_t)VM_KERNEL_STRIP_PTR(_v))
+#else
+#define VM_KERNEL_ADDRHIDE(_v) (... : (vm_address_t)0)
+#endif
+```
+
+**donor `vm_kernel_addrhide`（144 B，我在本地字节级核实）：**
+```
++0x74: MOV X0, #0      ← 唯一一处返回 0
+```
+
+**native 补丁前（CI 上的真实反汇编）：**
+```
+fffffff007425c04: ... b.hs 0xfffffff007425c4c
+fffffff007425c48: bl _ml_static_unslide
+fffffff007425c4c: str x0, [x19]      ← 无条件写回，没有置零路径
+```
+
+**结论：donor kext 调用它时期望拿到 0，而我们的 DEVELOPMENT 内核会给一个剥 tag 的真实地址。**
+
+### 做的三件事
+
+**A. 建 `_kprintf` 的 reviewed fixture（-798 位点）**
+
+```json
+{
+  "original": "0xfffffe000aea415c",
+  "original_size": 400,
+  "original_sha256": "5e7cd767ead159e8dc3f3fb9bb32caaf817f9efff63cc3096689e48d09f20e1d",
+  "native_symbol": "_kprintf",
+  "evidence": "pe_kprintf.c kprintf ... 798 of the 1191 unresolved sites point at this entry."
+}
+```
+
+**`_kprintf` 在 native（`0xfffffff007b52108`）和 reference（`0xfffffff007976988`）都唯一。**
+**GPT 给出的 `original_sha256` 与我本地独立复算逐字节一致。**
+
+结果：1191 → 393。
+
+**B. 打补丁统一 addrhide 语义（`patches/xnu/zzz-addrhide-release-semantics.patch`）**
+
+```c
+#if DEBUG || DEVELOPMENT
+	*hide_addr = VM_KERNEL_IS_SLID(addr) ? __DO_UNSLIDE(addr) : (vm_address_t)0;
+#else
+	*hide_addr = VM_KERNEL_ADDRHIDE(addr);
+#endif
+```
+
+只改函数体，不动全局宏（GPT 的要求）。
+
+**补丁后 native 出现 `str xzr, [x1]`，与 donor 的 `MOV X0,#0` 等价。**
+
+第一次补丁 hunk 行数写错（`-3586,7 +3586,21` 实际是 8/24），git 报 `corrupt patch`。
+改成从真实源码机械生成 hunk 后 `git apply --check` 通过。
+
+**C. 建 `_vm_kernel_addrhide` 的 reviewed fixture（-50 位点）**
+
+补丁只解决语义，matcher 仍认不出，所以还需要 fixture。
+结果：393 → **343**。
+
+### 今晚的教训（写给下次的自己）
+
+1. **手写 YAML/补丁的行数和引号出过 10+ 次错。**
+   正确做法：从真实源码/真实结构机械生成，用 `yaml.safe_load` 和 `git apply --check` 验证。
+2. **`nm` 的地址与 `otool` 打印的地址格式不同**（前者无前导零）。
+   探针连续三轮空转都是这个原因。改用 Python 解析 `LC_SYMTAB` + `llvm-objdump --start/--stop`。
+3. **`.noctf` 是未链接中间产物，`otool -tV` 对它有符号但 `grep` 符号标签找不到时要用 symtab 地址。**
+4. **本地解析 donor 时有 4 个偏移 bug**：
+   - ULEB 累加基数要用内层 `__TEXT.va`（不是 `__TEXT_EXEC.va`）
+   - `LC_FUNCTION_STARTS` 的 `dataoff` 是相对整份 KC 的绝对偏移，不加 `koff`
+   - 文件偏移同样不加 `koff`
+   - 要用内层 `com.apple.kernel` 的段，不是外层 fileset 的段
+5. **采证路径要一次做对。** 我在这上面花了 5 轮 CI × 20 分钟。
+
+### 剩余工作（下次直接接）
+
+```
+未解析: 343 位点 / 85 个目标
+  pointer: 111
+  branch : 232
+  79 个函数入口 + 6 个数据对象
+
+分布:
+  >=10 位点:  7 个
+   5-9 位点: 12 个
+   3-4 位点: 24 个
+     2 位点: 37 个
+     1 位点:  5 个
+```
+
+**完整清单在 `remaining-targets.json`（85 条，含 report 地址 / donor VA / 位点数）。**
+
+**前 10 个：**
+```
+0xfffffe000abf0434   21   16 B
+0xfffffe000a840270   19   12 B
+0xfffffe000a71877c   17   68 B
+0xfffffe000ae4294c   15  660 B
+0xfffffe000abcfddc   15    8 B
+0xfffffe000abf5bc4   14   44 B
+0xfffffe000a7c6558   11   44 B
+0xfffffe000a837d00    8   16 B
+0xfffffe000abf04d4    8   48 B
+0xfffffe000aed9d30    7  164 B
+```
+
+**约 20 个目标聚集在 `0xfffffe000abf0xxx`~`0xfffffe000abf6xxx`**，
+可能是同一模块的导出集合，值得先确认它们是否属于同一个 C++ 类或同一组模板实例。
+
+**每个目标的标准流程（已验证）：**
+1. 本地解析 donor 该地址的边界和 `sha256`
+2. 查 native `nm` 是否有唯一符号
+3. **检查 DEVELOPMENT/RELEASE 语义是否一致**（若不一致 → 打限定作用域的补丁）
+4. 写 fixture 条目
+5. 跑一轮 CI 验证位点数下降
+
+**但 79 个目标 × 20 分钟 = 26 小时。下次应该先批量采集全部 85 个目标的边界/哈希/native 符号，一次 CI 完成，然后批量写 fixture。**
+
+### 当前可交接的状态
+
+```
+✅ M1     UEFI 菜单（真机四段 UI）
+✅ M2     策略生成（367 万块验签、双窗口、RSA-3072）
+✅ M2     策略交付（五项断言）
+✅ M2     76 个补丁 + prepare-xnu-source
+✅ M2     SETUP/config（逗号根因）
+✅ M2     内核全部 .o 编译
+✅ M2     10 个归档/组件（含 ShengUfs）
+✅ M2     native link（24.6 MB .noctf）
+❌ M2     23G90 prelink（343 位点 / 85 目标）
+⏸  M3-M18 未开始
+```
+
+**云端：https://github.com/zhangfan0721/k70-ios26-bringup（main）**
+**关键产物：`fixtures/fileset-23G90-symbols.json`（2 条 reviewed）、`patches/xnu/zzz-addrhide-release-semantics.patch`、`remaining-targets.json`**
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

@@ -1,61 +1,61 @@
-# k70-ios26-bringup
+# ios26/ 目录索引
 
-**Redmi K70**（`vermeer` / SM8550）运行 **iPhone 17 Pro**（`iPhone18,3`）的 **iOS 26.6.2**（`23G90`）。
+目标：K70 (vermeer/SM8550) 跑 **iPhone 17 (iPhone18,3) 的 iOS 26.6.2 (23G90)**
 
-基于 [UniXNU](https://github.com/UniXNU/UniXNU)，内核用自建的 `xnu-12377.121.6`（arm64e）。
+## 文档
 
-## 当前状态
-
-**M0（框架与参数）** — 全部输入已提取并校验，内核尚未编译。
-
-| 里程碑 | 状态 |
+| 文件 | 内容 |
 |---|---|
-| M1 UEFI 菜单 | ⏳ 下一步 |
-| M2 内核启动 | ❌ |
-| M3 存储识别 | ❌ |
-| M4 根盘发布 | ❌ |
-| M5 挂根 | ❌ |
-| M6 PID 1 | ❌ |
+| `PROJECT.md` | **项目总纲**（镜像自桌面同名文件）|
+| `PROGRESS.md` | **过程记录**（镜像自桌面同名文件）|
+| `ref/` | 参考文档 5 份，见下 |
 
-## 已校验的输入
+## ref/ 里的参考文档
 
-| 项 | 值 |
+| 文件 | 来源 | 关键内容 |
+|---|---|---|
+| `uefi-vermeer-中文UEFI说明.md` | `yyx2025/uefi-vermeer/docs/README-vermeer-zh.md` | M1 的 boot.img 结构、6 条打包断言、splash_region 陷阱 |
+| `uefi-vermeer-iOS内核引导说明.md` | `.../README-ios-boot.md` | MH_FILESET→MH_EXECUTE、cpusubtype=0、type=xnu 不能写 dtb |
+| `uefi-vermeer-iOS链接诊断.md` | `.../README-ios-link-diagnosis.md` | 链接缺符号的诊断 |
+| `uefi-vermeer-触摸说明.md` | `.../README-vermeer-touch.md` | 触摸控制器 |
+| `unixnu-fuxi-BUILD-PROGRESS.md` | `SadNutWall/unixnu-fuxi` | probe 分档验证 UFS、owned_memory_size、dyld slide |
+
+## 目录
+
+| 目录 | 内容 |
 |---|---|
-| IPSW | `iPhone18,3_26.6.2_23G90_Restore.ipsw`，11,481,186,987 字节，SHA256 `df5557bb...` |
-| kernelcache | `kernelcache.release.v57`，22,036,069 字节，SHA384 `0b5988ef...`（与 BuildManifest 一致）|
-| OS.dmg | 9,758,048,256 字节，SHA256 `6fd8b6cf...`，卷 UUID `8B502F54-95FA-40D0-B5CC-2CEFA737DFD0` |
-| SystemOS.dmg | 5,261,754,368 字节，SHA256 `48f22bc4...`，卷 UUID `FD6A9957-3B99-47DB-952F-93A5416D29BF` |
-| 设备身份 | `device_class=v57ap`，`chip_id=0x8150`，`board_id=8` |
+| `ipsw-out/` | 解密后的镜像（kernel.macho 69MB / os.dmg 9.09GB / systemos.dmg 4.90GB / 其它）|
+| `profiles/os/ios-26.6.2-23G90-iphone18,3/` | **生成的 profile.toml** |
+| `UniXNU-vermeer/` | K70 板级配置（62 文件）|
+| `liblzfse-local/` | 本地 LZFSE 库（解 .aea 用）|
 
-## 仓库结构
+## 工具脚本
 
+| 脚本 | 用途 |
+|---|---|
+| `aea-key.py` | 从 dmg 取 archive key（苹果 wkms + HPKE）|
+| `aea.py` | .aea 解密（已改：支持 AEA_LZFSE_LIB）|
+| `extract-iphone18-3-profile.py` | 从 IPSW 提取 profile 参数 |
+| `gen-profile.py` | 用模板生成 profile.toml |
+| `unwrap-kc.py` | 解 IM4P+LZFSE 的 kernelcache |
+| `find-prelink-dict.py` | 解析 `__PRELINK_INFO` 找 316 个 kext |
+| `fs2.py` / `lc-types.py` | 解析 MH_FILESET 的段与 LC |
+| `fn-locate.py` | 解析 LC_FUNCTION_STARTS |
+| `apfs-uuid2.py` | APFS 超级块解析（7z 更简单）|
+
+## 用法提示
+
+**解 .aea 需要设置环境变量：**
+```bash
+export AEA_LZFSE_LIB="/mnt/d/DeepSeek Harness/XUNiosK70/ios26/liblzfse-local/usr/lib/x86_64-linux-gnu/liblzfse.so.1"
 ```
-.github/workflows/m1-uefi-boot.yml    M1 的固件与 boot.img 构建
-board/vermeer.dtb                     K70 设备树（含 splash_region）
-profiles/os/ios-26.6.2-23G90-iphone18,3/profile.toml
-docs/PROJECT.md                       项目总纲
-docs/PROGRESS.md                      过程记录
-docs/ref/                             参考文档 5 份
-scripts/                             提取/解密/分析脚本
+
+**路径带空格时用 .sh 文件，不要用 `bash -c`：**
+```
+/mnt/d/DeepSeek Harness/... 会在空格处截断
 ```
 
-## 未确认项
-
-**`early_security_init`** — AMFI 早期初始化入口地址，23G90 上没有可靠来源。
-- profile 里已注释，标 `TODO(unconfirmed)`
-- 不阻塞离线预链接与 M1–M4
-- **阻塞 M5+ 的验收**：留空不 panic，但「没 panic」不等于初始化完成
-
-## 关键参考
-
-- [UniXNU](https://github.com/UniXNU/UniXNU) / [XnuPrelink](https://github.com/UniXNU/XnuPrelink)
-- [qusno1/UniXNU-vermeer](https://github.com/qusno1/UniXNU-vermeer) — K70 板级配置
-- [yyx2025/uefi-vermeer](https://github.com/yyx2025/uefi-vermeer) — K70 的 UEFI 固件
-- [SadNutWall/unixnu-fuxi](https://github.com/SadNutWall/unixnu-fuxi) — UFS probe 分档验证经验
-- [Kerfand/UniXNU-Fuxi-Arm64e-iOS17](https://github.com/Kerfand/UniXNU-Fuxi-Arm64e-iOS17) — arm64e 逐日 bring-up 记录
-
-## 安全边界
-
-- 只用 `fastboot boot` 临时启动，**不写任何分区**
-- Android 的 `userdata` 绝不触碰
-- 根分区放在独立的 `unixnu` 分区（32 GB）
+**读 APFS 卷 UUID 用 7z，不要自己写 omap：**
+```bash
+7z l ipsw-out/os.dmg | head -30
+```

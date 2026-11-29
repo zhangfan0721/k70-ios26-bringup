@@ -309,6 +309,19 @@ jobs:
           # make runs installhdrs with OBJROOT="$ROOT/build/xnu/obj", so the host tools are
           # built into the object tree, not beside their sources. Take the real generated
           # files from there and rebuild them here so the first compiler error is visible.
+          echo "=== every lexer.yy.c on the runner (the build own copy, if any) ==="
+          find out -name "lexer.yy.c" 2>/dev/null | head -10
+          FIRST=$(find out -name "lexer.yy.c" 2>/dev/null | head -1)
+          if [ -n "$FIRST" ]; then
+            echo "--- $FIRST ($(wc -c < "$FIRST") bytes, $(wc -l < "$FIRST") lines) ---"
+            echo "  [1308] $(sed -n 1308p "$FIRST")"
+            echo "  [1300..1316]"
+            sed -n "1300,1316p" "$FIRST"
+            echo "  [700..720]"
+            sed -n "700,720p" "$FIRST"
+            cp "$FIRST" "$GITHUB_WORKSPACE/build-lexer.yy.c" && echo "  saved build-lexer.yy.c"
+          fi
+          echo
           echo "=== where the host objects went ==="
           find out -maxdepth 8 -type d -name "SETUP" 2>/dev/null | head -5
           OBJDIRS=$(find out -maxdepth 10 -type d -path "*SETUP/config*" 2>/dev/null | head -5)

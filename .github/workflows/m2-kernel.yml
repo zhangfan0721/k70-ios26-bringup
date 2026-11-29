@@ -517,6 +517,27 @@ jobs:
           echo "  map: ${MAP:-<none>}"
           [ -n "$MAP" ] && grep -o '"reference_sha256": "[^"]*"' "$MAP" | head -1
           [ -n "$MAP" ] && grep -o '"native_sha256": "[^"]*"' "$MAP" | head -1
+          echo
+          echo "--- _vm_kernel_addrhide in native ---"
+          if [ -n "$NATF" ]; then
+            ADDR=$(xcrun nm -gU "$NATF" | awk '$3=="_vm_kernel_addrhide"{print $1}')
+            echo "  native symbol addr: ${ADDR:-<absent>}"
+            if [ -n "$ADDR" ]; then
+              echo "  disassembly (first 40 instructions):"
+              xcrun otool -tV "$NATF" 2>/dev/null | awk -v a="$ADDR" 'index($0, a)||p{p=1; print; n++} n>40{exit}'
+              echo "  --- mov x0/w0 #0 occurrences in that window ---"
+              xcrun otool -tV "$NATF" 2>/dev/null | awk -v a="$ADDR" 'index($0, a)||p{p=1; print; n++} n>200{exit}' | grep -iE "mov[[:space:]]+[xw]0, #0x0|mov[[:space:]]+[xw]0, #0$" | head -5
+            fi
+          fi
+          echo
+          echo "--- same for the reference kernel ---"
+          if [ -n "$REFF" ]; then
+            ADDR2=$(xcrun nm -gU "$REFF" | awk '$3=="_vm_kernel_addrhide"{print $1}')
+            echo "  reference symbol addr: ${ADDR2:-<absent>}"
+            if [ -n "$ADDR2" ]; then
+              xcrun otool -tV "$REFF" 2>/dev/null | awk -v a="$ADDR2" 'index($0, a)||p{p=1; print; n++} n>25{exit}'
+            fi
+          fi
           exit 0
 
       - name: Report the kernel artefacts

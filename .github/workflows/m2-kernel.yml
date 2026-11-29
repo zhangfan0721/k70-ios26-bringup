@@ -414,6 +414,20 @@ jobs:
             )
           fi
           echo
+          echo "=== prelink traceability inputs ==="
+          for f in $(find out -name "kernel.map.json" 2>/dev/null | head -3); do
+            echo "  $f ($(wc -c < "$f") bytes)"
+            cp "$f" "$CAP/$(basename "$f")" 2>/dev/null
+          done
+          REF=$(find . -name "mach.release.bcm2837.unstripped.noctf" 2>/dev/null | head -1)
+          NAT=$(find out -name "mach.development.bcm2837.unstripped.noctf" 2>/dev/null | head -1)
+          if [ -n "$REF" ]; then
+            echo "  reference sha256 $(shasum -a 256 "$REF" | cut -d" " -f1)  $REF"
+          else echo "  no reference kernel"; fi
+          if [ -n "$NAT" ]; then
+            echo "  native    sha256 $(shasum -a 256 "$NAT" | cut -d" " -f1)  $NAT"
+          else echo "  no native kernel"; fi
+          echo
           echo "=== prelink diagnostics ==="
           find out \( -name ".prelink*.json" -o -name "kernel.failed.json" -o -name "prelink*.json" \) 2>/dev/null | while read -r f; do
             echo "  $f ($(wc -c < "$f") bytes)"

@@ -30,10 +30,20 @@ jobs:
       - name: Checkout uefi-vermeer (branch vermeer, with submodules)
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch vermeer \
-            https://github.com/yyx2025/uefi-vermeer.git uefi-vermeer
+          # Pinned, not "the vermeer branch": a moving branch would turn an
+          # upstream change into an apparent regression of this project.
+          UEFI_PIN=ae57e93f0eb6b556f1bb964ffb12f0e78aaaf33c
+          BASECORE_PIN=9b12862efbebdd3d9263843e0b056caa2b8193da
+          git init -q uefi-vermeer
           cd uefi-vermeer
+          git remote add origin https://github.com/yyx2025/uefi-vermeer.git
+          git fetch -q --depth 1 origin "$UEFI_PIN"
+          git checkout -q FETCH_HEAD
           git submodule update --init --recursive --depth 1
+          echo "uefi-vermeer HEAD: $(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD)" = "$UEFI_PIN" || { echo "not at the pin"; exit 1; }
+          echo "Mu_Basecore HEAD:  $(git -C Mu_Basecore rev-parse HEAD)"
+          test "$(git -C Mu_Basecore rev-parse HEAD)" = "$BASECORE_PIN" || { echo "Basecore moved"; exit 1; }
           du -sh .
           ls Platforms/Xiaomi/vermeerPkg
 

@@ -80,31 +80,39 @@ jobs:
           fi
           which nuget && nuget help 2>&1 | head -3 || echo "(nuget still missing)"
 
-      - name: Diagnose the Mu_Basecore patches (visible git apply errors)
+      - name: Verify Mu_Basecore patch baselines, then retire the obsolete one
         run: |
           set -uo pipefail
           cd uefi-vermeer/Mu_Basecore
           echo "=== Mu_Basecore HEAD ==="
           git rev-parse HEAD
           echo
+          echo "=== which patches still apply? ==="
+          FAILED=""
           for p in AsmMacroLib Auth-Service Boot-Manager Timer Usb-Bus; do
             PATCH="../../uefi-vermeer/Resources/MuPatches/${p}.patch"
-            if [ ! -f "$PATCH" ]; then echo "--- ${p}: patch file missing ---"; continue; fi
-            echo "=== ${p}.patch ==="
-            if git apply --check "$PATCH" 2>/tmp/err.txt; then
-              echo "  applies cleanly"
+            [ -f "$PATCH" ] || { echo "  ${p}: patch file missing"; continue; }
+            if git apply --check "$PATCH" 2>/tmp/e; then
+              echo "  ${p}: applies cleanly"
             elif git apply --check -R "$PATCH" 2>/dev/null; then
-              echo "  ALREADY APPLIED (reverse applies)"
+              echo "  ${p}: ALREADY APPLIED"
             else
-              echo "  FAILS:"
-              head -20 /tmp/err.txt | sed "s/^/    /"
-              echo "  --- first target file ---"
-              head -3 "$PATCH" | sed "s/^/    /"
+              echo "  ${p}: DOES NOT APPLY"
+              sed "s/^/      /" /tmp/e | head -4
+              FAILED="$FAILED $p"
             fi
           done
           echo
-          echo "=== AsmMacroLib.h around the patched hunk ==="
-          sed -n "36,56p" MdePkg/Include/AArch64/AsmMacroLib.h | cat -A | head -25
+          echo "failing patches:$FAILED"
+          cd ../..
+
+          # AsmMacroLib.patch targets a Mu_Basecore predating upstream commit
+          # 701605fd50 (2026-10-22, "Use PE Friendly Section Syntax"). That commit
+          # gave PE targets `.text$<name>`, which is exactly the segment merging the
+          # patch was added for, so the patch is not just unappliable -- it is obsolete.
+          # build_uefi.py exits 1 on any failing patch and handle_git_patch() also
+          # returns False for a missing file, so the name must leave its two lists.
+          bash scripts/retire-obsolete-patches.sh uefi-vermeer
 
       - name: Build vermeer UEFI firmware
         run: |

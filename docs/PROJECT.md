@@ -95,7 +95,7 @@ arch         = "arm64e"
 darwin       = "25.5.0"
 product      = "iPhone18,3"        # iPhone 17 Pro
 device_class = "v57ap"             # 注意：不是 d93ap（那是 iPhone 17）
-chip_id      = 0x8150  (33040)
+chip_id      = 0x8150  (33104)   ← 注意：0x8150 十进制是 33104，不是 33040
 board_id     = 0x08    (8)
 security_domain = 0x01
 ```

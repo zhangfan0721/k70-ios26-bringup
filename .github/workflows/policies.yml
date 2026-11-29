@@ -15,6 +15,13 @@ name: k70-ios26-policies
 
 on:
   workflow_dispatch:
+    inputs:
+      use_local_ipsw:
+        description: >-
+          Download the whole 11.48 GB IPSW and verify its SHA-256 first, then let unixnu read
+          it locally. Only needed if the HTTP-range transport to Apple's CDN keeps failing.
+        type: boolean
+        default: false
 
 env:
   # 2026-11-10: introduces scripts/make-root-policies.py.
@@ -127,6 +134,104 @@ jobs:
           print("os_profile:", re.search(r'^os_profile\s*=\s*"([^"]*)"', new, re.M).group(1))
           PY
 
+      - name: Optionally fetch the whole IPSW locally (fallback for Range transport)
+        if: inputs.use_local_ipsw == true
+        run: |
+          set -euo pipefail
+          # Only a transport workaround: the identity check and both plaintext pins below still
+          # run, so a local file cannot mask a wrong member or a wrong digest.
+          # 11,481,186,987 bytes / sha256 df5557bbfb2461e77b85dc7bef660af40e431d27e9750087850852d6890e8a3a
+          URL=$(python3 -c "import tomllib,sys;print(tomllib.load(open(sys.argv[1],'rb'))['ipsw']['url'])" \
+                  "profiles/os/$PROFILE_DIR/profile.toml")
+          echo "downloading $URL"
+          DEST="$RUNNER_TEMP/$(basename "$URL")"
+          curl -fL --retry 3 --retry-delay 5 -o "$DEST.partial" "$URL"
+          SIZE=$(stat -f%z "$DEST.partial")
+          echo "downloaded $SIZE bytes (want 11481186987)"
+          [ "$SIZE" -eq 11481186987 ] || { echo "size mismatch"; exit 1; }
+          ACTUAL=$(shasum -a 256 "$DEST.partial" | cut -d" " -f1)
+          echo "sha256 $ACTUAL"
+          [ "$ACTUAL" = "df5557bbfb2461e77b85dc7bef660af40e431d27e9750087850852d6890e8a3a" ] || { echo "sha256 mismatch"; exit 1; }
+          mv "$DEST.partial" "$DEST"
+          echo "UNIXNU_IPSW=$DEST" >> "$GITHUB_ENV"
+          echo "ipsw: local $DEST (verified)"
+
+      - name: Prove which BuildIdentity will be selected (reads only BuildManifest.plist)
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          # Before a single byte of the 10 GB payload is fetched: read the manifest through
+          # the patched Ipw and print exactly which identity it picks, then stop unless that
+          # is the Customer Erase Install for this device.
+          GITHUB_TOKEN="$GITHUB_TOKEN" python3 - <<"PY"
+          import os, sys
+          sys.path.insert(0, "scripts")
+          from unixnu.cli import parser
+          from unixnu.config import Context
+          from unixnu import ipsw as ipsw_mod
+
+          ctx = Context(parser().parse_args(["status", "-D", "../UniXNU-vermeer", "--os", os.environ["PROFILE_DIR"]]))
+          src = ipsw_mod.Ipsw(ctx)
+          m = src.manifest
+          print(f"IPSW : {m['ProductVersion']} ({m['ProductBuildVersion']}) for {m['SupportedProductTypes']}")
+          print()
+          print("every BuildIdentity:")
+          for i, item in enumerate(m["BuildIdentities"]):
+              info = item.get("Info", {})
+              print(f"  [{i}] class={info.get('DeviceClass')} rb={info.get('RestoreBehavior', '<none>')} "')
+                    f"chip={item.get('ApChipID')} board={item.get('ApBoardID')} variant={info.get('Variant')}")
+          print()
+          sel = src.identity
+          idx = m["BuildIdentities"].index(sel)
+          info = sel.get("Info", {})
+          print(f"SELECTED index={idx}")
+          print(f"  DeviceClass    = {info.get('DeviceClass')}")
+          print(f"  RestoreBehavior= {info.get('RestoreBehavior')}")
+          print(f"  Variant        = {info.get('Variant')}")
+          print(f"  ApChipID       = {sel.get('ApChipID')}")
+          print(f"  ApBoardID      = {sel.get('ApBoardID')}")
+          print()
+          print("component paths this identity names:")
+          for c in ("OS", "Cryptex1,SystemOS", "KernelCache", "DeviceTree"):
+              try:
+                  e = sel["Manifest"][c]
+                  print(f"  {c:18s} {e['Info']['Path']}  ({e['Info'].get('HashMethod')})")
+              except KeyError:
+                  print(f"  {c:18s} <absent from this identity>")
+          print()
+          # Exact match, not a substring: "Research Customer Erase Install (IPSW)" also contains
+          # "Customer Erase Install", and [4] "Recovery Customer Install" is Erase too.
+          problems = []
+          if info.get("DeviceClass") != "v57ap":
+              problems.append(f"DeviceClass={info.get('DeviceClass')!r} != 'v57ap'")
+          if info.get("RestoreBehavior") != "Erase":
+              problems.append(f"RestoreBehavior={info.get('RestoreBehavior')!r} != 'Erase'")
+          if info.get("Variant") != "Customer Erase Install (IPSW)":
+              problems.append(f"Variant={info.get('Variant')!r} != 'Customer Erase Install (IPSW)'")
+          if int(sel["ApChipID"], 16) != 0x8150:
+              problems.append(f"ApChipID={sel['ApChipID']} != 0x8150")
+          if int(sel["ApBoardID"], 16) != 0x08:
+              problems.append(f"ApBoardID={sel['ApBoardID']} != 0x08")
+
+          # The component paths are pinned too: a manifest that swaps them would silently
+          # sign the wrong member.
+          expect = {
+              "OS": "094-96558-090.dmg.aea",
+              "Cryptex1,SystemOS": "094-95851-092.dmg.aea",
+              "KernelCache": "kernelcache.release.v57",
+              "DeviceTree": "Firmware/all_flash/DeviceTree.v57ap.im4p",
+          }
+          for component, want in expect.items():
+              got = sel.get("Manifest", {}).get(component, {}).get("Info", {}).get("Path")
+              if got != want:
+                  problems.append(f"{component} path {got!r} != {want!r}")
+
+          if problems:
+              for p in problems: print("  PROBLEM:", p)
+              raise SystemExit("the selected BuildIdentity is not the pinned 23G90 donor")
+          print("selected identity matches the pinned 23G90 expectations exactly")
+          PY
+
       - name: Phase 1 — unwrap the donor disk images
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -144,7 +249,7 @@ jobs:
           from unixnu.cli import parser
           from unixnu.config import Context
           from unixnu import ipsw as ipsw_mod
-          ctx = Context(parser().parse_args(["status"]))
+          ctx = Context(parser().parse_args(["status", "-D", "../UniXNU-vermeer", "--os", os.environ["PROFILE_DIR"]]))
           src = ipsw_mod.Ipsw(ctx)
           out = {}
           for component in ("OS", "Cryptex1,SystemOS"):

@@ -111,36 +111,57 @@ jobs:
       - name: Survey the image toolchain (never fails)
         if: always()
         run: |
-          set +e +u +o pipefail
+          # Deliberately not set -e/-o pipefail: one unhappy Xcode must not hide the rest.
+          set +e
+          set +u
+          set +o pipefail
           sw_vers
           uname -m
           echo
           echo "=== selected DEVELOPER_DIR ==="
-          echo "  $DEVELOPER_DIR"
+          echo "  ${DEVELOPER_DIR:-<unset>}"
+          if [ -d "${DEVELOPER_DIR:-/nonexistent}" ]; then
+            echo "  exists: yes"
+          else
+            echo "  exists: NO — falling back to the image default"
+            DEVELOPER_DIR=$(xcode-select -p 2>/dev/null)
+            echo "  fallback: $DEVELOPER_DIR"
+          fi
+          export DEVELOPER_DIR
           echo
-          echo "=== every Xcode on the image and its iPhoneOS SDK ==="
+          echo "=== /Applications/Xcode*.app ==="
+          ls -d /Applications/Xcode*.app 2>/dev/null
+          echo
+          echo "=== iPhoneOS SDK per Xcode (from the image manifest first) ==="
           for app in /Applications/Xcode*.app; do
             [ -d "$app" ] || continue
-            name=$(basename "$app" .app)
+            name=${app##*/}
             dev="$app/Contents/Developer"
-            xc=$(DEVELOPER_DIR="$dev" xcodebuild -version 2>/dev/null | head -1)
+            xc=$(DEVELOPER_DIR="$dev" xcodebuild -version 2>/dev/null | sed -n 1p)
             sdk=$(DEVELOPER_DIR="$dev" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)
-            printf "  %-24s | %-18s | iPhoneOS SDK %s\n" "$name" "${xc:-?}" "${sdk:-?}"
+            [ -n "$xc" ] || xc="(no xcodebuild output)"
+            [ -n "$sdk" ] || sdk="?"
+            echo "  $name | $xc | iPhoneOS SDK $sdk"
           done
           echo
           echo "=== SDKs on disk under the selected Xcode ==="
-          ls -1 "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/SDKs" 2>/dev/null || echo "  (none)"
+          ls -1 "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/SDKs" 2>/dev/null || echo "  (cannot list)"
+          echo
+          echo "=== the values the gate will use ==="
+          echo -n "  xcodebuild -version : "
+          xcodebuild -version 2>/dev/null | sed -n 1p || echo "(failed)"
+          echo -n "  iphoneos SDK        : "
+          xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || echo "(failed)"
           echo
           echo "=== host tools ==="
           for tool in git make clang cmake ninja unifdef ld.lld mformat mcopy dtc xcodebuild python3; do
             p=$(command -v "$tool" 2>/dev/null)
-            printf "  %-10s %s\n" "$tool" "${p:-MISSING}"
+            echo "  $tool: ${p:-MISSING}"
           done
           echo
           echo "=== disk ==="
-          df -h "$GITHUB_WORKSPACE" | tail -2
+          df -h "$GITHUB_WORKSPACE" 2>/dev/null | tail -2
           exit 0
-
       - name: Gate on the deployment target from the profile
         run: |
           set -uo pipefail

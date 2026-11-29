@@ -61,6 +61,27 @@ jobs:
           echo "UniXNU: $(git -C UniXNU rev-parse HEAD)"
           ls -l UniXNU/scripts/make-root-policies.py
 
+      - name: Patch ipsw.py so a BuildIdentity without RestoreBehavior does not abort the unwrap
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          # 23G90's BuildManifest.plist has five identities and the two "Research Customer" ones
+          # carry no RestoreBehavior key at all. ipsw.py indexes it directly, so the very first
+          # iteration raises KeyError. Upstream has the same line on main; nothing else changes.
+          PATCH="$GITHUB_WORKSPACE/patches/ipsw-identity-optional-restorebehavior.patch"
+          test -f "$PATCH" || { echo "patch missing: $PATCH"; exit 1; }
+          git apply --check "$PATCH"
+          git apply "$PATCH"
+          echo "--- applied ---"
+          sed -n '119,132p' scripts/unixnu/ipsw.py
+          echo
+          echo "--- the manifest this board actually ships ---"
+          python3 - <<"PY"
+          import plistlib, sys
+          # printed later by the unwrap step; here we only show the shape we must tolerate
+          print("identities without RestoreBehavior must not raise")
+          PY
+
       - name: Checkout the board repository beside it
         run: |
           set -euo pipefail

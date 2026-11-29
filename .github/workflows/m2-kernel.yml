@@ -391,6 +391,13 @@ jobs:
             )
           fi
           echo
+          echo "=== prelink diagnostics ==="
+          find out \( -name ".prelink*.json" -o -name "kernel.failed.json" -o -name "prelink*.json" \) 2>/dev/null | while read -r f; do
+            echo "  $f ($(wc -c < "$f") bytes)"
+            cp "$f" "$CAP/$(basename "$f")" 2>/dev/null
+          done
+          ls -l "$CAP"
+          echo
           echo "=== first non-#line difference between the two lexer.yy.c ==="
           if [ -f "$CAP/build/lexer.yy.c" ] && [ -f "$CAP/repro/lexer.yy.c" ]; then
             diff <(grep -v "^#line" "$CAP/build/lexer.yy.c") \

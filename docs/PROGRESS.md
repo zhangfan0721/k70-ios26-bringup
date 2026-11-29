@@ -845,6 +845,110 @@ for patch_name in ["AsmMacroLib.patch", "Auth-Service.patch", "Boot-Manager.patc
 
 ---
 
+### 2026-11-29 15:10 — 本地实测：5 个 patch 只有 1 个真失败
+
+**做了什么**：把 `Mu_Basecore@9b12862e` 的 10 个目标文件和 5 个 patch 全部下载到本地，
+建临时 git 仓库，用真实的 `git apply --check` 逐个测试。
+
+**实测结果**：
+```
+AsmMacroLib.patch    ❌ FAILS
+  error: patch failed: MdePkg/Include/AArch64/AsmMacroLib.h:37
+  error: MdePkg/Include/AArch64/AsmMacroLib.h: patch does not apply
+  --ignore-whitespace 后仍失败
+  --ignore-space-at-eol 后仍失败
+
+Auth-Service.patch   ✅ applies cleanly
+Boot-Manager.patch   ✅ applies cleanly
+Timer.patch          ✅ applies cleanly
+Usb-Bus.patch        ✅ applies cleanly
+```
+
+**所以只有 `AsmMacroLib.patch` 需要处理，其余 4 个保持原样。**
+
+### 精确的差异位置
+
+patch 期望（`@@ -37,10 +37,10 @@`）：
+```c
+37:   Name:                                           ; \
+38:   AARCH64_BTI(c)
+39: (空)
+40: -#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text. ## Name)
+```
+
+文件实际：
+```c
+37:   Name:                                           ; \
+38:   AARCH64_BTI(c)
+39: (空)
+40: // CLANGPDB does not merge ELF style sections with .text.<name> any longer,
+41: // which greatly affects the binary size, so we need to name sections in a PE friendly way
+42: #ifdef __ELF__
+43: #define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text. ## Name)
+```
+
+**第 40-42 行是上游新增的注释和 `#ifdef`，把 patch 的上下文挤开了。**
+（不是 CRLF 问题——5 个 patch 都是 CRLF，另外 4 个照样能打。）
+
+### 为什么这个 patch 不只是「打不上」，而是「不需要了」
+
+当前文件的两个分支：
+```c
+#ifdef __ELF__
+#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text. ## Name)
+#else
+#define ASM_FUNC(Name)  _ASM_FUNC(ASM_PFX(Name), .text$ ## Name)
+#endif
+```
+
+| 目标 | 段名 | 链接器行为 |
+|---|---|---|
+| ELF | `.text.<name>` | 按名字分开放 |
+| **PE（UEFI 固件）** | **`.text$<name>`** | **`.text$*` 全部合并成一个 `.text` 段** |
+
+**`.text$<name>` 本来就是 PE/COFF 的分组段语法，链接器会自动合并。**
+
+**patch 想做的是「强制合并」，但上游的 `#else` 分支已经做到了。**
+**如果重做 patch 强行改成 `.text`，会把 ELF 分支也一起改坏。**
+
+### 上游依据
+
+提交 `701605fd50`（2026-10-22）：
+```
+[CHERRY-PICK] MdePkg: AArch64: AsmMacroLib.h: Use PE Friendly Section Syntax
+
+Clang prior to at least v23.1.4 used to merge ELF style section names for PE
+targets. However, llvm/llvm-project#199625 changed that behavior to only occur
+for MinGW. This causes newer versions of clang to not merge together .text
+sections in edk2 binaries, creating very large images.
+```
+
+**即上游已正式解决同一问题，`uefi-vermeer` 的 patch 是其前身。**
+
+### 实施的修复
+
+新增 `scripts/retire-obsolete-patches.sh`：
+- 用 Python 正则改写 `build_uefi.py` 里两处硬编码的 patch 列表
+- **不能只删 patch 文件**：`handle_git_patch()` 在文件不存在时也返回 `False`，同样会 `exit(1)`
+- 改完自检「`AsmMacroLib` 是否还在列表里」
+
+workflow 新增步骤「Verify Mu_Basecore patch baselines, then retire the obsolete one」：
+1. 打印 `Mu_Basecore` 的 HEAD
+2. 逐个 `git apply --check`，三种结果分别标注（cleanly / ALREADY APPLIED / DOES NOT APPLY）
+3. 调 `retire-obsolete-patches.sh`
+4. 再进构建
+
+### 当前状态
+
+```
+✅ workflow 已改好并推到云端（12 步）
+✅ retire-obsolete-patches.sh 已上传
+✅ 本地实测确认只有 1 个 patch 需处理
+⏸ 已暂停，等指令再触发 CI
+```
+
+---
+
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

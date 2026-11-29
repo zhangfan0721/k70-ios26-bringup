@@ -291,7 +291,9 @@ jobs:
         run: |
           set +e
           cd UniXNU
-          ./unixnu build kernel -D ../UniXNU-vermeer --os "$PROFILE_DIR" 2>&1 | tee /tmp/kernel.log
+          # VERBOSE=YES makes the recursive make print each command it runs, which is what the
+          # capture step needs: xcrun -find only shows a default candidate, not what make used.
+          VERBOSE=YES ./unixnu build kernel -D ../UniXNU-vermeer --os "$PROFILE_DIR" 2>&1 | tee /tmp/kernel.log
           RC=${PIPESTATUS[0]}
           echo "unixnu build kernel exit=$RC"
           if [ "$RC" -ne 0 ]; then
@@ -300,89 +302,75 @@ jobs:
             exit "$RC"
           fi
 
-      - name: Harvest the generated parser/lexer and reproduce the failure
+      - name: Capture the failing build and cross-check it against a clean rebuild
         if: always()
         shell: bash {0}
         run: |
           set +e
           cd UniXNU
-          # make runs installhdrs with OBJROOT="$ROOT/build/xnu/obj", so the host tools are
-          # built into the object tree, not beside their sources. Take the real generated
-          # files from there and rebuild them here so the first compiler error is visible.
-          echo "=== every lexer.yy.c on the runner (the build own copy, if any) ==="
-          find out -name "lexer.yy.c" 2>/dev/null | head -10
-          FIRST=$(find out -name "lexer.yy.c" 2>/dev/null | head -1)
-          if [ -n "$FIRST" ]; then
-            echo "--- $FIRST ($(wc -c < "$FIRST") bytes, $(wc -l < "$FIRST") lines) ---"
-            echo "  [1308] $(sed -n 1308p "$FIRST")"
-            echo "  [1300..1316]"
-            sed -n "1300,1316p" "$FIRST"
-            echo "  [700..720]"
-            sed -n "700,720p" "$FIRST"
-            cp "$FIRST" "$GITHUB_WORKSPACE/build-lexer.yy.c" && echo "  saved build-lexer.yy.c"
+          # The host tools are built into OBJROOT, not beside their sources. Keep the build's
+          # own files and the clean rebuild in separate directories: an earlier version wrote
+          # both to the same gen-* names, so the failing copy was overwritten by the clean one.
+          CAP="$GITHUB_WORKSPACE/capture"
+          rm -rf "$CAP"; mkdir -p "$CAP/build" "$CAP/repro"
+
+          echo "=== OBJROOT contents ==="
+          OBJ=$(find out -maxdepth 10 -type d -path "*build/xnu/obj/SETUP/config" 2>/dev/null | head -1)
+          echo "objdir: ${OBJ:-<none>}"
+          if [ -n "$OBJ" ]; then
+            ls -l "$OBJ"
+            for f in lexer.yy.c lexer.yy.h parser.c parser.h; do
+              [ -f "$OBJ/$f" ] && cp "$OBJ/$f" "$CAP/build/$f" && \
+                echo "  build/$f  $(wc -c < "$OBJ/$f") bytes  sha256 $(shasum -a 256 "$OBJ/$f" | cut -d" " -f1)"
+            done
           fi
           echo
-          echo "=== where the host objects went ==="
-          find out -maxdepth 8 -type d -name "SETUP" 2>/dev/null | head -5
-          OBJDIRS=$(find out -maxdepth 10 -type d -path "*SETUP/config*" 2>/dev/null | head -5)
-          echo "$OBJDIRS"
+          echo "=== the generators the build actually used ==="
+          echo "HOST_FLEX  = $(xcrun -sdk macosx -find flex)";  "$(xcrun -sdk macosx -find flex)" --version 2>&1 | head -1
+          echo "HOST_GM4   = $(xcrun -sdk macosx -find gm4)";   "$(xcrun -sdk macosx -find gm4)" --version 2>&1 | head -1
+          echo "HOST_BISON = $(xcrun -sdk macosx -find bison)"; "$(xcrun -sdk macosx -find bison)" --version 2>&1 | head -1
           echo
-          echo "=== machine and generators ==="
-          sw_vers -productVersion; uname -m
-          xcrun -sdk macosx -find flex;  "$(xcrun -sdk macosx -find flex)"  --version 2>&1 | head -1
-          xcrun -sdk macosx -find gm4;   "$(xcrun -sdk macosx -find gm4)"   --version 2>&1 | head -1
-          xcrun -sdk macosx -find bison; "$(xcrun -sdk macosx -find bison)" --version 2>&1 | head -1
+          echo "=== the first real compiler error, from the bootstrap log ==="
+          BLOG=$(find out -name "kernel-bootstrap.log" | head -1)
+          echo "log: ${BLOG:-<none>}"
+          if [ -n "$BLOG" ]; then
+            cp "$BLOG" "$CAP/kernel-bootstrap.log"
+            echo "--- first 40 lines ---"
+            head -40 "$BLOG"
+            echo "--- around the first error ---"
+            FIRST=$(grep -n -m1 "error:" "$BLOG" | cut -d: -f1)
+            [ -n "$FIRST" ] && sed -n "$((FIRST>25?FIRST-25:1)),$((FIRST+10))p" "$BLOG"
+          fi
           echo
-          # Harvest whatever the build left behind.
-          for d in $OBJDIRS; do
-            echo "--- $d ---"
-            ls -l "$d" 2>/dev/null | head -20
-            for f in parser.h parser.c lexer.yy.c lexer.yy.h; do
-              [ -f "$d/$f" ] && cp "$d/$f" "$GITHUB_WORKSPACE/gen-$f" && echo "  saved gen-$f"
-            done
-          done
-          echo
-          # Reproduce in a clean directory using the real sources and the real generators.
+          # Clean rebuild, kept apart from the build copy.
           SRC=$(find out -maxdepth 8 -type d -path "*xnu-work/SETUP/config" 2>/dev/null | head -1)
           echo "sources: ${SRC:-<none>}"
-          [ -n "$SRC" ] || { echo "no xnu sources"; exit 0; }
-          W="$GITHUB_WORKSPACE/repro"; rm -rf "$W"; mkdir -p "$W"
-          cp "$SRC"/* "$W"/ 2>/dev/null
-          cd "$W"
-          BISONBIN=$(xcrun -sdk macosx -find bison)
-          FLEXBIN=$(xcrun -sdk macosx -find flex)
-          M4BIN=$(xcrun -sdk macosx -find gm4)
+          if [ -n "$SRC" ]; then
+            W="$CAP/repro"; cp "$SRC"/* "$W"/ 2>/dev/null
+            ( cd "$W"
+              BISONBIN=$(xcrun -sdk macosx -find bison); FLEXBIN=$(xcrun -sdk macosx -find flex); M4BIN=$(xcrun -sdk macosx -find gm4)
+              "$BISONBIN" -y -d -d -o parser.c parser.y > bison.log 2>&1; echo "bison=$?"
+              env M4="$M4BIN" "$FLEXBIN" --header-file=lexer.yy.h -o lexer.yy.c lexer.l > flex.log 2>&1; echo "flex=$?"
+              for f in lexer.yy.c lexer.yy.h parser.c parser.h; do
+                [ -f "$f" ] && echo "  repro/$f  $(wc -c < "$f") bytes  sha256 $(shasum -a 256 "$f" | cut -d" " -f1)"
+              done
+              SDKP=$(xcrun -sdk macosx --show-sdk-path)
+              xcrun clang -isysroot "$SDKP" -mmacosx-version-min=26.0 -g -O0 -I. -Wall \
+                  -DYY_NO_INPUT -c -o lexer.yy.o lexer.yy.c > cc.log 2>&1
+              echo "repro cc=$?"; grep -c "error:" cc.log
+            )
+          fi
           echo
-          echo "=== bison (produces parser.c and parser.h) ==="
-          "$BISONBIN" -y -d -d -o parser.c parser.y > bison.log 2>&1; echo "exit=$?"
-          cat bison.log | head -10
-          ls -l parser.c parser.h 2>/dev/null
-          echo
-          echo "=== flex (M4=$M4BIN) ==="
-          env M4="$M4BIN" "$FLEXBIN" --header-file=lexer.yy.h -o lexer.yy.c lexer.l > flex.log 2>&1; echo "exit=$?"
-          cat flex.log | head -10
-          ls -l lexer.yy.c lexer.yy.h 2>/dev/null
-          echo
-          echo "=== compile exactly as SETUP/config/Makefile does ==="
-          SDKP=$(xcrun -sdk macosx --show-sdk-path)
-          xcrun clang -isysroot "$SDKP" -mmacosx-version-min=26.0 -g -O0 -I. -Wall \
-              -DYY_NO_INPUT -c -o lexer.yy.o lexer.yy.c > cc.log 2>&1
-          echo "exit=$?"
-          echo "--- FIRST 8 errors ---"
-          grep -n "error:" cc.log | head -8
-          echo "--- 20 lines before the first error ---"
-          FIRST=$(grep -m1 -n "error:" cc.log | cut -d: -f1)
-          if [ -n "$FIRST" ]; then sed -n "$((FIRST>20?FIRST-20:1)),$((FIRST+3))p" lexer.yy.c; fi
-          echo
-          echo "=== parser.h union (the YYSTYPE definition) ==="
-          grep -n -A10 "union" parser.h 2>/dev/null | head -20
-          echo
-          echo "=== does yylex() come before the complaint ==="
-          grep -n "^yylex\|^YY_DECL\|^static.*yylex" lexer.yy.c | head
-          echo
-          for f in parser.c parser.h lexer.yy.c lexer.yy.h bison.log flex.log cc.log; do
-            [ -f "$f" ] && cp "$f" "$GITHUB_WORKSPACE/gen-$f"
-          done
+          echo "=== first non-#line difference between the two lexer.yy.c ==="
+          if [ -f "$CAP/build/lexer.yy.c" ] && [ -f "$CAP/repro/lexer.yy.c" ]; then
+            diff <(grep -v "^#line" "$CAP/build/lexer.yy.c") \
+                 <(grep -v "^#line" "$CAP/repro/lexer.yy.c") | head -40
+            echo "--- generator markers ---"
+            head -3 "$CAP/build/lexer.yy.c"; echo "..."; head -3 "$CAP/repro/lexer.yy.c"
+            echo "--- line 1308 in each ---"
+            echo "build: $(sed -n 1308p "$CAP/build/lexer.yy.c")"
+            echo "repro: $(sed -n 1308p "$CAP/repro/lexer.yy.c")"
+          fi
           exit 0
 
       - name: Report the kernel artefacts
@@ -420,7 +408,7 @@ jobs:
             /tmp/kernel.log
             /tmp/payload.log
             /tmp/bootimg.log
-            gen-*
+            capture/**
             out/**/kernel.macho
             out/**/boot/*.img
             out/**/logs/*.log

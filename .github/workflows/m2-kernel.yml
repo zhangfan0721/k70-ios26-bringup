@@ -108,37 +108,58 @@ jobs:
             echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
           fi
 
-      - name: Survey every Xcode on the image (which iPhoneOS SDKs exist?)
+      - name: Survey the toolchain and derive the deployment target from the profile
         run: |
           set -uo pipefail
           sw_vers
           uname -m
           echo
-          echo "=== /Applications/Xcode*.app ==="
-          ls -d /Applications/Xcode*.app 2>/dev/null || echo "(none)"
-          echo
-          echo "=== SDK of each Xcode ==="
+          echo "=== /Applications/Xcode*.app → iPhoneOS SDK ==="
           for app in /Applications/Xcode*.app; do
             [ -d "$app" ] || continue
             ver=$(basename "$app" .app)
             dev="$app/Contents/Developer"
             xc=$(DEVELOPER_DIR="$dev" xcodebuild -version 2>/dev/null | head -1)
             sdk=$(DEVELOPER_DIR="$dev" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)
-            printf "%-28s %-22s iPhoneOS SDK %s\n" "$ver" "${xc:-?}" "${sdk:-?}"
+            printf "  %-26s %-20s iPhoneOS SDK %s\n" "$ver" "${xc:-?}" "${sdk:-?}"
           done
           echo
-          echo "=== xcode-select -p ==="
-          xcode-select -p
+          echo "=== selected Xcode ==="
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iPhoneOS SDK in use: $SDK"
           echo
-          echo "=== installed SDKs on disk ==="
-          ls -d /Applications/Xcode*.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/*.sdk 2>/dev/null | sed "s|/Applications/||" || echo "(none)"
+          # ios_version is the DEPLOYMENT TARGET passed as -miphoneos-version-min.
+          # The official profiles use <major>.0 (23F84 has 26.0, 24A446 has 27.0),
+          # so the SDK only has to be at least that. Do not derive a floor from the
+          # donor build number: 23G90 is a source label, not a compiler requirement.
+          python3 - "$SDK" "$PROFILE_DIR" <<"PY"
+          import os, sys, tomllib
+          from pathlib import Path
+          sdk_have = tuple(int(x) for x in sys.argv[1].split(".")[:2])
+          profile = Path("profiles/os") / sys.argv[2] / "profile.toml"
+          data = tomllib.loads(profile.read_text())
+          ios_version = data["os"]["ios_version"]
+          need = tuple(int(x) for x in ios_version.split(".")[:2])
+          print(f"profile ios_version = {ios_version} -> deployment floor {need}")
+          print(f"runner iPhoneOS SDK {sdk_have}")
+          if sdk_have < need:
+              sys.exit(f"the runner SDK {sdk_have} is older than the profile deployment target {need}")
+          print("SDK satisfies the deployment target")
+          print(f"note: donor build is {data['ipsw']['build']} / {data['ipsw']['version']}; that is a source label")
+          PY
           echo
           echo "=== host tools ==="
+          missing=0
           for tool in git make clang cmake ninja unifdef ld.lld mformat mcopy dtc xcodebuild; do
             path=$(command -v "$tool" || true)
-            printf "%-10s %s\n" "$tool" "${path:-MISSING}"
+            printf "  %-10s %s\n" "$tool" "${path:-MISSING}"
+            [ -n "$path" ] || missing=1
           done
+          "$(brew --prefix llvm)/bin/clang" --version | head -n 1
           df -h "$GITHUB_WORKSPACE"
+          exit "$missing"
       - name: Select the board configuration
         run: |
           set -euo pipefail

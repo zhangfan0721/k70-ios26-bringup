@@ -1,7 +1,7 @@
 diff --git a/osfmk/vm/vm_kern.c b/osfmk/vm/vm_kern.c
 --- a/osfmk/vm/vm_kern.c
 +++ b/osfmk/vm/vm_kern.c
-@@ -3586,7 +3586,21 @@ vm_kernel_addrhide(
+@@ -3586,8 +3586,24 @@
  void
  vm_kernel_addrhide(
  	vm_offset_t addr,
@@ -25,5 +25,4 @@ diff --git a/osfmk/vm/vm_kern.c b/osfmk/vm/vm_kern.c
  	*hide_addr = VM_KERNEL_ADDRHIDE(addr);
 +#endif
  }
-
- void
+ 

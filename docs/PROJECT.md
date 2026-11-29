@@ -170,6 +170,34 @@ bytes = 14,680,064
 path  = 094-96441-094.dmg（未加密）
 
 **容器总长** = 4096 (头) + 9,758,048,256 + 5,261,754,368 = 15,019,806,720 字节（约 14 GiB）
+**⚠️ `optional = true` 的陷阱（2026-11-29 查证）**
+
+profile 里写的是：
+```toml
+windows = [{ name = "OS", component = "OS" },
+           { name = "SystemOS", component = "Cryptex1,SystemOS", optional = true }]
+```
+
+`optional` 的含义是**「这个组件在 IPSW 里允许缺失」**，不是「窗口可以不放」。
+
+**但运行时驱动要求两个窗口都在**（`drivers/ShengUfs/NativeUfs.cpp:2614`）：
+```cpp
+const char *names[4] = {};
+for (unsigned i = 0; i < layout->windows; ++i) names[i] = layout->window[i].name;
+if (!ufsBuildRootPlan (names, layout->windows, gPublicationPlan)) {
+    rootDiagnosticFailure ("root windows require distinct OS and SystemOS");
+```
+
+**关键区分：**
+
+| 层 | 数据来源 | 要求 |
+|---|---|---|
+| profile 的 `windows` | 构建时决定打哪些 dmg 进容器 | SystemOS 标了 optional |
+| **运行时 `RootLayout.windows`** | **SHNGROOT 容器头里的窗口数** | **必须恰为 2** |
+
+**推论：M4 打包容器时，两个 dmg 都必须写进去。**
+若只写 OS，容器头只有 1 个窗口，运行时会命中上面那条 `rootDiagnosticFailure`。
+
 **这块可以放进 32 GB 的 unixnu 分区，余量充足。**
 ```
 

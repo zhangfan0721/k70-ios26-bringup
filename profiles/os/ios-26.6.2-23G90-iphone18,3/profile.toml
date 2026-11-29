@@ -22,7 +22,7 @@
 "version" = "26.6.2"
 "build" = "23G90"
 "device_class" = "v57ap"
-"chip_id" = 33040
+"chip_id" = 33104          # 0x8150: the manifest states ApChipID as the string "0x8150"
 "board_id" = 8
 "fetch" = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
 

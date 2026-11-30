@@ -157,6 +157,26 @@ jobs:
           grep -A8 "Debug Libraries" Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc | head -12
 
 
+      - name: Add ESR/FAR reporting to the SEC exception handler
+        run: |
+          set -euo pipefail
+          cd uefi-vermeer
+          # The screen showed "Synchronous Exception at 0xfffffff0075315c0" with only the ELR.
+          # The fault is in the handoff from DarwinEnter to the kernel, and ESR + FAR are the
+          # two registers that say why. Save them in the vector entry and print them.
+          # Both patches are CRLF because the SiliciumPkg sources are CRLF.
+          PATCH_ESR="$GITHUB_WORKSPACE/patches/sec-exception-registers.patch"
+          PATCH_C="$GITHUB_WORKSPACE/patches/sec-archsec-registers.patch"
+          for P in "$PATCH_ESR" "$PATCH_C"; do
+            test -f "$P" || { echo "patch missing: $P"; exit 1; }
+            git apply --check "$P"
+            git apply "$P"
+            echo "  applied $(basename "$P")"
+          done
+          echo "--- the handler now reports ---"
+          grep -A2 "Synchronous Exception" Silicon/Silicium/SiliciumPkg/Sec/AArch64/ArchSec.c | head -4
+          grep -c "esr_el" Silicon/Silicium/SiliciumPkg/Sec/AArch64/Exception.S
+
       - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail

@@ -1,0 +1,22 @@
+--- a/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c
++++ b/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c
+@@ -309,12 +309,14 @@
+   // serial. On vermeer the UEFI default exception handler catches the
+   // pre-kernel crashes; this makes the next one self-diagnosing without a
+   // serial cable.
++  if (mExceptionTypeString[ExceptionType][0] == 0) { return; }
+   CharCount = AsciiSPrint (Buffer, sizeof (Buffer),
+-    "\n\n%a Exception at 0x%016lx\n  FAR 0x%016lx  ESR 0x%016lx\n",
+-    mExceptionTypeString[ExceptionType],
+-    SystemContext.SystemContextAArch64->ELR,
+-    SystemContext.SystemContextAArch64->FAR,
+-    SystemContext.SystemContextAArch64->ESR);
++    "V10 L=%016lx F=%016lx\nP=%016lx X=%016lx\nS=%08x\n",
++    (UINT64)SystemContext.SystemContextAArch64->LR,
++    (UINT64)SystemContext.SystemContextAArch64->FAR,
++    (UINT64)SystemContext.SystemContextAArch64->ELR,
++    (UINT64)SystemContext.SystemContextAArch64->X0,
++    (UINT32)SystemContext.SystemContextAArch64->ESR);
+   SerialPortWrite ((UINT8 *)Buffer, CharCount);
+ 
+   // Prepare a unicode buffer for ConOut, if applicable, in case the buffer

@@ -548,14 +548,27 @@ jobs:
 
       - name: Report the kernel artefacts
         if: always()
+        shell: bash {0}
         run: |
           set +e
           echo "=== kernel.macho ==="
-          find out -name "kernel.macho" -exec ls -l {} \; 2>/dev/null
+          while IFS= read -r f; do
+            ls -l "$f"
+            python3 - "$f" <<"PY" || true
+          import struct, sys
+          from pathlib import Path
+          p = Path(sys.argv[1]); d = p.read_bytes()
+          ft = struct.unpack_from("<I", d, 12)[0]
+          name = {2: "MH_EXECUTE", 12: "MH_FILESET"}.get(ft, "other")
+          print(f"  filetype {ft} ({name})  {len(d)} bytes")
+          PY
+            [ -f "$f.json" ] && python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print('  mode', r.get('mode'), 'prelink_skipped', r.get('prelink_skipped'))" "$f.json" || true
+          done < <(find out -name "kernel.macho" 2>/dev/null)
           echo "=== prelink map / report ==="
-          find out -name "kernel.map.json" -o -name "*.json" -path "*prelink*" 2>/dev/null | head -10
+          find out -name "kernel.map.json" 2>/dev/null | head -5
           echo "=== logs ==="
           find out -name "*.log" 2>/dev/null | head -20
+          exit 0
 
       - name: Pack the payload and boot image
         if: contains(inputs.steps, 'payload')
@@ -582,6 +595,8 @@ jobs:
             /tmp/payload.log
             /tmp/bootimg.log
             capture/**
+            UniXNU/out/**/kernel.macho
+            UniXNU/out/**/kernel.macho.json
             out/**/kernel.macho
             out/**/boot/*.img
             out/**/logs/*.log

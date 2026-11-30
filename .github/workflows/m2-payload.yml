@@ -261,20 +261,6 @@ jobs:
           command -v nuget || echo "(nuget absent; EDK2 may still resolve)"
 
 
-      - name: Enable XNU entry-only stage bars (blue/magenta, no panic screen, no reset)
-        run: |
-          set -euo pipefail
-          cd UniXNU
-          # The stock payload script only calls the entry-probe tool when panic_screen
-          # or reset_delay is set. We want just the stage bars: blue at the XNU entry,
-          # magenta before MMU-on. Add a board key that triggers the probe with --no-reset
-          # while panic_screen stays false (its cave overflows on this kernel).
-          BPATCH="$GITHUB_WORKSPACE/patches/add-entry-probe-bars.patch"
-          test -f "$BPATCH" || { echo "bars patch missing"; exit 1; }
-          git apply --check "$BPATCH"
-          git apply "$BPATCH"
-          echo "  bars-only trigger enabled"
-
       - name: Install the 23G90 profile into UniXNU (whole directory)
         run: |
           set -euo pipefail
@@ -304,17 +290,9 @@ jobs:
           # actually use: iPhone18,3 reports 0x8150.
           new = re.sub(r'^chip_id\s*=\s*"[^"]*"', 'chip_id = "8150"', new, count=1, flags=re.M)
           if 'chip_id = "8150"' not in new: raise SystemExit("chip_id not rewritten")
-          # panic_screen = true cannot fit any more: patch-xnu-entry-probe.py keeps a fixed
-          # PANIC_CAVE_END and the screen grew from 0xa2f to 0xa37 because this kernel carries
-          # _boot_progress_panic_text (zzz-boot-progress.patch), which adds the banner copy path.
-          # The cave has 0xa30 of room. serial=3 and debug=0x14e are already in kernel_args, so the
-          # boot log still reaches the UART. The board comment already says "one diagnostic per run".
-          new = re.sub(r'^panic_screen\s*=\s*true', 'panic_screen = false', new, count=1, flags=re.M)
-          if 'panic_screen = true' in new: raise SystemExit("panic_screen not disabled")
-          # XNU entry-stage bars: blue at __start, magenta before MMU-on.
-          # This is the only positive evidence that XNU really executes on device.
-          new = re.sub(r'^panic_screen\s*=\s*false', 'panic_screen = false\nentry_probe_bars_only = true', new, count=1, flags=re.M)
-          if 'entry_probe_bars_only = true' not in new: raise SystemExit("bars-only key not added")
+          # Keep panic_screen = true (board default): the standard entry probe paints
+          # the blue (XNU entry) and magenta (before MMU) bars that positively confirm
+          # XNU execution. This is the community-standard fuxi bring-up method.
           # A community vermeer port reports that this K70 refuses a ~198 MB fastboot boot image
           # part-way through the transfer ("Device sent unknown status code") and uses 64 MiB. The
           # volume is a fixed-size FAT (mformat -T sectors), so the size is the image size; the
@@ -331,7 +309,7 @@ jobs:
           print("unique_chip:", d["payload"]["adt"]["unique_chip_id"])
           assert d["payload"]["adt"]["chip_id"] == "8150"
           assert d["payload"]["size_mib"] == 64
-          assert d["payload"]["panic_screen"] == False
+          assert d["payload"]["panic_screen"] == True
           PY
 
       - name: Select the board configuration

@@ -359,18 +359,18 @@ jobs:
           python3 "$DIAG" "$DB"
           grep -c "V12: colour" "$DB"
           echo "  V12 colour verdict inserted"
-      - name: Add V13 cache-checkpoint markers to DarwinEnter (Entry.S)
+      - name: Add V14 entry-PA check and pre-BR white marker to DarwinEnter (Entry.S)
         run: |
           set -euo pipefail
           cd UniXNU
           GEN="$GITHUB_WORKSPACE/patches/gen-v13-entry.py"
-          SNIP="$GITHUB_WORKSPACE/patches/v13-entry.S.snippet"
+          SNIP="$GITHUB_WORKSPACE/patches/v14-entry.S.snippet"
           test -f "$GEN" && test -f "$SNIP"
           ES="drivers/DarwinBoot/DarwinBootPkg/Driver/Entry.S"
           test -f "$ES" || { echo "Entry.S missing at $ES"; exit 1; }
           python3 "$GEN" "$ES" "$SNIP"
           grep -c "V13_MARK" "$ES"
-          echo "  V13 cyan/yellow cache checkpoints inserted"
+          echo "  V14 PA check (green/red) + pre-BR white marker inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |
@@ -558,6 +558,12 @@ jobs:
           test -f "$VERIFY" && test -f "$REPORT" && test -f "$IMG"
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
+          # V14 hardcodes Entry-Base = 0x52D488, verified only for kernel 4830593d...
+          KH=$(python3 -c 'import json;print(json.load(open(""$REPORT""))["payload_kernel_sha256"])')
+          case "$KH" in
+            4830593d*) echo "  kernel hash OK for 0x52D488 offset" ;;
+            *) echo "  KERNEL CHANGED ($KH): re-derive 0x52D488"; exit 1 ;;
+          esac
 
       - name: Upload the firmware and any payload
         if: always()

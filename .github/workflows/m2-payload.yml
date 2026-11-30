@@ -183,10 +183,13 @@ jobs:
           set -euo pipefail
           FIX="$GITHUB_WORKSPACE/patches/fix-remove-winload-errata.patch"
           test -f "$FIX" || { echo "fix patch missing"; exit 1; }
-          # dsc.inc lives in the uefi-vermeer checkout (the actual build tree).
-          (cd ../uefi-vermeer && git apply --check "$FIX" && git apply "$FIX")
+          # dsc.inc lives in the uefi-vermeer checkout (the actual build tree). Use an
+          # absolute path because this step starts at the workspace root.
+          UEFI="$GITHUB_WORKSPACE/uefi-vermeer"
+          test -d "$UEFI/Silicon/Silicium/SiliciumPkg" || { echo "uefi-vermeer tree missing"; exit 1; }
+          (cd "$UEFI" && git apply --check "$FIX" && git apply "$FIX")
           echo "  winload errata scanner unlinked from BdsDxe"
-          grep -c "NULL|.*KernelErrataPatcherLib" ../uefi-vermeer/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc || echo "  no active link (expected)"
+          grep -c "NULL|.*KernelErrataPatcherLib" "$UEFI/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc" || echo "  no active link (expected)"
 
       - name: Install the EDK II and kernel toolchain
         run: |

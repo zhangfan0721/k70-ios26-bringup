@@ -191,6 +191,38 @@ jobs:
           echo "  winload errata scanner unlinked from BdsDxe"
           grep -c "NULL|.*KernelErrataPatcherLib" "$UEFI/Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc" || echo "  no active link (expected)"
 
+      - name: Add V7 boundary markers and V8 two-line exception registers
+        run: |
+          set -euo pipefail
+          # V5 proved: Boot() is entered, all pointers match, but the fault follows the
+          # last V5 print while its OutputString may not have returned. V6 places short
+          # RET markers at each Boot() checkpoint and adds EC/ESR/ELR/FAR/LR to the DXE
+          # exception ConOut line, so the exact faulting step is identified.
+          cd UniXNU
+          BPATCH="$GITHUB_WORKSPACE/patches/unixnu-boot-v5.patch"
+          DPATCH="$GITHUB_WORKSPACE/patches/darwinboot-v10-combined.patch"
+          IPATCH="$GITHUB_WORKSPACE/patches/darwinboot-v10-inf.patch"
+          XPATCH="$GITHUB_WORKSPACE/patches/dxe-exception-v10.patch"
+          test -f "$BPATCH" && test -f "$DPATCH" && test -f "$XPATCH"
+          # caller-side pointer dumps (unchanged from V5)
+          git apply --check "$BPATCH"
+          git apply "$BPATCH"
+          echo "  caller-side applied"
+          # callee-side: combined V5+V6 RET markers on the DarwinBoot submodule
+          (cd drivers/DarwinBoot && git apply --check "$DPATCH" && git apply "$DPATCH")
+          (cd drivers/DarwinBoot && git apply --check "$IPATCH" && git apply "$IPATCH")
+          echo "  callee-side V6 applied"
+          grep -c "V7:" drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
+
+          # DXE exception handler: the ACTUAL build tree is uefi-vermeer/Mu_Basecore (9b12862e);
+          # UnixNU fetches cfb93724 only as a refer, package.py uses --edk2 from the board.
+          MU="../uefi-vermeer/Mu_Basecore"
+          test -d "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64" || { echo "Mu_Basecore tree missing"; exit 1; }
+          (cd "$MU" && git apply --check "$XPATCH" && git apply "$XPATCH")
+          echo "  DXE V7 applied"
+          grep -c "V10 L=" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c" || true
+
+
       - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail

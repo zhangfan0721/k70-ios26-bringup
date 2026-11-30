@@ -353,9 +353,12 @@ jobs:
           SIZE=$(stat -c %s "$FD")
           echo "size=$SIZE (want 3145728 = 0x300000)"
           test "$SIZE" -eq 3145728
-          mkdir -p out
+          # Two destinations on purpose: UniXNU/out is what the bootimg step and the
+          # upload glob use, and the workspace-level out/ keeps the M1 layout working.
+          mkdir -p out UniXNU/out
+          cp "$FD" UniXNU/out/SILICIUM_UEFI.fd
           cp "$FD" out/SILICIUM_UEFI.fd
-          sha256sum out/SILICIUM_UEFI.fd
+          sha256sum UniXNU/out/SILICIUM_UEFI.fd out/SILICIUM_UEFI.fd
 
 
       - name: Build BootShim
@@ -380,7 +383,12 @@ jobs:
           assert image_size == 192 + 0x300000, "image_size must be 192 + 0x300000"
           print("BootShim ARM64 header is correct")
           PY
+          # uefi-vermeer/BootShim -> two levels up is the workspace root; UniXNU/out is a
+          # sibling of uefi-vermeer, so write the copy the bootimg step reads explicitly.
+          mkdir -p ../../out ../../../UniXNU/out
           cp BootShim.bin ../../out/BootShim.bin
+          cp BootShim.bin ../../../UniXNU/out/BootShim.bin
+          ls -l ../../out/BootShim.bin ../../../UniXNU/out/BootShim.bin
 
       - name: Build the payload
         if: inputs.steps == 'payload'
@@ -454,7 +462,10 @@ jobs:
             UniXNU/out/SILICIUM_UEFI.fd
             UniXNU/out/BootShim.bin
             UniXNU/out/**/payload/*.img
+            UniXNU/out/**/payload/*.json
             UniXNU/out/**/boot/*.img
+            out/SILICIUM_UEFI.fd
+            out/BootShim.bin
           if-no-files-found: warn
           retention-days: 14
 

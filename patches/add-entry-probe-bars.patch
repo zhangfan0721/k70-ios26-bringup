@@ -1,0 +1,12 @@
+--- a/scripts/unixnu-payload.py
++++ b/scripts/unixnu-payload.py
+@@ -162,7 +162,8 @@
+     payloads.mkdir(parents=True)
+     shutil.copyfile(kernel, payloads / 'kernel.macho')
+     # The entry probe (stage bars, optional reset) is wanted with either setting; the panic screen is only one part of it.
+-    if spec.get('panic_screen') or spec.get('entry_probe_reset_delay'):
++    if (spec.get('panic_screen') or spec.get('entry_probe_reset_delay') or
++        spec.get('entry_probe_bars_only')):
+         probe = (['--reset-delay', str(int(spec['entry_probe_reset_delay']))]
+                  if spec.get('entry_probe_reset_delay') else ['--no-reset'])
+         screen = ['--panic-screen'] if spec.get('panic_screen') else []

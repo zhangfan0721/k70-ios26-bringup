@@ -215,6 +215,16 @@ jobs:
           # The upstream board still carries the iPad17,3 ApChipID (0x8142). The ADT is
           # generated for this payload from this key, not from the profile's [ipsw] table,
           # so it has to name the donor we actually use: iPhone18,3 reports 0x8150.
+          # panic_screen = true cannot fit any more: patch-xnu-entry-probe.py keeps a fixed
+          # PANIC_CAVE_END and the panic screen grew from 0xa2f to 0xa37 because this kernel
+          # carries _boot_progress_panic_text (zzz-boot-progress.patch), which adds the banner
+          # copy path. The cave has 0xa30 of room, so the assembly step refuses.
+          #
+          # serial=3 and debug=0x14e are already in kernel_args, so the boot log still reaches
+          # the UART. The board comment already says "one diagnostic per run".
+          new = re.sub(r'^panic_screen\s*=\s*true', 'panic_screen = false', new, count=1, flags=re.M)
+          if 'panic_screen = true' in new:
+              raise SystemExit("panic_screen not disabled")
           new = re.sub(r'^chip_id\s*=\s*"[^"]*"', 'chip_id = "8150"',
                        new, count=1, flags=re.M)
           if 'chip_id = "8150"' not in new:

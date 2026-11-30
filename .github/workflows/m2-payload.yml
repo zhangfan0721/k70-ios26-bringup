@@ -184,12 +184,12 @@ jobs:
           cd UniXNU
           # DarwinBoot HANDOFF-V3: print entry PA, first word readback, CurrentEL, SCTLR, VBAR
           # right before ExitBootServices, using Print (not DEBUG) so RELEASE shows it.
-          # DarwinBootPkg is inside uefi-vermeer, so apply from the uefi-vermeer root.
+          # DarwinBootPkg is a UniXNU submodule at drivers/DarwinBoot (pin 3c757340).
           DBPATCH="$GITHUB_WORKSPACE/patches/darwinboot-handoff-v3.patch"
           test -f "$DBPATCH" || { echo "patch missing: $DBPATCH"; exit 1; }
-          (cd ../uefi-vermeer && git apply --check "$DBPATCH" && git apply "$DBPATCH") || { echo "DarwinBoot patch failed"; exit 1; }
+          (cd DarwinBootPkg && git apply --check "$DBPATCH" && git apply "$DBPATCH") || { echo "DarwinBoot patch failed"; exit 1; }
           echo "  DarwinBoot HANDOFF-V3 applied"
-          grep -c "HANDOFF-V3" ../uefi-vermeer/DarwinBootPkg/Driver/DarwinBoot.c
+          grep -c "HANDOFF-V3" DarwinBootPkg/Driver/DarwinBoot.c
           # DXE-V3: CpuExceptionHandlerLib adds ESR/FAR to the ConOut summary
           # The Mu_Basecore checkout is in out/feeds/mu_basecore-*
           MU=$(ls -d out/feeds/mu_basecore-* 2>/dev/null | head -1)

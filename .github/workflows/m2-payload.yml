@@ -348,6 +348,18 @@ jobs:
           echo "--- tree ---"
           ls -d out/vermeer 2>/dev/null; ls out/vermeer 2>/dev/null | head -20
 
+      - name: Add V11 hand-off diagnostics (kernel bytes and addresses before EBS)
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          DIAG="$GITHUB_WORKSPACE/patches/gen-handoff-diag.py"
+          test -f "$DIAG"
+          DB=$(find out/vermeer -name DarwinBoot.c -path "*DarwinBootPkg*" | head -1)
+          echo "DarwinBoot.c: $DB"
+          test -n "$DB" && test -f "$DB"
+          python3 "$DIAG" "$DB"
+          grep -c "V11: entry_pa" "$DB"
+          echo "  V11 diagnostics inserted into the compiled tree"
 
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'

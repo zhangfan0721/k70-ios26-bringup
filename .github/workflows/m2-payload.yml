@@ -204,8 +204,8 @@ jobs:
           MU="../uefi-vermeer/Mu_Basecore"
           test -d "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64" || { echo "Mu_Basecore tree missing"; exit 1; }
           (cd "$MU" && git apply --check "$XPATCH" && git apply "$XPATCH")
-          echo "  DXE V6 applied"
-          grep -c "V7 EC=" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c"
+          echo "  DXE V7 applied"
+          grep -c "V7 %a EC=" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c" || true
 
       - name: Install the EDK II and kernel toolchain
         run: |

@@ -46,13 +46,40 @@
        return EFI_SUCCESS;
 --- a/package/UniXNUPkg/Library/UniXNULib/Boot.c
 +++ b/package/UniXNUPkg/Library/UniXNULib/Boot.c
-@@ -51,11 +51,24 @@
+@@ -39,6 +39,27 @@
+ // Seam for Darwin-style payloads; see Docs/Boundaries.md.
+ //
+ STATIC
++STATIC VOID
++Mark (
++  IN CONST CHAR8  *Tag
++  )
++{
++  CHAR16  Wide[64];
++  UINTN   Index;
++
++  if ((gST == NULL) || (gST->ConOut == NULL)) {
++    return;
++  }
++
++  for (Index = 0; (Index < 60) && (Tag[Index] != 0); Index++) {
++    Wide[Index] = (CHAR16)Tag[Index];
++  }
++
++  Wide[Index] = 0;
++  gST->ConOut->OutputString (gST->ConOut, Wide);
++  gST->ConOut->OutputString (gST->ConOut, L"\r\n");
++}
++
+ EFI_STATUS
+ RunXnu (
+   IN UNIXNU_CONFIG *Config,
+@@ -51,11 +72,21 @@
  {
    EFI_STATUS                     Status;
    UNIXNU_LOADER_PROTOCOL  *Loader;
 +
 +  {
-+    extern VOID EFIAPI Mark (IN CONST CHAR8 *Tag);
 +    Mark ("MARK-V4: RUN-XNU entered");
 +  }
    UNIXNU_LOADER_BOOT_REQUEST     Request;
@@ -60,23 +87,20 @@
    UINTN                         KextCount;
  
 +  {
-+    extern VOID EFIAPI Mark (IN CONST CHAR8 *Tag);
 +    Mark ("MARK-V4: before LOCATE-PROTOCOL");
 +  }
    Status = gBS->LocateProtocol (&gUniXNULoaderProtocolGuid, NULL, (VOID **)&Loader);
 +  {
-+    extern VOID EFIAPI Mark (IN CONST CHAR8 *Tag);
 +    Mark ("MARK-V4: LOCATE-PROTOCOL done");
 +  }
    if (EFI_ERROR (Status)) {
      UniXNULog ("xnu: no loader protocol installed; UniXNU does not provide one");
      return EFI_UNSUPPORTED;
-@@ -90,6 +103,10 @@
+@@ -90,6 +121,9 @@
    Request.Kexts          = Kexts;
    Request.KextCount      = KextCount;
    UniXNULog ("xnu: handing off %u staged kext(s) to loader", (UINT32)KextCount);
 +  {
-+    extern VOID EFIAPI Mark (IN CONST CHAR8 *Tag);
 +    Mark ("MARK-V4: CALL-LOADER (handoff next)");
 +  }
    Status = Loader->Boot (Loader, &Request);

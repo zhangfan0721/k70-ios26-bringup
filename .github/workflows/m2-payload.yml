@@ -370,18 +370,18 @@ jobs:
           python3 "$GEN" "$DB"
           grep -c "V15 PARange" "$DB"
 
-      - name: Add V15 MMU-off entry-read probe to DarwinEnter (Entry.S)
+      - name: Add V16 MMU-off entry-read probe (white front / magenta-or-red back)
         run: |
           set -euo pipefail
           cd UniXNU
           GEN="$GITHUB_WORKSPACE/patches/gen-v13-entry.py"
-          SNIP="$GITHUB_WORKSPACE/patches/v15-entry.S.snippet"
+          SNIP="$GITHUB_WORKSPACE/patches/v16-entry.S.snippet"
           test -f "$GEN" && test -f "$SNIP"
           ES="drivers/DarwinBoot/DarwinBootPkg/Driver/Entry.S"
           test -f "$ES" || { echo "Entry.S missing at $ES"; exit 1; }
           python3 "$GEN" "$ES" "$SNIP"
           grep -c "V13_MARK" "$ES"
-          echo "  V15 MMU-off entry read probe inserted"
+          echo "  V16 two-half probe inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |

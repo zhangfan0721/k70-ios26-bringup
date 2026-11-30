@@ -4,7 +4,7 @@
    // serial. On vermeer the UEFI default exception handler catches the
    // pre-kernel crashes; this makes the next one self-diagnosing without a
    // serial cable.
-+  if (mExceptionTypeString[ExceptionType][0] == 0) { return; }
++  (VOID)mExceptionTypeString;  // keep the table referenced without indexing by ExceptionType
    CharCount = AsciiSPrint (Buffer, sizeof (Buffer),
 -    "\n\n%a Exception at 0x%016lx\n  FAR 0x%016lx  ESR 0x%016lx\n",
 -    mExceptionTypeString[ExceptionType],

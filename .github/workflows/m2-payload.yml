@@ -212,6 +212,22 @@ jobs:
           python3 "$SCRIPT" "$TARGET"
           grep "DRAM gap 0xE671D000" "$TARGET"
 
+      - name: Enable guarded stage-1-only XNU entry blue bar (board script)
+        run: |
+          set -euo pipefail
+          S1="$GITHUB_WORKSPACE/patches/build-stage1-board2.py"
+          PROBE="$GITHUB_WORKSPACE/UniXNU-vermeer/scripts/patch-xnu-entry-probe.py"
+          test -f "$S1" && test -f "$PROBE"
+          python3 "$S1" "$PROBE"
+          python3 -c "import ast; ast.parse(open('$PROBE').read())"
+          echo "  guarded stage1-only enabled in board probe"
+          grep -c "stage1_only" "$PROBE"
+          # payload.py must recognize the board key and pass --stage1-only to the probe
+          BPATCH="$GITHUB_WORKSPACE/patches/add-entry-probe-bars.patch"
+          test -f "$BPATCH"
+          (cd UniXNU && git apply --check "$BPATCH" && git apply "$BPATCH")
+          echo "  payload.py bars-only trigger enabled"
+
       - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail
@@ -290,9 +306,12 @@ jobs:
           # actually use: iPhone18,3 reports 0x8150.
           new = re.sub(r'^chip_id\s*=\s*"[^"]*"', 'chip_id = "8150"', new, count=1, flags=re.M)
           if 'chip_id = "8150"' not in new: raise SystemExit("chip_id not rewritten")
-          # Keep panic_screen = true (board default): the standard entry probe paints
-          # the blue (XNU entry) and magenta (before MMU) bars that positively confirm
-          # XNU execution. This is the community-standard fuxi bring-up method.
+          # Guarded stage-1 blue bar: disable the oversized panic screen, trigger
+          # the guarded entry probe with a board key, no reset and no stage 2.
+          new = re.sub(r'^panic_screen\s*=\s*true', 'panic_screen = false', new, count=1, flags=re.M)
+          if 'panic_screen = true' in new: raise SystemExit("panic_screen not disabled")
+          new = re.sub(r'^panic_screen\s*=\s*false', 'panic_screen = false\nentry_probe_bars_only = true', new, count=1, flags=re.M)
+          if 'entry_probe_bars_only = true' not in new: raise SystemExit("bars-only key missing")
           # A community vermeer port reports that this K70 refuses a ~198 MB fastboot boot image
           # part-way through the transfer ("Device sent unknown status code") and uses 64 MiB. The
           # volume is a fixed-size FAT (mformat -T sectors), so the size is the image size; the
@@ -309,7 +328,8 @@ jobs:
           print("unique_chip:", d["payload"]["adt"]["unique_chip_id"])
           assert d["payload"]["adt"]["chip_id"] == "8150"
           assert d["payload"]["size_mib"] == 64
-          assert d["payload"]["panic_screen"] == True
+          assert d["payload"]["panic_screen"] == False
+          assert d["payload"].get("entry_probe_bars_only") == True
           PY
 
       - name: Select the board configuration
@@ -505,6 +525,17 @@ jobs:
               print(f"  first 16 bytes: {d[:16].hex()}")
           PY
           done
+
+      - name: FAT readback verification (final boot.img)
+        if: inputs.steps == 'payload'
+        run: |
+          set -euo pipefail
+          VERIFY="$GITHUB_WORKSPACE/patches/verify-fat-readback2.py"
+          REPORT="UniXNU/out/vermeer/$PROFILE_DIR/vermeer/payload/payload.json"
+          IMG="UniXNU/out/vermeer/$PROFILE_DIR/vermeer/boot/boot.img"
+          test -f "$VERIFY" && test -f "$REPORT" && test -f "$IMG"
+          python3 "$VERIFY" "$IMG" "$REPORT"
+          echo "  FAT image + kernel match payload.json"
 
       - name: Upload the firmware and any payload
         if: always()

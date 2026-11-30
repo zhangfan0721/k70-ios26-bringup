@@ -1,0 +1,155 @@
+
+// Paint the same strip inside the original green band at both checkpoints.
+// x12 = framebuffer base, x13 = framebuffer size in bytes.
+// N = align_down(x13 >> 6, 8); write [FB + N, FB + 2*N).
+.macro V13_MARK low, high
+  cbz  x12, .Lv13_done\@
+  tst  x12, #7
+  b.ne .Lv13_done\@
+  lsr  x14, x13, #6
+  bic  x14, x14, #7
+  cbz  x14, .Lv13_done\@
+
+  adds x15, x12, x14
+  b.cs .Lv13_done\@
+  adds x16, x15, x14
+  b.cs .Lv13_done\@
+  mov  x17, x15
+  movz w10, #\low
+  movk w10, #\high, lsl #16
+
+.Lv13_paint\@:
+  stp  w10, w10, [x17], #8
+  cmp  x17, x16
+  b.lo .Lv13_paint\@
+  dsb  sy
+
+#if defined(V13_FB_NORMAL_WB)
+  mrs  x8, ctr_el0
+  ubfx x8, x8, #16, #4
+  mov  x9, #4
+  lsl  x8, x9, x8
+  sub  x9, x8, #1
+  bic  x17, x15, x9
+  sub  x14, x16, #1
+  bic  x14, x14, x9
+
+.Lv13_clean\@:
+  dc   cvac, x17
+  cmp  x17, x14
+  b.eq .Lv13_clean_done\@
+  add  x17, x17, x8
+  b    .Lv13_clean\@
+.Lv13_clean_done\@:
+  dsb  sy
+#endif
+
+.Lv13_done\@:
+.endm
+
+// w10 = BGRA pixel. N = align_down(FbBytes / 64, 8).
+// slot 2 starts at FB + 2*N; slot 3 starts at FB + 3*N.
+.macro V14_STRIP slot
+  cbz  x12, .Lv14_done\@
+  tst  x12, #7
+  b.ne .Lv14_done\@
+  lsr  x14, x13, #6
+  bic  x14, x14, #7
+  cbz  x14, .Lv14_done\@
+
+.if \slot == 2
+  lsl  x15, x14, #1
+.else
+  add  x15, x14, x14, lsl #1
+.endif
+  adds x15, x12, x15
+  b.cs .Lv14_done\@
+
+  mov  x16, #0x10000
+  cmp  x14, x16
+  csel x16, x14, x16, ls       // min(N, 64 KiB)
+  adds x16, x15, x16
+  b.cs .Lv14_done\@
+
+.Lv14_fill\@:
+  stp  w10, w10, [x15], #8
+  cmp  x15, x16
+  b.lo .Lv14_fill\@
+  dsb  sy
+.Lv14_done\@:
+.endm
+
+ASM_FUNC(DarwinEnter)
+  mov x12, x4                 // Save original framebuffer base.
+  mov x13, x5                 // Save original framebuffer size.
+  msr daifset, #15
+
+  // Original green bar.
+  cbz x4, 2f
+  lsr x9, x5, #4
+  bic x9, x9, #7
+  mov w10, #0xff00
+  movk w10, #0xff00, lsl #16
+  mov x11, x4
+3:
+  stp w10, w10, [x11], #8
+  subs x9, x9, #8
+  b.hi 3b
+  dsb sy
+
+2:
+  V13_MARK 0xffff, 0xff00     // Early: cyan (BGRA 0xff00ffff).
+
+  // Original cache maintenance.
+  add x5, x2, x3
+  mrs x6, ctr_el0
+  ubfx x6, x6, #16, #4
+  mov x7, #4
+  lsl x6, x7, x6
+  sub x7, x6, #1
+  bic x4, x2, x7
+  dsb sy
+1:
+  dc civac, x4
+  add x4, x4, x6
+  cmp x4, x5
+  b.lo 1b
+  dsb sy
+  ic iallu
+  dsb sy
+  isb
+
+  V13_MARK 0xff00, 0xffff     // Post-cache: yellow (BGRA 0xffffff00).
+
+  // V14: compare x1 with the expected entry PA (x2 + 0x52D488).
+  movz x14, #0xd488
+  movk x14, #0x52, lsl #16
+  adds x14, x2, x14
+  b.cs .Lv14_x1_bad
+  cmp  x1, x14
+  b.ne .Lv14_x1_bad
+  movz w10, #0xff00
+  movk w10, #0xff00, lsl #16   // green: entry PA correct
+  b    .Lv14_x1_show
+.Lv14_x1_bad:
+  movz w10, #0
+  movk w10, #0xffff, lsl #16   // red: entry PA mismatch
+.Lv14_x1_show:
+  V14_STRIP 2
+
+  // Original MMU-off transition and branch.
+  mrs x4, sctlr_el1
+  bic x4, x4, #1
+  bic x4, x4, #4
+  bic x4, x4, #0x1000
+  msr sctlr_el1, x4
+  isb
+  tlbi vmalle1
+  dsb sy
+  isb
+  movn w10, #0                // white: 0xffffffff
+  V14_STRIP 3
+  br x1
+
+.purgem V13_MARK
+.purgem V14_STRIP

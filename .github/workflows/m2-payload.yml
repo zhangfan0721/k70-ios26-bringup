@@ -348,20 +348,17 @@ jobs:
           echo "--- tree ---"
           ls -d out/vermeer 2>/dev/null; ls out/vermeer 2>/dev/null | head -20
 
-      - name: Add V11 hand-off diagnostics (kernel bytes and addresses before EBS)
+      - name: Add V12 colour-coded kernel-byte verdict (pre-EBS framebuffer blocks)
         run: |
           set -euo pipefail
           cd UniXNU
-          DIAG="$GITHUB_WORKSPACE/patches/gen-handoff-diag.py"
+          DIAG="$GITHUB_WORKSPACE/patches/gen-v12-color.py"
           test -f "$DIAG"
-          # DarwinBoot is a components.toml submodule checked out at drivers/DarwinBoot;
-          # the tree links it, so patching the submodule source is what gets compiled.
           DB="drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c"
-          test -f "$DB" || { echo "DarwinBoot.c missing at $DB"; ls -d drivers/*/ 2>/dev/null | head; exit 1; }
-          echo "DarwinBoot.c: $DB"
+          test -f "$DB" || { echo "DarwinBoot.c missing at $DB"; exit 1; }
           python3 "$DIAG" "$DB"
-          grep -c "V11 entry_pa" "$DB"
-          echo "  V11 diagnostics inserted"
+          grep -c "V12: colour" "$DB"
+          echo "  V12 colour verdict inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |

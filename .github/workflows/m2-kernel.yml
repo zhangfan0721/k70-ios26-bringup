@@ -14,6 +14,14 @@ name: k70-ios26-kernel
 on:
   workflow_dispatch:
     inputs:
+      skip_prelink:
+        description: >-
+          Stage the native kernel as kernel.macho without prelinking it against the donor
+          kernelcache. The result is MH_EXECUTE with no kexts, which is the only way to get
+          a kernel.macho out while the strict prelink still reports unresolved references.
+          DarwinBoot accepts both MH_EXECUTE and MH_FILESET.
+        type: boolean
+        default: false
       steps:
         description: Steps to build
         type: choice
@@ -371,7 +379,10 @@ jobs:
           cd UniXNU
           # VERBOSE=YES makes the recursive make print each command it runs, which is what the
           # capture step needs: xcrun -find only shows a default candidate, not what make used.
-          VERBOSE=YES ./unixnu build kernel -D ../UniXNU-vermeer --os "$PROFILE_DIR" 2>&1 | tee /tmp/kernel.log
+          SKIP=""
+          if [ "${{ inputs.skip_prelink }}" = "true" ]; then SKIP="--skip-prelink"; echo "prelink will be skipped"; fi
+          # shellcheck disable=SC2086
+          VERBOSE=YES ./unixnu build kernel -D ../UniXNU-vermeer --os "$PROFILE_DIR" $SKIP 2>&1 | tee /tmp/kernel.log
           RC=${PIPESTATUS[0]}
           echo "unixnu build kernel exit=$RC"
           if [ "$RC" -ne 0 ]; then

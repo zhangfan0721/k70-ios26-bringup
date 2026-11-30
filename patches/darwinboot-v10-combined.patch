@@ -38,22 +38,11 @@
  }
  
  STATIC
-@@ -601,16 +625,31 @@
+@@ -601,16 +625,20 @@
    UINT64                          Video[6];
  
    (VOID)This;
 +  V5Mark ("V5: BOOT-CALLBACK-ENTERED");
-+  {
-+    CHAR16 Line[160];
-+    UnicodeSPrint (Line, sizeof (Line),
-+      L"V5: This=0x%lx Boot=0x%lx Req=0x%lx ReqVol=0x%lx KPath=0x%lx",
-+      (UINT64)(UINTN)This, (UINT64)(UINTN)This->Boot, (UINT64)(UINTN)Request,
-+      (Request != NULL) ? (UINT64)(UINTN)Request->Volume : 0,
-+      (Request != NULL) ? (UINT64)(UINTN)Request->KernelPath : 0);
-+    if ((gST != NULL) && (gST->ConOut != NULL)) {
-+      gST->ConOut->OutputString (gST->ConOut, Line);
-+    }
-+  }
    if ((Request == NULL) || (Request->Volume == NULL) || (Request->KernelPath == NULL)) { return EFI_INVALID_PARAMETER; }
 +  V5Mark ("V6: PAST-NULL-CHECK");
    if ((Request->KextCount != 0) || (Request->DeviceTree != NULL) || (Request->DeviceTreeSize != 0) ||
@@ -70,7 +59,7 @@
    ZeroMem (CommandLine, sizeof (CommandLine));
    if (Request->BootArgs != NULL) {
      for (Index = 0; Request->BootArgs[Index] != 0; Index++) {
-@@ -634,13 +673,88 @@
+@@ -634,13 +662,88 @@
    Address = 0;
    Capacity = 0;
    Status = gBS->HandleProtocol (Request->Volume, &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs);
@@ -159,7 +148,7 @@
    Length = StrSize (Request->KernelPath);
    TreePath = AllocatePool (Length + 11 * sizeof (CHAR16));
    if (TreePath == NULL) { Status = EFI_OUT_OF_RESOURCES; goto Fail; }
-@@ -721,6 +835,15 @@
+@@ -721,6 +824,15 @@
    if (EFI_ERROR (Status)) { goto Fail; }
    Status = AllocateWindow (&Kernel, WindowSize, &Address);
    if (EFI_ERROR (Status)) { goto Fail; }
@@ -175,7 +164,7 @@
    ArgsAddress = ALIGN_VALUE (Address + Kernel.End - Kernel.Base, SIZE_16KB);
    TreeAddress = ArgsAddress + EFI_PAGE_SIZE;
    RamdiskAddress = ALIGN_VALUE (TreeAddress + TreeSize, EFI_PAGE_SIZE);
-@@ -734,6 +857,15 @@
+@@ -734,6 +846,15 @@
      Status = EFI_BAD_BUFFER_SIZE;
      goto Fail;
    }
@@ -191,7 +180,7 @@
    ZeroMem ((VOID *)(UINTN)Address, (UINTN)Used);
    for (Index = 0; Index < Kernel.Count; Index++) {
      CopyMem ((VOID *)(UINTN)(Address + Kernel.Segments[Index].Address - Kernel.Base),
-@@ -742,6 +874,7 @@
+@@ -742,6 +863,7 @@
    Args = (DARWIN_BOOT_ARGS *)(UINTN)ArgsAddress;
    Args->Revision = 2;
    Args->Version = 2;
@@ -199,7 +188,7 @@
    Args->VirtualBase = Kernel.Base;
    Args->PhysicalBase = Address;
    Args->MemorySize = WindowSize;
-@@ -867,6 +1000,16 @@
+@@ -867,6 +989,16 @@
    if (!EFI_ERROR (Status)) {
      Loaded->Unload = Unload;
      Print (L"DARWINBOOT: loader v2 installed EL%u\n", (UINT32)(DarwinCurrentEl () >> 2));

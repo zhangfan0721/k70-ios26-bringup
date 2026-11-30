@@ -58,8 +58,20 @@ jobs:
   payload:
     # ubuntu-24.04 carries the EDK II toolchain (mono, nasm, iasl) that M1 was built with.
     runs-on: ubuntu-24.04
+    env:
+      KERNEL_RUN_ID: ${{ inputs.kernel_run_id }}
+      POLICIES_RUN_ID: ${{ inputs.policies_run_id }}
+      UNIQUE_CHIP_ID: ${{ inputs.unique_chip_id }}
     timeout-minutes: 300
     steps:
+      - name: Validate dispatch inputs
+        run: |
+          set -euo pipefail
+          [[ "$KERNEL_RUN_ID" =~ ^[0-9]+$ ]] || { echo "bad kernel_run_id"; exit 1; }
+          [[ "$POLICIES_RUN_ID" =~ ^[0-9]+$ ]] || { echo "bad policies_run_id"; exit 1; }
+          [[ "$UNIQUE_CHIP_ID" =~ ^0x[0-9a-fA-F]+$ ]] || { echo "bad unique_chip_id"; exit 1; }
+          echo "inputs OK: kernel=$KERNEL_RUN_ID policies=$POLICIES_RUN_ID chip=$UNIQUE_CHIP_ID"
+
       - name: Checkout this repository (board/vermeer.dtb, patches)
         uses: actions/checkout@v4
 
@@ -90,7 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf kernel-staging
-          gh run download "${{ inputs.kernel_run_id }}" --repo "${{ github.repository }}" \
+          gh run download "$KERNEL_RUN_ID" --repo "${{ github.repository }}" \
               --name k70-ios26-m2-kernel --dir kernel-staging
           KM=$(find kernel-staging -name "kernel.macho" | head -1)
           test -n "$KM" || { echo "no kernel.macho in that run"; exit 1; }
@@ -113,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf policies-staging
-          gh run download "${{ inputs.policies_run_id }}" --repo "${{ github.repository }}" \
+          gh run download "$POLICIES_RUN_ID" --repo "${{ github.repository }}" \
               --name k70-ios26-policies --dir policies-staging
           SRC=$(find policies-staging -type d -name verified-root-23G90 | head -1)
           test -n "$SRC" || { echo "no verified-root-23G90"; exit 1; }
@@ -249,6 +261,20 @@ jobs:
           command -v nuget || echo "(nuget absent; EDK2 may still resolve)"
 
 
+      - name: Enable XNU entry-only stage bars (blue/magenta, no panic screen, no reset)
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          # The stock payload script only calls the entry-probe tool when panic_screen
+          # or reset_delay is set. We want just the stage bars: blue at the XNU entry,
+          # magenta before MMU-on. Add a board key that triggers the probe with --no-reset
+          # while panic_screen stays false (its cave overflows on this kernel).
+          BPATCH="$GITHUB_WORKSPACE/patches/add-entry-probe-bars.patch"
+          test -f "$BPATCH" || { echo "bars patch missing"; exit 1; }
+          git apply --check "$BPATCH"
+          git apply "$BPATCH"
+          echo "  bars-only trigger enabled"
+
       - name: Install the 23G90 profile into UniXNU (whole directory)
         run: |
           set -euo pipefail
@@ -285,6 +311,10 @@ jobs:
           # boot log still reaches the UART. The board comment already says "one diagnostic per run".
           new = re.sub(r'^panic_screen\s*=\s*true', 'panic_screen = false', new, count=1, flags=re.M)
           if 'panic_screen = true' in new: raise SystemExit("panic_screen not disabled")
+          # XNU entry-stage bars: blue at __start, magenta before MMU-on.
+          # This is the only positive evidence that XNU really executes on device.
+          new = re.sub(r'^panic_screen\s*=\s*false', 'panic_screen = false\nentry_probe_bars_only = true', new, count=1, flags=re.M)
+          if 'entry_probe_bars_only = true' not in new: raise SystemExit("bars-only key not added")
           # A community vermeer port reports that this K70 refuses a ~198 MB fastboot boot image
           # part-way through the transfer ("Device sent unknown status code") and uses 64 MiB. The
           # volume is a fixed-size FAT (mformat -T sectors), so the size is the image size; the
@@ -454,7 +484,7 @@ jobs:
           ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
               --uefi ../uefi-vermeer \
               --kernel "$KERNEL_ABS" \
-              --unique-chip-id "${{ inputs.unique_chip_id }}" 2>&1 | tee /tmp/payload.log
+              --unique-chip-id "$UNIQUE_CHIP_ID" 2>&1 | tee /tmp/payload.log
           RC=${PIPESTATUS[0]}
           echo "unixnu build payload exit=$RC"
           [ "$RC" -ne 0 ] && { echo "--- last 100 lines ---"; tail -100 /tmp/payload.log; exit "$RC"; }
@@ -527,9 +557,9 @@ jobs:
             echo
             echo "| item | value |"
             echo "| --- | --- |"
-            echo "| kernel run | ${{ inputs.kernel_run_id }} |"
-            echo "| policies run | ${{ inputs.policies_run_id }} |"
-            echo "| unique chip id | ${{ inputs.unique_chip_id }} |"
+            echo "| kernel run | $KERNEL_RUN_ID |"
+            echo "| policies run | $POLICIES_RUN_ID |"
+            echo "| unique chip id | $UNIQUE_CHIP_ID |"
             echo "| UniXNU pin | $UNIXNU_PIN |"
             echo "| uefi pin | $UEFI_PIN |"
           } >> "$GITHUB_STEP_SUMMARY"

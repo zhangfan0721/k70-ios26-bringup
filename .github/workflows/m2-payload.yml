@@ -178,6 +178,26 @@ jobs:
           grep -A2 "Synchronous Exception" Silicon/Silicium/SiliciumPkg/Sec/AArch64/ArchSec.c | head -4
           grep -c "esr_el" Silicon/Silicium/SiliciumPkg/Sec/AArch64/Exception.S
 
+      - name: Add HANDOFF-V3 and DXE-V3 diagnostic patches
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          # DarwinBoot HANDOFF-V3: print entry PA, first word readback, CurrentEL, SCTLR, VBAR
+          # right before ExitBootServices, using Print (not DEBUG) so RELEASE shows it.
+          # DarwinBootPkg is inside uefi-vermeer, so apply from the uefi-vermeer root.
+          DBPATCH="$GITHUB_WORKSPACE/patches/darwinboot-handoff-v3.patch"
+          test -f "$DBPATCH" || { echo "patch missing: $DBPATCH"; exit 1; }
+          (cd ../uefi-vermeer && git apply --check "$DBPATCH" && git apply "$DBPATCH") || { echo "DarwinBoot patch failed"; exit 1; }
+          echo "  DarwinBoot HANDOFF-V3 applied"
+          grep -c "HANDOFF-V3" ../uefi-vermeer/DarwinBootPkg/Driver/DarwinBoot.c
+          # DXE-V3: CpuExceptionHandlerLib adds ESR/FAR to the ConOut summary
+          # The Mu_Basecore checkout is in out/feeds/mu_basecore-*
+          MU=$(ls -d out/feeds/mu_basecore-* 2>/dev/null | head -1)
+          test -n "$MU" || { echo "no mu_basecore feed (only needed for DXE-V3)"; exit 0; }
+          DXEPATCH="$GITHUB_WORKSPACE/patches/dxe-esr-far.patch"
+          (cd "$MU" && git apply --check "$DXEPATCH" && git apply "$DXEPATCH") && echo "  DXE-V3 applied"
+          grep -c "DXE-V3" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c"
+
       - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail

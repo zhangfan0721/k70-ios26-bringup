@@ -32,7 +32,7 @@
    //
    gBS->SetWatchdogTimer (0, 0, 0, NULL);
    UniXNULogInit ();
-+  Mark ("MARK-V4: MENU-READY (UniXNURun entered)");
++  Mark ("MARK-V4: RUN-ENTERED");
    UniXNULog (
      "UniXNU %a starting as %a, firmware %s rev 0x%x",
      UNIXNU_VERSION_STRING,
@@ -46,63 +46,75 @@
        return EFI_SUCCESS;
 --- a/package/UniXNUPkg/Library/UniXNULib/Boot.c
 +++ b/package/UniXNUPkg/Library/UniXNULib/Boot.c
-@@ -39,6 +39,27 @@
- // Seam for Darwin-style payloads; see Docs/Boundaries.md.
+@@ -36,6 +36,33 @@
+ }
+ 
  //
- STATIC
-+STATIC VOID
++// MARK-V4: a short ASCII tag straight to ConOut, visible on the RELEASE framebuffer
++// console where UniXNULog (DEBUG + SerialIo) is silent.
++//
++STATIC
++VOID
 +Mark (
 +  IN CONST CHAR8  *Tag
 +  )
 +{
-+  CHAR16  Wide[64];
++  CHAR16  Wide[80];
 +  UINTN   Index;
 +
 +  if ((gST == NULL) || (gST->ConOut == NULL)) {
 +    return;
 +  }
 +
-+  for (Index = 0; (Index < 60) && (Tag[Index] != 0); Index++) {
++  for (Index = 0; (Index < 38) && (Tag[Index] != 0); Index++) {
 +    Wide[Index] = (CHAR16)Tag[Index];
 +  }
 +
-+  Wide[Index] = 0;
++  Wide[Index++] = L'\r';
++  Wide[Index++] = L'\n';
++  Wide[Index]   = 0;
 +  gST->ConOut->OutputString (gST->ConOut, Wide);
-+  gST->ConOut->OutputString (gST->ConOut, L"\r\n");
 +}
 +
- EFI_STATUS
- RunXnu (
-   IN UNIXNU_CONFIG *Config,
-@@ -51,11 +72,21 @@
- {
-   EFI_STATUS                     Status;
-   UNIXNU_LOADER_PROTOCOL  *Loader;
-+
-+  {
-+    Mark ("MARK-V4: RUN-XNU entered");
-+  }
-   UNIXNU_LOADER_BOOT_REQUEST     Request;
++//
+ // Seam for Darwin-style payloads; see Docs/Boundaries.md.
+ //
+ STATIC
+@@ -55,7 +82,29 @@
    UNIXNU_LOADER_KEXT             *Kexts;
    UINTN                         KextCount;
  
-+  {
-+    Mark ("MARK-V4: before LOCATE-PROTOCOL");
-+  }
++  Mark ("MARK-V4: RUN-XNU entered");
    Status = gBS->LocateProtocol (&gUniXNULoaderProtocolGuid, NULL, (VOID **)&Loader);
++  Mark ("MARK-V4: LOCATE-DONE");
 +  {
-+    Mark ("MARK-V4: LOCATE-PROTOCOL done");
++    CHAR8   Line[64];
++    UINTN   At;
++    CONST CHAR8 Hex[] = "0123456789ABCDEF";
++    UINT64  V;
++    UINTN   Shift;
++    At = 0;
++    Line[At++] = 'M'; Line[At++] = 'A'; Line[At++] = 'R'; Line[At++] = 'K';
++    Line[At++] = '-'; Line[At++] = 'V'; Line[At++] = '4'; Line[At++] = ':';
++    Line[At++] = ' '; Line[At++] = 'L'; Line[At++] = 'O'; Line[At++] = 'C';
++    Line[At++] = 'A'; Line[At++] = 'T'; Line[At++] = 'E'; Line[At++] = '-';
++    Line[At++] = 'S'; Line[At++] = 'T'; Line[At++] = 'A'; Line[At++] = 'T';
++    Line[At++] = '='; Line[At++] = '0'; Line[At++] = 'x';
++    V = (UINT64)Status;
++    for (Shift = 0; Shift < 16; Shift++) {
++      Line[At++] = Hex[(V >> (60 - Shift * 4)) & 0xF];
++    }
++    Line[At] = 0;
++    Mark (Line);
 +  }
    if (EFI_ERROR (Status)) {
      UniXNULog ("xnu: no loader protocol installed; UniXNU does not provide one");
      return EFI_UNSUPPORTED;
-@@ -90,6 +121,9 @@
+@@ -90,6 +139,7 @@
    Request.Kexts          = Kexts;
    Request.KextCount      = KextCount;
    UniXNULog ("xnu: handing off %u staged kext(s) to loader", (UINT32)KextCount);
-+  {
-+    Mark ("MARK-V4: CALL-LOADER (handoff next)");
-+  }
++  Mark ("MARK-V4: CALL-LOADER");
    Status = Loader->Boot (Loader, &Request);
    UniXNUFreeKexts (Kexts, KextCount);
    return Status;

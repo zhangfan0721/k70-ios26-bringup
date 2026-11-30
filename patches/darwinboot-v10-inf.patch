@@ -1,0 +1,7 @@
+--- a/DarwinBootPkg/Driver/DarwinBoot.inf
++++ b/DarwinBootPkg/Driver/DarwinBoot.inf
+@@ -37,3 +37,4 @@
+ 
+ [Guids]
+   gEfiFileInfoGuid
++  gEfiDebugImageInfoTableGuid

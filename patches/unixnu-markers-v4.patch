@@ -1,0 +1,84 @@
+--- a/package/UniXNUPkg/Library/UniXNULib/Main.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Main.c
+@@ -8,6 +8,27 @@
+ #include "Internal.h"
+ 
+ #include <Protocol/SerialIo.h>
++
++STATIC VOID
++Mark (
++  IN CONST CHAR8  *Tag
++  )
++{
++  CHAR16  Wide[64];
++  UINTN   Index;
++
++  if ((gST == NULL) || (gST->ConOut == NULL)) {
++    return;
++  }
++
++  for (Index = 0; (Index < 60) && (Tag[Index] != 0); Index++) {
++    Wide[Index] = (CHAR16)Tag[Index];
++  }
++
++  Wide[Index] = 0;
++  gST->ConOut->OutputString (gST->ConOut, Wide);
++  gST->ConOut->OutputString (gST->ConOut, L"\r\n");
++}
+ 
+ STATIC EFI_SERIAL_IO_PROTOCOL  *mSerial;
+ 
+@@ -67,6 +88,7 @@
+   //
+   gBS->SetWatchdogTimer (0, 0, 0, NULL);
+   UniXNULogInit ();
++  Mark ("MARK-V4: MENU-READY (UniXNURun entered)");
+   UniXNULog (
+     "UniXNU %a starting as %a, firmware %s rev 0x%x",
+     UNIXNU_VERSION_STRING,
+@@ -154,6 +176,7 @@
+       continue;
+     }
+ 
++    Mark ("MARK-V4: BOOT-ENTRY (calling UniXNUBootEntry)");
+     Status = UniXNUBootEntry (ImageHandle, &Config, &BootCopy);
+     if ((Entry->Type == UniXNUEntryAction) && (Entry->Action == UniXNUActionExit)) {
+       return EFI_SUCCESS;
+--- a/package/UniXNUPkg/Library/UniXNULib/Boot.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Boot.c
+@@ -51,11 +51,24 @@
+ {
+   EFI_STATUS                     Status;
+   UNIXNU_LOADER_PROTOCOL  *Loader;
++
++  {
++    extern VOID EFIAPI Mark (IN CONST CHAR8 *Tag);
++    Mark ("MARK-V4: RUN-XNU entered");
++  }
+   UNIXNU_LOADER_BOOT_REQUEST     Request;
+   UNIXNU_LOADER_KEXT             *Kexts;
+   UINTN                         KextCount;
+ 
++  {
++    extern VOID EFIAPI Mark (IN CONST CHAR8 *Tag);
++    Mark ("MARK-V4: before LOCATE-PROTOCOL");
++  }
+   Status = gBS->LocateProtocol (&gUniXNULoaderProtocolGuid, NULL, (VOID **)&Loader);
++  {
++    extern VOID EFIAPI Mark (IN CONST CHAR8 *Tag);
++    Mark ("MARK-V4: LOCATE-PROTOCOL done");
++  }
+   if (EFI_ERROR (Status)) {
+     UniXNULog ("xnu: no loader protocol installed; UniXNU does not provide one");
+     return EFI_UNSUPPORTED;
+@@ -90,6 +103,10 @@
+   Request.Kexts          = Kexts;
+   Request.KextCount      = KextCount;
+   UniXNULog ("xnu: handing off %u staged kext(s) to loader", (UINT32)KextCount);
++  {
++    extern VOID EFIAPI Mark (IN CONST CHAR8 *Tag);
++    Mark ("MARK-V4: CALL-LOADER (handoff next)");
++  }
+   Status = Loader->Boot (Loader, &Request);
+   UniXNUFreeKexts (Kexts, KextCount);
+   return Status;

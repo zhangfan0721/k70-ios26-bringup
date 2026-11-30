@@ -165,7 +165,13 @@ jobs:
             build-essential uuid-dev iasl nasm python3 python3-pip \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
             acpica-tools device-tree-compiler \
-            clang llvm lld mono-complete
+            clang llvm lld mono-complete \
+            mtools dosfstools e2fsprogs xxd
+            
+          # payload.py:78 tool('mtools') runs mformat to lay out the payload FAT image, and the
+          # firmware helper needs dtc. The macOS job gets these from brew; this job is Linux, so
+          # they come from apt. hdiutil has no Linux equivalent and the payload path only needs it
+          # for --skip-setup / seed-data-grow, neither of which is used here.
           python3 -m pip install --break-system-packages -r uefi-vermeer/pip-requirements.txt || \
           python3 -m pip install -r uefi-vermeer/pip-requirements.txt
           echo "--- toolchain ---"
@@ -184,6 +190,18 @@ jobs:
               sudo chmod +x /usr/local/bin/nuget
             fi
           fi
+          # Everything the payload and bootimg steps shell out to. Missing one turns into a
+          # confusing failure much later, so assert them here.
+          for t in clang ld.lld llvm-objcopy llvm-nm llvm-readelf llvm-size iasl nasm \
+                   dtc mformat mcopy mmd dd xxd python3 mono; do
+            if command -v "$t" >/dev/null 2>&1; then
+              echo "  ok   $t"
+            else
+              echo "  MISSING $t"
+              MISSING=$((MISSING+1))
+            fi
+          done
+          [ "${MISSING:-0}" -eq 0 ] || { echo "$MISSING tools missing"; exit 1; }
           command -v llvm-objcopy && llvm-objcopy --version | head -1
           command -v nuget || echo "(nuget absent; EDK2 may still resolve)"
 

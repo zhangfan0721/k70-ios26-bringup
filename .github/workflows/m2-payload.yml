@@ -1,0 +1,389 @@
+name: k70-ios26-payload
+
+# M2 payload: take the kernel the kernel job produced, add the vermeer UEFI firmware,
+# the board DTB and the sheng storage runtime, then pack a boot.img.
+#
+# Kept separate from m2-kernel.yml because the firmware step builds all of edk2 +
+# Mu_Basecore (20+ minutes). Having it in the kernel job would make every kernel
+# experiment pay that cost, and a firmware failure would hide a kernel result.
+#
+# Prerequisites this job cannot invent:
+#   - a successful m2-kernel run whose artifact carries kernel.macho
+#   - the 23G90 owner policies (root-policies.bin comes from the storage archive)
+#   - SILICIUM_UEFI.fd, built here from the pinned uefi-vermeer
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        description: Run id of a successful k70-ios26-kernel job (carries kernel.macho)
+        required: true
+      policies_run_id:
+        description: Run id of a successful k70-ios26-policies job (carries the owner policies)
+        required: true
+        default: "46261660656"
+      unique_chip_id:
+        description: >-
+          Hex u64 written into the ADT as /chosen/unique-chip-id. board.toml [payload.adt]
+          sets unique_chip_id = "required", and payload.py only rejects a zero value, so this
+          is a build-time identity, not a value read from the phone.
+        required: true
+        default: "0xce854c9ae043320b"
+      steps:
+        description: What to run
+        type: choice
+        options:
+          - payload
+          - firmware only
+        default: payload
+
+env:
+  # Same pins as the kernel and policy jobs. M1 still carries the older UniXNU pin;
+  # the payload job has to match the kernel it packs, so 18ff86afcb is used here.
+  UNIXNU_PIN:    18ff86afcb26764c80d18e76bc3189da05a18371
+  BOARD_PIN:     2b350fb0ed773978e59f5fceb595ca0edf93648a
+  UEFI_PIN:      ae57e93f0eb6b556f1bb964ffb12f0e78aaaf33c
+  BASECORE_PIN:  9b12862efbebdd3d9263843e0b056caa2b8193da
+  PROFILE_DIR:   ios-26.6.2-23G90-iphone18_3
+  DEFCONFIG:     vermeer_defconfig
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  HOMEBREW_NO_ENV_HINTS: 1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  payload:
+    # ubuntu-24.04 carries the EDK II toolchain (mono, nasm, iasl) that M1 was built with.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - name: Checkout this repository (board/vermeer.dtb, patches)
+        uses: actions/checkout@v4
+
+      - name: Checkout UniXNU at a pinned commit, with submodules
+        run: |
+          set -euo pipefail
+          git init -q UniXNU
+          git -C UniXNU remote add origin https://github.com/UniXNU/UniXNU.git
+          git -C UniXNU fetch -q --depth 1 origin "$UNIXNU_PIN"
+          git -C UniXNU checkout -q FETCH_HEAD
+          test "$(git -C UniXNU rev-parse HEAD)" = "$UNIXNU_PIN" || { echo "not at pin"; exit 1; }
+          git -C UniXNU submodule update -q --init --recursive --depth 1
+          echo "UniXNU: $(git -C UniXNU rev-parse HEAD)"
+
+      - name: Checkout the board repository beside it
+        run: |
+          set -euo pipefail
+          git init -q UniXNU-vermeer
+          git -C UniXNU-vermeer remote add origin https://github.com/qusno1/UniXNU-vermeer.git
+          git -C UniXNU-vermeer fetch -q --depth 1 origin "$BOARD_PIN"
+          git -C UniXNU-vermeer checkout -q FETCH_HEAD
+          test "$(git -C UniXNU-vermeer rev-parse HEAD)" = "$BOARD_PIN" || { echo "board not at pin"; exit 1; }
+
+      - name: Download the kernel from the kernel job
+        if: inputs.steps == 'payload'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf kernel-staging
+          gh run download "${{ inputs.kernel_run_id }}" --repo "${{ github.repository }}" \
+              --name k70-ios26-m2-kernel --dir kernel-staging
+          KM=$(find kernel-staging -name "kernel.macho" | head -1)
+          test -n "$KM" || { echo "no kernel.macho in that run"; exit 1; }
+          echo "kernel.macho: $KM ($(wc -c < "$KM") bytes)"
+          echo "sha256: $(shasum -a 256 "$KM" | cut -d" " -f1)"
+          mkdir -p UniXNU/out/vermeer/$PROFILE_DIR/kernel
+          cp "$KM" UniXNU/out/vermeer/$PROFILE_DIR/kernel/kernel.macho
+          # The sidecar the payload step reads next to the kernel.
+          KJ="$KM.json"
+          [ -f "$KJ" ] && cp "$KJ" UniXNU/out/vermeer/$PROFILE_DIR/kernel/kernel.macho.json || true
+          ls -l UniXNU/out/vermeer/$PROFILE_DIR/kernel/
+
+      - name: Download the 23G90 owner policies
+        if: inputs.steps == 'payload'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf policies-staging
+          gh run download "${{ inputs.policies_run_id }}" --repo "${{ github.repository }}" \
+              --name k70-ios26-policies --dir policies-staging
+          SRC=$(find policies-staging -type d -name verified-root-23G90 | head -1)
+          test -n "$SRC" || { echo "no verified-root-23G90"; exit 1; }
+          echo "policies: $SRC"
+          mkdir -p UniXNU/out/ipsw/23G90/scripts-policies
+          cp -R "$SRC/." UniXNU/out/ipsw/23G90/scripts-policies/
+          find UniXNU/out/ipsw/23G90/scripts-policies -type f | head
+
+      - name: Checkout uefi-vermeer at a pinned commit
+        run: |
+          set -euo pipefail
+          git init -q uefi-vermeer
+          git -C uefi-vermeer remote add origin https://github.com/yyx2025/uefi-vermeer.git
+          git -C uefi-vermeer fetch -q --depth 1 origin "$UEFI_PIN"
+          git -C uefi-vermeer checkout -q FETCH_HEAD
+          test "$(git -C uefi-vermeer rev-parse HEAD)" = "$UEFI_PIN" || { echo "uefi not at pin"; exit 1; }
+          git -C uefi-vermeer submodule update -q --init --recursive --depth 1
+          test "$(git -C uefi-vermeer/Mu_Basecore rev-parse HEAD)" = "$BASECORE_PIN" || { echo "Basecore moved"; exit 1; }
+          echo "uefi-vermeer HEAD: $(git -C uefi-vermeer rev-parse HEAD)"
+
+
+      - name: Apply the project patch to the uefi-vermeer work tree
+        run: |
+          set -euo pipefail
+          cd uefi-vermeer
+          # Sec.c calls BaseDebugLibSerialPortConstructor() unconditionally, but
+          # SiliciumPkg.dsc.inc maps DebugLib to BaseDebugLibNull for RELEASE, which
+          # does not provide it. Override DebugLib for that one component only; the
+          # Null SerialPortLib and every other RELEASE mapping stay as they are.
+          #
+          # This belongs to the UEFI work tree, NOT the edk2 work tree, so it must
+          # not go into board.toml [firmware].patches (firmware.py applies those to edk2).
+          PATCH="$GITHUB_WORKSPACE/patches/Sec-DebugLib-RELEASE.patch"
+          test -f "$PATCH" || { echo "patch missing: $PATCH"; exit 1; }
+          git apply --check "$PATCH"
+          git apply "$PATCH"
+          echo "--- applied; the SEC block now reads: ---"
+          grep -A4 "SiliciumPkg/Sec/Sec.inf {" Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc
+          echo
+          echo "--- confirm the RELEASE DebugLib mapping above is untouched: ---"
+          grep -A8 "Debug Libraries" Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc | head -12
+
+
+      - name: Install the EDK II and kernel toolchain
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential uuid-dev iasl nasm python3 python3-pip \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+            acpica-tools device-tree-compiler \
+            clang llvm lld mono-complete
+          python3 -m pip install --break-system-packages -r uefi-vermeer/pip-requirements.txt || \
+          python3 -m pip install -r uefi-vermeer/pip-requirements.txt
+          echo "--- toolchain ---"
+          command -v clang llvm-objcopy lld-link iasl nasm mono || true
+          if ! command -v llvm-objcopy >/dev/null 2>&1; then
+            for c in llvm-objcopy-19 llvm-objcopy-18 llvm-objcopy-17; do
+              if command -v "$c" >/dev/null 2>&1; then
+                sudo ln -sf "$(command -v "$c")" /usr/local/bin/llvm-objcopy; break
+              fi
+            done
+          fi
+          if ! command -v nuget >/dev/null 2>&1; then
+            N=$(find /usr/lib/mono -name nuget.exe 2>/dev/null | head -1)
+            if [ -n "$N" ]; then
+              printf '#!/bin/sh\nexec mono %s "$@"\n' "$N" | sudo tee /usr/local/bin/nuget >/dev/null
+              sudo chmod +x /usr/local/bin/nuget
+            fi
+          fi
+          command -v llvm-objcopy && llvm-objcopy --version | head -1
+          command -v nuget || echo "(nuget absent; EDK2 may still resolve)"
+
+
+      - name: Install the 23G90 profile into UniXNU (whole directory)
+        run: |
+          set -euo pipefail
+          SRC="profiles/os/$PROFILE_DIR"
+          DST="UniXNU/profiles/os/$PROFILE_DIR"
+          test -d "$SRC" || { echo "missing $SRC"; exit 1; }
+          rm -rf "$DST"; mkdir -p "$(dirname "$DST")"; cp -R "$SRC" "$DST"
+          for f in profile.toml configs/ipados.config patches/xnu/series; do
+            test -f "$DST/$f" || { echo "MISSING $f"; exit 1; }
+            echo "  ok $f"
+          done
+
+      - name: Point the board at the iPhone profile and the 23G90 chip id
+        run: |
+          set -euo pipefail
+          cd UniXNU-vermeer
+          python3 - <<"PY"
+          import os, re, tomllib
+          from pathlib import Path
+          p = Path("board.toml")
+          text = p.read_text()
+          new = re.sub(r'^os_profile\s*=\s*"[^"]*"', 'os_profile = "%s"' % os.environ["PROFILE_DIR"],
+                       text, count=1, flags=re.M)
+          if new == text: raise SystemExit("os_profile not rewritten")
+          p.write_text(new)
+          d = tomllib.loads(new)
+          print("os_profile :", d["board"]["os_profile"])
+          print("adt.chip_id:", d["payload"]["adt"]["chip_id"])
+          print("size_mib    :", d["payload"]["size_mib"])
+          print("unique_chip :", d["payload"]["adt"]["unique_chip_id"])
+          PY
+
+      - name: Select the board configuration
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          ./unixnu defconfig "$DEFCONFIG" -D ../UniXNU-vermeer --os "$PROFILE_DIR"
+          ls -l out/vermeer/*.config 2>/dev/null || find out -name "*.config" | head -5
+
+
+      - name: Assemble the tree (fetches edk2 only for the firmware step)
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          ./unixnu tree -D ../UniXNU-vermeer --os "$PROFILE_DIR" 2>&1 | tail -30
+          echo "--- tree ---"
+          ls -d out/vermeer 2>/dev/null; ls out/vermeer 2>/dev/null | head -20
+
+
+      - name: Stage the reviewed anchors and the 23G90 policies into the tree
+        if: inputs.steps == 'payload'
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          # The payload step copies root-policies.bin out of the storage archive, and the
+          # archive builder only looks in TREE/build/verified-root-23G90 (build-arm-driver.py
+          # runs from the assembled tree, so its ROOT is TREE, not the UniXNU checkout).
+          cp "$GITHUB_WORKSPACE/fixtures/fileset-23G90-symbols.json" kits/XnuPrelink/fixtures/
+          TREE=$(ls -d out/vermeer/*/vermeer/tree | head -1)
+          test -n "$TREE" || { echo "no assembled tree"; exit 1; }
+          echo "tree: $TREE"
+          DEST="$TREE/build/verified-root-23G90"
+          rm -rf "$DEST"; mkdir -p "$DEST"
+          cp -R out/ipsw/23G90/scripts-policies/OS out/ipsw/23G90/scripts-policies/SystemOS "$DEST/"
+          for w in OS SystemOS; do
+            for f in manifest.header.bin trusted-key.bin verification.json; do
+              test -f "$DEST/$w/$f" || { echo "MISSING $w/$f"; exit 1; }
+            done
+          done
+          find "$DEST" -type f -exec ls -l {} \;
+
+      - name: Build the vermeer firmware through unixnu
+        run: |
+          set +e
+          cd UniXNU
+          ./unixnu build firmware -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
+              --uefi ../uefi-vermeer \
+              --edk2 ../uefi-vermeer/Mu_Basecore \
+              --target RELEASE 2>&1 | tee /tmp/firmware.log
+          RC=${PIPESTATUS[0]}
+          echo "unixnu build firmware exit=$RC"
+          if [ "$RC" -ne 0 ]; then
+            echo "--- last 80 lines ---"
+            tail -80 /tmp/firmware.log
+            exit "$RC"
+          fi
+
+
+      - name: Locate and check the firmware volume
+        run: |
+          set -euo pipefail
+          echo "=== every .fd under the workspace ==="
+          find . -name "*.fd" -not -path "*/node_modules/*" -exec ls -l {} \; 2>/dev/null || true
+          FD=$(find . -name "SILICIUM_UEFI.fd" | head -1)
+          echo "FD=$FD"
+          test -n "$FD" || { echo "no SILICIUM_UEFI.fd built"; exit 1; }
+          SIZE=$(stat -c %s "$FD")
+          echo "size=$SIZE (want 3145728 = 0x300000)"
+          test "$SIZE" -eq 3145728
+          mkdir -p out
+          cp "$FD" out/SILICIUM_UEFI.fd
+          sha256sum out/SILICIUM_UEFI.fd
+
+
+      - name: Build BootShim
+        run: |
+          set -euo pipefail
+          cd uefi-vermeer/BootShim
+          # BootShim/Makefile takes three variables and has no defaults; without
+          # them clang sees -DREQUIRES_KERNEL_HEADER= and the #if on line 5 fails.
+          # These are the values board.toml [firmware] sets for this FD window.
+          make REQUIRES_KERNEL_HEADER=1 FD_BASE=0xa7100000 FD_SIZE=0x300000 2>&1 | tail -10
+          test -f BootShim.bin || { echo "BootShim.bin not produced"; ls -l; exit 1; }
+          SIZE=$(stat -c %s BootShim.bin)
+          echo "BootShim.bin size=$SIZE (want 192)"
+          test "$SIZE" -eq 192
+          python3 - <<"PY"
+          import struct
+          data = open("BootShim.bin", "rb").read()
+          text_offset, = struct.unpack_from("<Q", data, 8)
+          image_size,  = struct.unpack_from("<Q", data, 16)
+          print(f"text_offset={text_offset:#x} image_size={image_size:#x}")
+          assert text_offset == 0xA7100000, "text_offset must be 0xA7100000"
+          assert image_size == 192 + 0x300000, "image_size must be 192 + 0x300000"
+          print("BootShim ARM64 header is correct")
+          PY
+          cp BootShim.bin ../../out/BootShim.bin
+
+      - name: Build the payload
+        if: inputs.steps == 'payload'
+        run: |
+          set +e
+          cd UniXNU
+          ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
+              --unique-chip-id "${{ inputs.unique_chip_id }}" 2>&1 | tee /tmp/payload.log
+          RC=${PIPESTATUS[0]}
+          echo "unixnu build payload exit=$RC"
+          [ "$RC" -ne 0 ] && { echo "--- last 100 lines ---"; tail -100 /tmp/payload.log; exit "$RC"; }
+          echo "=== payload output ==="
+          ls -l out/vermeer/$PROFILE_DIR/payload/ 2>/dev/null || find out -name "payload*.img" -exec ls -l {} \;
+
+      - name: Pack the boot image
+        if: inputs.steps == 'payload'
+        run: |
+          set +e
+          cd UniXNU
+          ./unixnu bootimg -D ../UniXNU-vermeer --os "$PROFILE_DIR" 2>&1 | tee /tmp/bootimg.log
+          RC=${PIPESTATUS[0]}
+          echo "unixnu bootimg exit=$RC"
+          [ "$RC" -ne 0 ] && { echo "--- last 100 lines ---"; tail -100 /tmp/bootimg.log; exit "$RC"; }
+          echo "=== boot images ==="
+          find out -name "*.img" -exec ls -l {} \;
+          for img in $(find out -name "boot*.img" | head -3); do
+            echo "--- $img ---"
+            python3 - "$img" <<"PY"
+          import struct, sys
+          from pathlib import Path
+          p = Path(sys.argv[1]); d = p.read_bytes()
+          print(f"  bytes: {len(d)}")
+          if d[:8] == b"ANDROID!":
+              ksize, kaddr, rsize, raddr, ssize, saddr, tags, page = struct.unpack_from("<8I", d, 8)
+              print(f"  header: ANDROID! v0  kernel {ksize} @ {kaddr:#x}  ramdisk {rsize} @ {raddr:#x}  page {page}")
+          else:
+              print(f"  first 16 bytes: {d[:16].hex()}")
+          PY
+          done
+
+      - name: Upload the firmware and any payload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k70-ios26-m2-payload
+          path: |
+            /tmp/firmware.log
+            /tmp/payload.log
+            /tmp/bootimg.log
+            UniXNU/out/SILICIUM_UEFI.fd
+            UniXNU/out/BootShim.bin
+            UniXNU/out/**/payload/*.img
+            UniXNU/out/**/boot/*.img
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Summary
+        if: always()
+        shell: bash {0}
+        run: |
+          set +e
+          {
+            echo "## M2 payload"
+            echo
+            echo "| item | value |"
+            echo "| --- | --- |"
+            echo "| kernel run | ${{ inputs.kernel_run_id }} |"
+            echo "| policies run | ${{ inputs.policies_run_id }} |"
+            echo "| unique chip id | ${{ inputs.unique_chip_id }} |"
+            echo "| UniXNU pin | $UNIXNU_PIN |"
+            echo "| uefi pin | $UEFI_PIN |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l out/SILICIUM_UEFI.fd out/BootShim.bin 2>/dev/null
+          find out -name "*.img" -exec ls -l {} \; 2>/dev/null
+          exit 0

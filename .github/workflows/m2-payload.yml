@@ -195,7 +195,6 @@ jobs:
           grep -rc "MARK-V4" package/UniXNUPkg/Library/UniXNULib/Main.c package/UniXNUPkg/Library/UniXNULib/Boot.c
 
       - name: Add HANDOFF-V3 and DXE-V3 diagnostic patches
-      - name: Add HANDOFF-V3 and DXE-V3 diagnostic patches
         run: |
           set -euo pipefail
           cd UniXNU

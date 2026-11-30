@@ -1,0 +1,13 @@
+--- a/Silicon/Silicium/SiliciumPkg/Sec/Sec.h
++++ b/Silicon/Silicium/SiliciumPkg/Sec/Sec.h
+@@ -12,7 +12,9 @@
+ VOID
+ SecCommonExceptionEntry (
+   IN UINT32 Type,
+-  IN UINTN  LR
++  IN UINTN  LR,
++  IN UINTN  ESR,
++  IN UINTN  FAR
+   );
+ 
+ EFI_STATUS

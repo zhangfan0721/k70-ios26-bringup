@@ -150,6 +150,41 @@ fffffff007425c4c: str x0, [x19]   ← 无条件写回（bfxil 或 unslide 的结
 
 **`functions_native: 51396` vs `functions_original: 21134` —— DEVELOPMENT 比 RELEASE 多 3 万个函数（断言、调试、测试代码）。这个差异是系统性的，后续每个 reviewed 目标都要检查语义。**
 
+### 0.2.6 首次真机启动（2026-11-30 11:10）
+
+**`fastboot boot boot-64mi.img`（65.66 MiB）→ 启动链全通 → XNU `__start` 执行 → SystemException**
+
+**屏幕时间线（视频逐帧）：**
+
+| 时间 | 画面 |
+|---|---|
+| 0s | 小米 fastboot 兔子 |
+| 2s | UniXNU 菜单 + **"UniXNU / xnu" 条目**（不再是 no boot entry）|
+| 4s | 倒计时 "Booting UniXNU in 2s" |
+| ~6s | "in 1s" + **红字 `Synchronous Exception at 0xfffffff0075315c0`** |
+
+**`Synchronous Exception at 0x%llx` 来自 UEFI 固件的 SEC 异常处理器**
+（Mu Basecore `ArmPlatformPkg/Sec/AArch64/ArchSec.c:29`），打印的是 **ELR**（`Exception.S:21` 的 `mrs x1, elr_el1`）。**
+
+**ELR = `0xfffffff0075315c0` = `__start` + 0x138 = padding 区域（已核实文件该处全零 → UDF #0）。**
+
+**含义：CPU 执行了 padding 里的全零字节，而不是 `__start` 的 `b _start_first_cpu`。**
+
+**三个候选原因（GPT 审查中）：**
+a) 加载偏移错 —— CPU 执行的字节不是我们以为的 `__start`
+b) icache 残留
+c) `DarwinEnter` 关 MMU 后 PC 仍在虚拟地址上取指，fault 后落到 padding
+
+### 0.2.7 真机交付物（2026-11-30）
+
+| 文件 | 大小 | 说明 |
+|---|---:|---|
+| `boot-64mi.img` | 68,845,568 | ANDROID! v0，kernel 1,730,611 @ 0x8000，ramdisk 64 MiB @ 0x1000000 |
+| `kernel.macho` | 24,621,192 | MH_EXECUTE，LC_UNIXTHREAD PC=0xfffffff007531488（`__start`）|
+| `SILICIUM_UEFI.fd` | 3,145,728 | sha256 `be8239b8…`，**与 M1 真机固件逐字节一致** |
+| `BootShim.bin` | 192 | text_offset=0xa7100000，image_size=0x3000c0 |
+| `root-policies.bin` | 1,152 | VROOTB01，从签名头拼装（不依赖归档编译）|
+
 ### 0.2.5 剩余 343 位点的完整清单
 
 **已存 `remaining-targets.json`（85 个目标的 report 地址、donor VA、位点数）。**

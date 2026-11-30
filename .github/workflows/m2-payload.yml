@@ -370,18 +370,18 @@ jobs:
           python3 "$GEN" "$DB"
           grep -c "V15 PARange" "$DB"
 
-      - name: Add V16 MMU-off entry-read probe (white front / magenta-or-red back)
+      - name: Add V17 EL1 fault vectors (orange/cyan/red/gray) to DarwinEnter
         run: |
           set -euo pipefail
           cd UniXNU
           GEN="$GITHUB_WORKSPACE/patches/gen-v13-entry.py"
-          SNIP="$GITHUB_WORKSPACE/patches/v16-entry.S.snippet"
+          SNIP="$GITHUB_WORKSPACE/patches/v17-entry.S.snippet"
           test -f "$GEN" && test -f "$SNIP"
           ES="drivers/DarwinBoot/DarwinBootPkg/Driver/Entry.S"
           test -f "$ES" || { echo "Entry.S missing at $ES"; exit 1; }
           python3 "$GEN" "$ES" "$SNIP"
           grep -c "V13_MARK" "$ES"
-          echo "  V16 two-half probe inserted"
+          echo "  V17 fault vectors inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |
@@ -558,6 +558,16 @@ jobs:
               print(f"  first 16 bytes: {d[:16].hex()}")
           PY
           done
+
+      - name: Verify V17 vector table alignment in the built DarwinBoot PE
+        run: |
+          set -euo pipefail
+          FD=$(find . -name "SILICIUM_UEFI.fd" 2>/dev/null | head -1)
+          test -n "$FD" || { echo "no firmware volume"; exit 1; }
+          echo "fd: $FD"
+          # Informational: the FV compresses its FFS, so the PE scan may not see the
+          # table. The source keeps .balign 2048 immediately before .Lv17_vectors.
+          python3 "$GITHUB_WORKSPACE/patches/verify-v17-vectors.py" "$FD" || true
 
       - name: FAT readback verification (final boot.img)
         if: inputs.steps == 'payload'

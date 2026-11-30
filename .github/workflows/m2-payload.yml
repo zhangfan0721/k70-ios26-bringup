@@ -187,8 +187,9 @@ jobs:
           # exception ConOut line, so the exact faulting step is identified.
           cd UniXNU
           BPATCH="$GITHUB_WORKSPACE/patches/unixnu-boot-v5.patch"
-          DPATCH="$GITHUB_WORKSPACE/patches/darwinboot-v7-combined.patch"
-          XPATCH="$GITHUB_WORKSPACE/patches/dxe-exception-v9.patch"
+          DPATCH="$GITHUB_WORKSPACE/patches/darwinboot-v10-combined.patch"
+          IPATCH="$GITHUB_WORKSPACE/patches/darwinboot-v10-inf.patch"
+          XPATCH="$GITHUB_WORKSPACE/patches/dxe-exception-v10.patch"
           test -f "$BPATCH" && test -f "$DPATCH" && test -f "$XPATCH"
           # caller-side pointer dumps (unchanged from V5)
           git apply --check "$BPATCH"
@@ -196,6 +197,7 @@ jobs:
           echo "  caller-side applied"
           # callee-side: combined V5+V6 RET markers on the DarwinBoot submodule
           (cd drivers/DarwinBoot && git apply --check "$DPATCH" && git apply "$DPATCH")
+          (cd drivers/DarwinBoot && git apply --check "$IPATCH" && git apply "$IPATCH")
           echo "  callee-side V6 applied"
           grep -c "V7:" drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
 
@@ -205,7 +207,7 @@ jobs:
           test -d "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64" || { echo "Mu_Basecore tree missing"; exit 1; }
           (cd "$MU" && git apply --check "$XPATCH" && git apply "$XPATCH")
           echo "  DXE V7 applied"
-          grep -c "V9 L=" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c" || true
+          grep -c "V10 L=" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c" || true
 
       - name: Install the EDK II and kernel toolchain
         run: |

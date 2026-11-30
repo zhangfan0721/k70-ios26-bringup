@@ -1,0 +1,20 @@
+--- a/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c
++++ b/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c
+@@ -310,11 +310,12 @@
+   // pre-kernel crashes; this makes the next one self-diagnosing without a
+   // serial cable.
+   CharCount = AsciiSPrint (Buffer, sizeof (Buffer),
+-    "\n\n%a Exception at 0x%016lx\n  FAR 0x%016lx  ESR 0x%016lx\n",
+-    mExceptionTypeString[ExceptionType],
+-    SystemContext.SystemContextAArch64->ELR,
+-    SystemContext.SystemContextAArch64->FAR,
+-    SystemContext.SystemContextAArch64->ESR);
++    "\n\nV7 EC=%02x ESR=%016lx\nELR %016lx\nLR  %016lx\nFAR %016lx\n",
++    (UINTN)((SystemContext.SystemContextAArch64->ESR & 0xFC000000) >> 26),
++    (UINT64)SystemContext.SystemContextAArch64->ESR,
++    (UINT64)SystemContext.SystemContextAArch64->ELR,
++    (UINT64)SystemContext.SystemContextAArch64->LR,
++    (UINT64)SystemContext.SystemContextAArch64->FAR);
+   SerialPortWrite ((UINT8 *)Buffer, CharCount);
+ 
+   // Prepare a unicode buffer for ConOut, if applicable, in case the buffer

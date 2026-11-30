@@ -209,8 +209,16 @@ jobs:
           new = re.sub(r'^os_profile\s*=\s*"[^"]*"', 'os_profile = "%s"' % os.environ["PROFILE_DIR"],
                        text, count=1, flags=re.M)
           if new == text: raise SystemExit("os_profile not rewritten")
+          # The upstream board still carries the iPad17,3 ApChipID (0x8142). The ADT is
+          # generated for this payload from this key, not from the profile's [ipsw] table,
+          # so it has to name the donor we actually use: iPhone18,3 reports 0x8150.
+          new = re.sub(r'^chip_id\s*=\s*"[^"]*"', 'chip_id = "8150"',
+                       new, count=1, flags=re.M)
+          if 'chip_id = "8150"' not in new:
+              raise SystemExit("chip_id not rewritten")
           p.write_text(new)
           d = tomllib.loads(new)
+          assert d["payload"]["adt"]["chip_id"] == "8150", d["payload"]["adt"]["chip_id"]
           print("os_profile :", d["board"]["os_profile"])
           print("adt.chip_id:", d["payload"]["adt"]["chip_id"])
           print("size_mib    :", d["payload"]["size_mib"])

@@ -178,7 +178,7 @@ jobs:
           grep -A2 "Synchronous Exception" Silicon/Silicium/SiliciumPkg/Sec/AArch64/ArchSec.c | head -4
           grep -c "esr_el" Silicon/Silicium/SiliciumPkg/Sec/AArch64/Exception.S
 
-      - name: Add V7 boundary markers and compact exception registers
+      - name: Add V7 boundary markers and V8 two-line exception registers
         run: |
           set -euo pipefail
           # V5 proved: Boot() is entered, all pointers match, but the fault follows the
@@ -188,7 +188,7 @@ jobs:
           cd UniXNU
           BPATCH="$GITHUB_WORKSPACE/patches/unixnu-boot-v5.patch"
           DPATCH="$GITHUB_WORKSPACE/patches/darwinboot-v7-combined.patch"
-          XPATCH="$GITHUB_WORKSPACE/patches/dxe-exception-v7.patch"
+          XPATCH="$GITHUB_WORKSPACE/patches/dxe-exception-v8.patch"
           test -f "$BPATCH" && test -f "$DPATCH" && test -f "$XPATCH"
           # caller-side pointer dumps (unchanged from V5)
           git apply --check "$BPATCH"
@@ -205,7 +205,7 @@ jobs:
           test -d "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64" || { echo "Mu_Basecore tree missing"; exit 1; }
           (cd "$MU" && git apply --check "$XPATCH" && git apply "$XPATCH")
           echo "  DXE V7 applied"
-          grep -c "V7 %a EC=" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c" || true
+          grep -c "V8 %a EC=" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c" || true
 
       - name: Install the EDK II and kernel toolchain
         run: |

@@ -228,32 +228,37 @@ jobs:
           p = Path("board.toml")
           text = p.read_text()
           new = re.sub(r'^os_profile\s*=\s*"[^"]*"', 'os_profile = "%s"' % os.environ["PROFILE_DIR"],
-                       text, count=1, flags=re.M)
+             text, count=1, flags=re.M)
           if new == text: raise SystemExit("os_profile not rewritten")
-          # The upstream board still carries the iPad17,3 ApChipID (0x8142). The ADT is
-          # generated for this payload from this key, not from the profile's [ipsw] table,
-          # so it has to name the donor we actually use: iPhone18,3 reports 0x8150.
+          # The upstream board still carries the iPad17,3 ApChipID (0x8142). The ADT is generated
+          # from this key, not from the profile's [ipsw] table, so it has to name the donor we
+          # actually use: iPhone18,3 reports 0x8150.
+          new = re.sub(r'^chip_id\s*=\s*"[^"]*"', 'chip_id = "8150"', new, count=1, flags=re.M)
+          if 'chip_id = "8150"' not in new: raise SystemExit("chip_id not rewritten")
           # panic_screen = true cannot fit any more: patch-xnu-entry-probe.py keeps a fixed
-          # PANIC_CAVE_END and the panic screen grew from 0xa2f to 0xa37 because this kernel
-          # carries _boot_progress_panic_text (zzz-boot-progress.patch), which adds the banner
-          # copy path. The cave has 0xa30 of room, so the assembly step refuses.
-          #
-          # serial=3 and debug=0x14e are already in kernel_args, so the boot log still reaches
-          # the UART. The board comment already says "one diagnostic per run".
+          # PANIC_CAVE_END and the screen grew from 0xa2f to 0xa37 because this kernel carries
+          # _boot_progress_panic_text (zzz-boot-progress.patch), which adds the banner copy path.
+          # The cave has 0xa30 of room. serial=3 and debug=0x14e are already in kernel_args, so the
+          # boot log still reaches the UART. The board comment already says "one diagnostic per run".
           new = re.sub(r'^panic_screen\s*=\s*true', 'panic_screen = false', new, count=1, flags=re.M)
-          if 'panic_screen = true' in new:
-              raise SystemExit("panic_screen not disabled")
-          new = re.sub(r'^chip_id\s*=\s*"[^"]*"', 'chip_id = "8150"',
-                       new, count=1, flags=re.M)
-          if 'chip_id = "8150"' not in new:
-              raise SystemExit("chip_id not rewritten")
+          if 'panic_screen = true' in new: raise SystemExit("panic_screen not disabled")
+          # A community vermeer port reports that this K70 refuses a ~198 MB fastboot boot image
+          # part-way through the transfer ("Device sent unknown status code") and uses 64 MiB. The
+          # volume is a fixed-size FAT (mformat -T sectors), so the size is the image size; the
+          # payload contents are only ~25 MiB (kernel + ADT + policies). 64 MiB leaves more than
+          # twice that free and stays far below the reported limit.
+          new = re.sub(r'^size_mib\s*=\s*192\s*$', 'size_mib = 64', new, count=1, flags=re.M)
+          if 'size_mib = 64' not in new: raise SystemExit("size_mib not rewritten")
           p.write_text(new)
           d = tomllib.loads(new)
-          assert d["payload"]["adt"]["chip_id"] == "8150", d["payload"]["adt"]["chip_id"]
           print("os_profile :", d["board"]["os_profile"])
           print("adt.chip_id:", d["payload"]["adt"]["chip_id"])
-          print("size_mib    :", d["payload"]["size_mib"])
-          print("unique_chip :", d["payload"]["adt"]["unique_chip_id"])
+          print("size_mib   :", d["payload"]["size_mib"])
+          print("panic      :", d["payload"]["panic_screen"])
+          print("unique_chip:", d["payload"]["adt"]["unique_chip_id"])
+          assert d["payload"]["adt"]["chip_id"] == "8150"
+          assert d["payload"]["size_mib"] == 64
+          assert d["payload"]["panic_screen"] == False
           PY
 
       - name: Select the board configuration

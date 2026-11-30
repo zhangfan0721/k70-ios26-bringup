@@ -150,6 +150,45 @@ fffffff007425c4c: str x0, [x19]   ← 无条件写回（bfxil 或 unslide 的结
 
 **`functions_native: 51396` vs `functions_original: 21134` —— DEVELOPMENT 比 RELEASE 多 3 万个函数（断言、调试、测试代码）。这个差异是系统性的，后续每个 reviewed 目标都要检查语义。**
 
+### 0.2.8 根因定案 — BdsDxe Windows 兼容 PE 扫描（2026-11-30 16:45）
+
+**经过 14 轮取证，故障根因已由 GPT 实物解包 + 反汇编定案。**
+
+**直接从 boot-v10.img（SHA 2922e31d）的 FV 解出的证据：**
+```
+故障 PE = BdsDxe, FFS GUID 6d33944a-ec75-4855-a54d-809c75241f6c, PE SHA ff664b63
+SizeOfImage = 0x5C000, 加载基址 0xC6924000
+
+RVA 0x3f48: blr x8                    (调用四参分配例程)
+RVA 0x3f4c: tbnz x0,#63,0x41b0        (检查 EFI_STATUS) ← LR
+RVA 0x3fd8: ldrh w9,[x19]             (故障指令)       ← ELR
+RVA 0x3fdc: cmp w9,w26                (w26=0x5a4d "MZ" PE 魔数)
+RVA 0x56f98: 字串 "winload.sys"        (Windows 引导加载器!)，另比对 ".text"
+```
+
+**根因链：**
+```
+1. BdsDxe 有一段 Windows 兼容 PE 扫描逻辑（找 winload.sys 的 export name）
+2. 它在 XNU 启动路径上分配一块内存（0xE6804000，处于 DRAM gap 段）
+3. 然后回头扫这块内存的 PE 头（读 MZ = 0x5a4d）
+4. 该地址读回 Synchronous External Abort → 无 backing
+5. MemoryMapLib 把 [0xE671D000,0xFF800000) 声明为 SYS_MEM/WRITE_BACK，实际不可读 → 矛盾
+```
+
+**为什么 14 轮标记全在 DarwinBoot 内却都能通过：**
+**fault 发生在 BdsDxe 层，早于且独立于 DarwinBoot —— 那些标记根本不覆盖故障路径。**
+
+**修复方向（明确，不再加标记）：**
+```
+① 让 vermeer 的 XNU 路径不注册 Windows-only 扫描兼容功能
+   （编译配置隔离，保留通用分配、Secure Boot、认证、内存保护）
+② 验证同一 FAT 过 ALLOC / COPY / HANDOFF
+③ 不扩大/删除整个 DRAM gap（那是板级声明，不是根因）
+```
+
+**关键教训：外部 abort on read + FAR 落在"声明 SYS_MEM 却无 backing"的区间，
+根因是软件扫了一个不该扫的地址，不是页表/内存声明本身错。**
+
 ### 0.2.6 首次真机启动（2026-11-30 11:10）
 
 **`fastboot boot boot-64mi.img`（65.66 MiB）→ 启动链全通 → XNU `__start` 执行 → SystemException**

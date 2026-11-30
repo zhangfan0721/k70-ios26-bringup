@@ -370,18 +370,18 @@ jobs:
           python3 "$GEN" "$DB"
           grep -c "V15 PARange" "$DB"
 
-      - name: Add V17 EL1 fault vectors (orange/cyan/red/gray) to DarwinEnter
+      - name: Add V18 VBAR readback check (cyan) plus V17 fault vectors
         run: |
           set -euo pipefail
           cd UniXNU
           GEN="$GITHUB_WORKSPACE/patches/gen-v13-entry.py"
-          SNIP="$GITHUB_WORKSPACE/patches/v17-entry.S.snippet"
+          SNIP="$GITHUB_WORKSPACE/patches/v18-entry.S.snippet"
           test -f "$GEN" && test -f "$SNIP"
           ES="drivers/DarwinBoot/DarwinBootPkg/Driver/Entry.S"
           test -f "$ES" || { echo "Entry.S missing at $ES"; exit 1; }
           python3 "$GEN" "$ES" "$SNIP"
           grep -c "V13_MARK" "$ES"
-          echo "  V17 fault vectors inserted"
+          echo "  V18 VBAR check + V17 vectors inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |

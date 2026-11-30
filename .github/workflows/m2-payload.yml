@@ -178,24 +178,34 @@ jobs:
           grep -A2 "Synchronous Exception" Silicon/Silicium/SiliciumPkg/Sec/AArch64/ArchSec.c | head -4
           grep -c "esr_el" Silicon/Silicium/SiliciumPkg/Sec/AArch64/Exception.S
 
-      - name: Add V5 caller+callee handoff diagnostics
+      - name: Add V6 RET markers and V6 exception registers
         run: |
           set -euo pipefail
-          # All five MARK-V4 tags appeared and the fault follows CALL-LOADER, so the
-          # failure is inside or at the Loader->Boot seam. This round dumps the caller
-          # pointers and marks the callee entry to separate "bad call target" from
-          # "fault inside Boot()", and maps ELR against the DarwinBoot image range.
+          # V5 proved: Boot() is entered, all pointers match, but the fault follows the
+          # last V5 print while its OutputString may not have returned. V6 places short
+          # RET markers at each Boot() checkpoint and adds EC/ESR/ELR/FAR/LR to the DXE
+          # exception ConOut line, so the exact faulting step is identified.
           cd UniXNU
           BPATCH="$GITHUB_WORKSPACE/patches/unixnu-boot-v5.patch"
-          DPATCH="$GITHUB_WORKSPACE/patches/darwinboot-v5.patch"
-          test -f "$BPATCH" && test -f "$DPATCH"
+          DPATCH="$GITHUB_WORKSPACE/patches/darwinboot-v6-combined.patch"
+          XPATCH="$GITHUB_WORKSPACE/patches/dxe-exception-v6.patch"
+          test -f "$BPATCH" && test -f "$DPATCH" && test -f "$XPATCH"
+          # caller-side pointer dumps (unchanged from V5)
           git apply --check "$BPATCH"
           git apply "$BPATCH"
-          echo "  caller-side v5 applied"
+          echo "  caller-side applied"
+          # callee-side: combined V5+V6 RET markers on the DarwinBoot submodule
           (cd drivers/DarwinBoot && git apply --check "$DPATCH" && git apply "$DPATCH")
-          echo "  callee-side v5 applied"
-          grep -c "V5" package/UniXNUPkg/Library/UniXNULib/Boot.c
-          grep -c "V5" drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
+          echo "  callee-side V6 applied"
+          grep -c "V6:" drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
+
+          # DXE exception handler: the ACTUAL build tree is uefi-vermeer/Mu_Basecore (9b12862e);
+          # UnixNU fetches cfb93724 only as a refer, package.py uses --edk2 from the board.
+          MU="../uefi-vermeer/Mu_Basecore"
+          test -d "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64" || { echo "Mu_Basecore tree missing"; exit 1; }
+          (cd "$MU" && git apply --check "$XPATCH" && git apply "$XPATCH")
+          echo "  DXE V6 applied"
+          grep -c "V6-EXC" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c"
 
       - name: Install the EDK II and kernel toolchain
         run: |

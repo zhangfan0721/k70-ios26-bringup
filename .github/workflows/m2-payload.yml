@@ -178,6 +178,23 @@ jobs:
           grep -A2 "Synchronous Exception" Silicon/Silicium/SiliciumPkg/Sec/AArch64/ArchSec.c | head -4
           grep -c "esr_el" Silicon/Silicium/SiliciumPkg/Sec/AArch64/Exception.S
 
+      - name: Add MARK-V4 console markers to UniXNULib
+        run: |
+          set -euo pipefail
+          cd UniXNU
+          # The DXE exception handler reports ELR=0x00000000C6929FD8 on every boot and
+          # no DarwinBoot Print has ever reached the screen. UniXNULog goes to DEBUG(Null
+          # in RELEASE) plus SerialIo, so the whole UniXNU path is silent. These markers
+          # print to ConOut directly, giving a positive MENU-READY signal and clamping
+          # BOOT-ENTRY / RUN-XNU / LOCATE-PROTOCOL / CALL-LOADER around the fault.
+          MPATCH="$GITHUB_WORKSPACE/patches/unixnu-markers-v4.patch"
+          test -f "$MPATCH" || { echo "patch missing: $MPATCH"; exit 1; }
+          git apply --check "$MPATCH"
+          git apply "$MPATCH"
+          echo "  MARK-V4 applied"
+          grep -rc "MARK-V4" package/UniXNUPkg/Library/UniXNULib/Main.c package/UniXNUPkg/Library/UniXNULib/Boot.c
+
+      - name: Add HANDOFF-V3 and DXE-V3 diagnostic patches
       - name: Add HANDOFF-V3 and DXE-V3 diagnostic patches
         run: |
           set -euo pipefail

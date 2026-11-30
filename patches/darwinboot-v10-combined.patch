@@ -1,0 +1,218 @@
+--- a/DarwinBootPkg/Driver/DarwinBoot.c
++++ b/DarwinBootPkg/Driver/DarwinBoot.c
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
+ #include <Uefi.h>
+ #include <Guid/FileInfo.h>
++#include <Guid/DebugImageInfoTable.h>
+ #include <Library/BaseLib.h>
+ #include <Library/BaseMemoryLib.h>
+ #include <Library/DebugLib.h>
+@@ -544,6 +545,29 @@
+   }
+   FreePool (Map);
+   return Status;
++}
++
++STATIC
++VOID
++V5Mark (
++  IN CONST CHAR8  *Tag
++  )
++{
++  CHAR16  Wide[100];
++  UINTN   Index;
++
++  if ((gST == NULL) || (gST->ConOut == NULL)) {
++    return;
++  }
++
++  for (Index = 0; (Index < 48) && (Tag[Index] != 0); Index++) {
++    Wide[Index] = (CHAR16)Tag[Index];
++  }
++
++  Wide[Index++] = L'\r';
++  Wide[Index++] = L'\n';
++  Wide[Index]   = 0;
++  gST->ConOut->OutputString (gST->ConOut, Wide);
+ }
+ 
+ STATIC
+@@ -601,16 +625,31 @@
+   UINT64                          Video[6];
+ 
+   (VOID)This;
++  V5Mark ("V5: BOOT-CALLBACK-ENTERED");
++  {
++    CHAR16 Line[160];
++    UnicodeSPrint (Line, sizeof (Line),
++      L"V5: This=0x%lx Boot=0x%lx Req=0x%lx ReqVol=0x%lx KPath=0x%lx",
++      (UINT64)(UINTN)This, (UINT64)(UINTN)This->Boot, (UINT64)(UINTN)Request,
++      (Request != NULL) ? (UINT64)(UINTN)Request->Volume : 0,
++      (Request != NULL) ? (UINT64)(UINTN)Request->KernelPath : 0);
++    if ((gST != NULL) && (gST->ConOut != NULL)) {
++      gST->ConOut->OutputString (gST->ConOut, Line);
++    }
++  }
+   if ((Request == NULL) || (Request->Volume == NULL) || (Request->KernelPath == NULL)) { return EFI_INVALID_PARAMETER; }
++  V5Mark ("V6: PAST-NULL-CHECK");
+   if ((Request->KextCount != 0) || (Request->DeviceTree != NULL) || (Request->DeviceTreeSize != 0) ||
+       (DarwinCurrentEl () != 4)) {
+     Print (L"DARWINBOOT: unsupported inputs or exception level; firmware retained\n");
+     return EFI_UNSUPPORTED;
+   }
++  V5Mark ("V6: PAST-EL-CHECK");
+   if (!RamdiskLayout (Request->Ramdisk, Request->RamdiskSize, &RamdiskExpandedSize, &RamdiskPacked)) {
+     Print (L"DARWINBOOT: ramdisk layout rejected, %lu bytes\n", (UINT64)Request->RamdiskSize);
+     return EFI_BAD_BUFFER_SIZE;
+   }
++  V5Mark ("V6: PAST-RAMDISK");
+   ZeroMem (CommandLine, sizeof (CommandLine));
+   if (Request->BootArgs != NULL) {
+     for (Index = 0; Request->BootArgs[Index] != 0; Index++) {
+@@ -634,13 +673,88 @@
+   Address = 0;
+   Capacity = 0;
+   Status = gBS->HandleProtocol (Request->Volume, &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs);
++  V5Mark ("V6: PAST-HANDLEPROTOCOL");
+   if (EFI_ERROR (Status)) { return Status; }
+   Status = Fs->OpenVolume (Fs, &Root);
++  V5Mark ("V6: PAST-OPENVOLUME");
+   if (EFI_ERROR (Status)) { return Status; }
+   Status = ReadFile (Root, Request->KernelPath, SIZE_128MB, &Image, &ImageSize);
++  V5Mark ("V6: PAST-READFILE");
+   if (EFI_ERROR (Status)) { goto Fail; }
++  V5Mark ("V7: KERNEL-READ-OK");
+   Status = ParseKernel (Image, ImageSize, &Kernel);
+   if (EFI_ERROR (Status)) { goto Fail; }
++  V5Mark ("V7: PARSE-OK");
++  {
++    // V10: collect the loaded-image map entries overlapping the ELR window
++    // [0xC6900000,0xC6950000), then print them. Collect first, print after,
++    // so no table pointer is held across Console output. The exception handler
++    // never walks tables; attribution is done offline with this same-run map.
++    EFI_DEBUG_IMAGE_INFO_TABLE_HEADER *DbgHeader = NULL;
++    EFI_DEBUG_IMAGE_INFO             *DbgEntry;
++    UINTN                            TIndex;
++    UINTN                            Count;
++    UINT64                           Ranges[16][2];
++    UINTN                            NRanges;
++
++    NRanges = 0;
++    if ((gST != NULL) && (gST->ConfigurationTable != NULL)) {
++      for (TIndex = 0; TIndex < gST->NumberOfTableEntries; TIndex++) {
++        if (CompareGuid (&gST->ConfigurationTable[TIndex].VendorGuid, &gEfiDebugImageInfoTableGuid)) {
++          DbgHeader = (EFI_DEBUG_IMAGE_INFO_TABLE_HEADER *)gST->ConfigurationTable[TIndex].VendorTable;
++          break;
++        }
++      }
++    }
++    if (DbgHeader == NULL) {
++      V5Mark ("V10 DIIT-MISS");
++    } else if ((DbgHeader->UpdateStatus & EFI_DEBUG_IMAGE_INFO_UPDATE_IN_PROGRESS) != 0) {
++      V5Mark ("V10 DIIT-INPROGRESS");
++    } else {
++      Count = DbgHeader->TableSize;
++      if (Count > 512) { Count = 512; }
++      DbgEntry = DbgHeader->EfiDebugImageInfoTable;
++      if (DbgEntry == NULL) {
++        V5Mark ("V10 DIIT-NULL");
++      } else {
++        for (TIndex = 0; TIndex < Count; TIndex++) {
++          EFI_DEBUG_IMAGE_INFO_NORMAL *Norm;
++          EFI_LOADED_IMAGE_PROTOCOL   *Li;
++          UINT64                       Base;
++          UINT64                       Size;
++          if (DbgEntry[TIndex].NormalImage == NULL) { continue; }
++          Norm = DbgEntry[TIndex].NormalImage;
++          if ((UINTN)Norm->ImageInfoType != EFI_DEBUG_IMAGE_INFO_TYPE_NORMAL) { continue; }
++          Li = Norm->LoadedImageProtocolInstance;
++          if (Li == NULL) { continue; }
++          Base = (UINT64)(UINTN)Li->ImageBase;
++          Size = (UINT64)Li->ImageSize;
++          if (Size == 0) { continue; }
++          // Half-open overlap with [Lo,Hi), with overflow guard.
++          if ((Base < 0xC6950000ULL) && (Size > 0) &&
++              ((Base >= 0xC6900000ULL) || (Size > 0xC6900000ULL - Base)) &&
++              (NRanges < 16)) {
++            Ranges[NRanges][0] = Base;
++            Ranges[NRanges][1] = Size;
++            NRanges++;
++          }
++        }
++      }
++    }
++    if (NRanges == 0) {
++      V5Mark ("V10 IMG-MISS");
++    } else {
++      UINTN R;
++      for (R = 0; R < NRanges; R++) {
++        CHAR16 Line[96];
++        UnicodeSPrint (Line, sizeof (Line), L"V10 IMG %016lx +%lx\r\n",
++          (UINT64)Ranges[R][0], (UINT64)Ranges[R][1]);
++        if ((gST != NULL) && (gST->ConOut != NULL)) {
++          gST->ConOut->OutputString (gST->ConOut, Line);
++        }
++      }
++    }
++  }
+   Length = StrSize (Request->KernelPath);
+   TreePath = AllocatePool (Length + 11 * sizeof (CHAR16));
+   if (TreePath == NULL) { Status = EFI_OUT_OF_RESOURCES; goto Fail; }
+@@ -721,6 +835,15 @@
+   if (EFI_ERROR (Status)) { goto Fail; }
+   Status = AllocateWindow (&Kernel, WindowSize, &Address);
+   if (EFI_ERROR (Status)) { goto Fail; }
++  {
++    CHAR16 Line[80];
++    UnicodeSPrint (Line, sizeof (Line), L"V7 WIN 0x%lx size 0x%lx",
++      (UINT64)Address, (UINT64)WindowSize);
++    if ((gST != NULL) && (gST->ConOut != NULL)) {
++      gST->ConOut->OutputString (gST->ConOut, Line);
++    }
++  }
++  V5Mark ("V7: WINDOW-OK");
+   ArgsAddress = ALIGN_VALUE (Address + Kernel.End - Kernel.Base, SIZE_16KB);
+   TreeAddress = ArgsAddress + EFI_PAGE_SIZE;
+   RamdiskAddress = ALIGN_VALUE (TreeAddress + TreeSize, EFI_PAGE_SIZE);
+@@ -734,6 +857,15 @@
+     Status = EFI_BAD_BUFFER_SIZE;
+     goto Fail;
+   }
++  {
++    CHAR16 Line[80];
++    UnicodeSPrint (Line, sizeof (Line), L"V7 USED 0x%lx nseg %lu",
++      (UINT64)Used, (UINT64)Kernel.Count);
++    if ((gST != NULL) && (gST->ConOut != NULL)) {
++      gST->ConOut->OutputString (gST->ConOut, Line);
++    }
++  }
++  V5Mark ("V7: BEFORE-ZEROMEM");
+   ZeroMem ((VOID *)(UINTN)Address, (UINTN)Used);
+   for (Index = 0; Index < Kernel.Count; Index++) {
+     CopyMem ((VOID *)(UINTN)(Address + Kernel.Segments[Index].Address - Kernel.Base),
+@@ -742,6 +874,7 @@
+   Args = (DARWIN_BOOT_ARGS *)(UINTN)ArgsAddress;
+   Args->Revision = 2;
+   Args->Version = 2;
++  V5Mark ("V7: COPY-DONE");
+   Args->VirtualBase = Kernel.Base;
+   Args->PhysicalBase = Address;
+   Args->MemorySize = WindowSize;
+@@ -867,6 +1000,16 @@
+   if (!EFI_ERROR (Status)) {
+     Loaded->Unload = Unload;
+     Print (L"DARWINBOOT: loader v2 installed EL%u\n", (UINT32)(DarwinCurrentEl () >> 2));
++    V5Mark ("V5: PROTOCOL-INSTALLED");
++    {
++      CHAR16 Line[160];
++      UnicodeSPrint (Line, sizeof (Line), L"V5: mLoader=0x%lx Boot=0x%lx Rev=0x%x ImgBase=0x%lx ImgSize=0x%lx",
++        (UINT64)(UINTN)&mLoader, (UINT64)(UINTN)mLoader.Boot, (UINT32)mLoader.Revision,
++        (UINT64)(UINTN)Loaded->ImageBase, (UINT64)Loaded->ImageSize);
++      if ((gST != NULL) && (gST->ConOut != NULL)) {
++        gST->ConOut->OutputString (gST->ConOut, Line);
++      }
++    }
+   }
+   return Status;
+ }

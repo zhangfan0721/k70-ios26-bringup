@@ -167,7 +167,8 @@ jobs:
           # Both patches are CRLF because the SiliciumPkg sources are CRLF.
           PATCH_ESR="$GITHUB_WORKSPACE/patches/sec-exception-registers.patch"
           PATCH_C="$GITHUB_WORKSPACE/patches/sec-archsec-registers.patch"
-          for P in "$PATCH_ESR" "$PATCH_C"; do
+          PATCH_H="$GITHUB_WORKSPACE/patches/sec-header-signature.patch"
+          for P in "$PATCH_ESR" "$PATCH_H" "$PATCH_C"; do
             test -f "$P" || { echo "patch missing: $P"; exit 1; }
             git apply --check "$P"
             git apply "$P"

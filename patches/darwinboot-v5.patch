@@ -1,0 +1,68 @@
+--- a/DarwinBootPkg/Driver/DarwinBoot.c
++++ b/DarwinBootPkg/Driver/DarwinBoot.c
+@@ -547,6 +547,29 @@
+ }
+ 
+ STATIC
++VOID
++V5Mark (
++  IN CONST CHAR8  *Tag
++  )
++{
++  CHAR16  Wide[100];
++  UINTN   Index;
++
++  if ((gST == NULL) || (gST->ConOut == NULL)) {
++    return;
++  }
++
++  for (Index = 0; (Index < 48) && (Tag[Index] != 0); Index++) {
++    Wide[Index] = (CHAR16)Tag[Index];
++  }
++
++  Wide[Index++] = L'\r';
++  Wide[Index++] = L'\n';
++  Wide[Index]   = 0;
++  gST->ConOut->OutputString (gST->ConOut, Wide);
++}
++
++STATIC
+ EFI_STATUS
+ EFIAPI
+ Boot (
+@@ -601,6 +624,18 @@
+   UINT64                          Video[6];
+ 
+   (VOID)This;
++  V5Mark ("V5: BOOT-CALLBACK-ENTERED");
++  {
++    CHAR16 Line[160];
++    UnicodeSPrint (Line, sizeof (Line),
++      L"V5: This=0x%lx Boot=0x%lx Req=0x%lx ReqVol=0x%lx KPath=0x%lx",
++      (UINT64)(UINTN)This, (UINT64)(UINTN)mLoader.Boot, (UINT64)(UINTN)Request,
++      (Request != NULL) ? (UINT64)(UINTN)Request->Volume : 0,
++      (Request != NULL) ? (UINT64)(UINTN)Request->KernelPath : 0);
++    if ((gST != NULL) && (gST->ConOut != NULL)) {
++      gST->ConOut->OutputString (gST->ConOut, Line);
++    }
++  }
+   if ((Request == NULL) || (Request->Volume == NULL) || (Request->KernelPath == NULL)) { return EFI_INVALID_PARAMETER; }
+   if ((Request->KextCount != 0) || (Request->DeviceTree != NULL) || (Request->DeviceTreeSize != 0) ||
+       (DarwinCurrentEl () != 4)) {
+@@ -867,6 +902,16 @@
+   if (!EFI_ERROR (Status)) {
+     Loaded->Unload = Unload;
+     Print (L"DARWINBOOT: loader v2 installed EL%u\n", (UINT32)(DarwinCurrentEl () >> 2));
++    V5Mark ("V5: PROTOCOL-INSTALLED");
++    {
++      CHAR16 Line[160];
++      UnicodeSPrint (Line, sizeof (Line), L"V5: mLoader=0x%lx Boot=0x%lx Rev=0x%x ImgBase=0x%lx ImgSize=0x%lx",
++        (UINT64)(UINTN)&mLoader, (UINT64)(UINTN)mLoader.Boot, (UINT32)mLoader.Revision,
++        (UINT64)(UINTN)Loaded->ImageBase, (UINT64)Loaded->ImageSize);
++      if ((gST != NULL) && (gST->ConOut != NULL)) {
++        gST->ConOut->OutputString (gST->ConOut, Line);
++      }
++    }
+   }
+   return Status;
+ }

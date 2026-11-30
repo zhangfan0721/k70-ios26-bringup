@@ -354,22 +354,14 @@ jobs:
           cd UniXNU
           DIAG="$GITHUB_WORKSPACE/patches/gen-handoff-diag.py"
           test -f "$DIAG"
-          DB=$(find -L out/vermeer -name DarwinBoot.c 2>/dev/null | head -1)
+          # DarwinBoot is a components.toml submodule checked out at drivers/DarwinBoot;
+          # the tree links it, so patching the submodule source is what gets compiled.
+          DB="drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c"
+          test -f "$DB" || { echo "DarwinBoot.c missing at $DB"; ls -d drivers/*/ 2>/dev/null | head; exit 1; }
           echo "DarwinBoot.c: $DB"
-          if [ -z "$DB" ]; then
-            echo "find missed; trying the tree drivers link"
-            for d in $(find out/vermeer -maxdepth 4 -type l -name DarwinBoot 2>/dev/null); do
-              echo "link: $d -> $(readlink -f "$d")"
-              DB=$(find -L "$(readlink -f "$d")" -name DarwinBoot.c 2>/dev/null | head -1)
-              [ -n "$DB" ] && break
-            done
-          fi
-          if [ -z "$DB" ]; then echo "DarwinBoot.c not found anywhere"; find out/vermeer -maxdepth 5 -name "*DarwinBoot*" 2>/dev/null | head -20; exit 1; fi
-          test -f "$DB"
           python3 "$DIAG" "$DB"
-          grep -c "V11: entry_pa" "$DB"
-          echo "  V11 diagnostics inserted into the compiled tree"
-
+          grep -c "V11 entry_pa" "$DB"
+          echo "  V11 diagnostics inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |

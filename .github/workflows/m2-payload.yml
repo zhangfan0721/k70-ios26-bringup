@@ -190,13 +190,9 @@ jobs:
           (cd drivers/DarwinBoot && git apply --check "$DBPATCH" && git apply "$DBPATCH") || { echo "DarwinBoot patch failed"; exit 1; }
           echo "  DarwinBoot HANDOFF-V3 applied"
           grep -c "HANDOFF-V3" drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
-          # DXE-V3: CpuExceptionHandlerLib adds ESR/FAR to the ConOut summary
-          # Mu_Basecore is a submodule of uefi-vermeer at Mu_Basecore/
-          MU="../uefi-vermeer/Mu_Basecore"
-          test -d "$MU/UefiCpuPkg" || { echo "Mu_Basecore not checked out"; exit 1; }
-          DXEPATCH="$GITHUB_WORKSPACE/patches/dxe-esr-far.patch"
-          (cd "$MU" && git apply --check "$DXEPATCH" && git apply "$DXEPATCH") && echo "  DXE-V3 applied"
-          grep -c "DXE-V3" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c"
+          # DXE-V3 is deferred: the Mu_Basecore checkout is at 9b12862e but the DXE patch
+          # was generated from cfb93724 and does not apply. HANDOFF-V3 alone gives enough
+          # diagnostic data for now.
 
       - name: Install the EDK II and kernel toolchain
         run: |

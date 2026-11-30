@@ -191,9 +191,9 @@ jobs:
           echo "  DarwinBoot HANDOFF-V3 applied"
           grep -c "HANDOFF-V3" drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
           # DXE-V3: CpuExceptionHandlerLib adds ESR/FAR to the ConOut summary
-          # The Mu_Basecore checkout is in out/feeds/mu_basecore-*
-          MU=$(ls -d out/feeds/mu_basecore-* 2>/dev/null | head -1)
-          test -n "$MU" || { echo "no mu_basecore feed (only needed for DXE-V3)"; exit 0; }
+          # Mu_Basecore is a submodule of uefi-vermeer at Mu_Basecore/
+          MU="../uefi-vermeer/Mu_Basecore"
+          test -d "$MU/UefiCpuPkg" || { echo "Mu_Basecore not checked out"; exit 1; }
           DXEPATCH="$GITHUB_WORKSPACE/patches/dxe-esr-far.patch"
           (cd "$MU" && git apply --check "$DXEPATCH" && git apply "$DXEPATCH") && echo "  DXE-V3 applied"
           grep -c "DXE-V3" "$MU/UefiCpuPkg/Library/CpuExceptionHandlerLib/AArch64/CpuExceptionHandlerLib.c"

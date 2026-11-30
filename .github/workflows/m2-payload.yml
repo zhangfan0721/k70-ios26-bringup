@@ -94,14 +94,17 @@ jobs:
               --name k70-ios26-m2-kernel --dir kernel-staging
           KM=$(find kernel-staging -name "kernel.macho" | head -1)
           test -n "$KM" || { echo "no kernel.macho in that run"; exit 1; }
-          echo "kernel.macho: $KM ($(wc -c < "$KM") bytes)"
-          echo "sha256: $(shasum -a 256 "$KM" | cut -d" " -f1)"
-          mkdir -p UniXNU/out/vermeer/$PROFILE_DIR/kernel
-          cp "$KM" UniXNU/out/vermeer/$PROFILE_DIR/kernel/kernel.macho
-          # The sidecar the payload step reads next to the kernel.
-          KJ="$KM.json"
-          [ -f "$KJ" ] && cp "$KJ" UniXNU/out/vermeer/$PROFILE_DIR/kernel/kernel.macho.json || true
-          ls -l UniXNU/out/vermeer/$PROFILE_DIR/kernel/
+          SIZE=$(wc -c < "$KM")
+          DIGEST=$(shasum -a 256 "$KM" | cut -d" " -f1)
+          echo "kernel.macho: $KM ($SIZE bytes) sha256 $DIGEST"
+          # payload.py:110 looks for ctx.work/kernel/kernel.macho, and ctx.work is
+          # out/vermeer/<profile>/vermeer -- one level deeper than out/vermeer/<profile>.
+          test "$SIZE" -gt 10000000 || { echo "kernel.macho is only $SIZE bytes"; exit 1; }
+          mkdir -p "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel"
+          cp "$KM" "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/kernel.macho"
+          [ -f "$KM.json" ] && cp "$KM.json" "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/kernel.macho.json" || true
+          echo "$DIGEST" > /tmp/kernel.sha256
+          ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/"
 
       - name: Download the 23G90 owner policies
         if: inputs.steps == 'payload'
@@ -242,28 +245,58 @@ jobs:
           ls -d out/vermeer 2>/dev/null; ls out/vermeer 2>/dev/null | head -20
 
 
-      - name: Stage the reviewed anchors and the 23G90 policies into the tree
+      - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |
           set -euo pipefail
           cd UniXNU
-          # The payload step copies root-policies.bin out of the storage archive, and the
-          # archive builder only looks in TREE/build/verified-root-23G90 (build-arm-driver.py
-          # runs from the assembled tree, so its ROOT is TREE, not the UniXNU checkout).
-          cp "$GITHUB_WORKSPACE/fixtures/fileset-23G90-symbols.json" kits/XnuPrelink/fixtures/
+          # payload.py:141 reads [payload].root_policies, which points at
+          # TREE/build/sheng-source-storage/root-policies.bin. Normally
+          # build-sheng-source-storage.py writes it during `build kernel`, but this job
+          # never compiles anything, so assemble the same VROOTB01 container here from
+          # the signed 544-byte headers the policies job produced.
+          #
+          # Layout, from build-sheng-source-storage.py:193-198:
+          #   32-byte header  "<8sQQQ" = VROOTB01, version, count, total_bytes
+          #   count * 16-byte table entries "<QQ" = offset, length
+          #   the headers themselves
           TREE=$(ls -d out/vermeer/*/vermeer/tree | head -1)
           test -n "$TREE" || { echo "no assembled tree"; exit 1; }
-          echo "tree: $TREE"
-          DEST="$TREE/build/verified-root-23G90"
-          rm -rf "$DEST"; mkdir -p "$DEST"
-          cp -R out/ipsw/23G90/scripts-policies/OS out/ipsw/23G90/scripts-policies/SystemOS "$DEST/"
-          for w in OS SystemOS; do
-            for f in manifest.header.bin trusted-key.bin verification.json; do
-              test -f "$DEST/$w/$f" || { echo "MISSING $w/$f"; exit 1; }
-            done
-          done
-          find "$DEST" -type f -exec ls -l {} \;
-
+          OUT="$TREE/build/sheng-source-storage"
+          mkdir -p "$OUT"
+          python3 - "$GITHUB_WORKSPACE/policies-staging" "$OUT/root-policies.bin" "$PROFILE_DIR" <<"PY"
+          import os, struct, sys, tomllib
+          from pathlib import Path
+          staging, out_path, profile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+          src = next(staging.rglob("verified-root-23G90"))
+          root = tomllib.loads(Path("profiles/os", profile, "profile.toml").read_text())["root"]
+          names = ("OS", "SystemOS")
+          keys = {n: (src / n / "trusted-key.bin").read_bytes() for n in names}
+          assert all(len(k) == 395 for k in keys.values()), "anchor must be 395 bytes"
+          assert len({k for k in keys.values()}) == 1, "both windows must share one anchor"
+          manifests = []
+          for n in names:
+              hdr = (src / n / "manifest.header.bin").read_bytes()
+              want = root[f"{n.lower()}_image_sha256"]
+              assert len(hdr) == 544, f"{n} header is {len(hdr)} bytes, not 544"
+              assert hdr[:7] == b"VROOT01" and hdr[7] == 0, f"{n} header magic is {hdr[:8]!r}"
+              assert hdr[56:88].hex() == want, f"{n} header does not describe the profile image"
+              print(f"  {n}: 544 bytes, image {want[:16]}...")
+              manifests.append(hdr)
+          cursor = 32 + 16 * len(manifests)
+          table = bytearray()
+          for data in manifests:
+              table += struct.pack("<QQ", cursor, len(data))
+              cursor += len(data)
+          bundle = struct.pack("<8sQQQ", b"VROOTB01", 1, len(manifests), cursor) + table + b"".join(manifests)
+          out_path.write_bytes(bundle)
+          print(f"  root-policies.bin: {len(bundle)} bytes")
+          back = out_path.read_bytes()
+          assert back[:8] == b"VROOTB01" and struct.unpack_from("<Q", back, 8)[0] == 1
+          assert struct.unpack_from("<Q", back, 24)[0] == len(back), "total size field mismatch"
+          print("  header re-read and validated")
+          PY
+          ls -l "$OUT/root-policies.bin"
       - name: Build the vermeer firmware through unixnu
         run: |
           set +e
@@ -326,7 +359,17 @@ jobs:
         run: |
           set +e
           cd UniXNU
+          KERNEL_ABS="$(pwd)/out/vermeer/$PROFILE_DIR/vermeer/kernel/kernel.macho"
+          test -f "$KERNEL_ABS" || { echo "kernel missing at $KERNEL_ABS"; exit 1; }
+          NOW=$(shasum -a 256 "$KERNEL_ABS" | cut -d" " -f1)
+          WANT=$(cat /tmp/kernel.sha256)
+          echo "kernel: $KERNEL_ABS ($(wc -c < "$KERNEL_ABS") bytes)"
+          echo "  staged sha256: $NOW"
+          echo "  expected     : $WANT"
+          test "$NOW" = "$WANT" || { echo "kernel.macho changed after staging"; exit 1; }
           ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
+              --uefi ../uefi-vermeer \
+              --kernel "$KERNEL_ABS" \
               --unique-chip-id "${{ inputs.unique_chip_id }}" 2>&1 | tee /tmp/payload.log
           RC=${PIPESTATUS[0]}
           echo "unixnu build payload exit=$RC"
@@ -339,7 +382,18 @@ jobs:
         run: |
           set +e
           cd UniXNU
-          ./unixnu bootimg -D ../UniXNU-vermeer --os "$PROFILE_DIR" 2>&1 | tee /tmp/bootimg.log
+          # Pin the three inputs bootimg would otherwise discover: the firmware volume this
+          # job just built, and the board DTB from this repository.
+          FD_ABS="$(pwd)/out/SILICIUM_UEFI.fd"
+          DTB_ABS="$GITHUB_WORKSPACE/board/vermeer.dtb"
+          test -f "$FD_ABS"  || { echo "firmware volume missing: $FD_ABS"; exit 1; }
+          test -f "$DTB_ABS" || { echo "board DTB missing: $DTB_ABS"; exit 1; }
+          echo "fd : $FD_ABS ($(wc -c < "$FD_ABS") bytes)"
+          echo "dtb: $DTB_ABS ($(wc -c < "$DTB_ABS") bytes)"
+          ./unixnu bootimg -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
+              --uefi ../uefi-vermeer \
+              --fd "$FD_ABS" \
+              --dtb "$DTB_ABS" 2>&1 | tee /tmp/bootimg.log
           RC=${PIPESTATUS[0]}
           echo "unixnu bootimg exit=$RC"
           [ "$RC" -ne 0 ] && { echo "--- last 100 lines ---"; tail -100 /tmp/bootimg.log; exit "$RC"; }

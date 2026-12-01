@@ -365,7 +365,9 @@ jobs:
           ES="drivers/DarwinBoot/DarwinBootPkg/Driver/Entry.S"
           test -f "$ES" || { echo "Entry.S missing at $ES"; exit 1; }
           python3 "$GEN" "$ES" "$SNIP"
-          grep -c "V13_MARK" "$ES"
+          # V21 has no V13_MARK; assert the new prelude and the branch instead.
+          grep -c "V21 diagnostic" "$ES"
+          grep -c "mov x12, x4" "$ES"
           echo "  V21 single rectangle inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'

@@ -377,18 +377,18 @@ jobs:
           python3 "$GEN" "$DB"
           grep -c "V15 PARange" "$DB"
 
-      - name: Add V19 cave marker registers (red band) plus V18/V17 checks
+      - name: Add V20 cave registers for the red marker and cyan boot_args result
         run: |
           set -euo pipefail
           cd UniXNU
           GEN="$GITHUB_WORKSPACE/patches/gen-v13-entry.py"
-          SNIP="$GITHUB_WORKSPACE/patches/v19-entry.S.snippet"
+          SNIP="$GITHUB_WORKSPACE/patches/v20-entry.S.snippet"
           test -f "$GEN" && test -f "$SNIP"
           ES="drivers/DarwinBoot/DarwinBootPkg/Driver/Entry.S"
           test -f "$ES" || { echo "Entry.S missing at $ES"; exit 1; }
           python3 "$GEN" "$ES" "$SNIP"
           grep -c "V13_MARK" "$ES"
-          echo "  V19 cave registers + V18/V17 inserted"
+          echo "  V20 registers + V18/V17 inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |

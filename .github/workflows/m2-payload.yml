@@ -487,8 +487,15 @@ jobs:
           WANT=$(cat /tmp/kernel.sha256)
           echo "kernel: $KERNEL_ABS ($(wc -c < "$KERNEL_ABS") bytes)"
           echo "  staged sha256: $NOW"
-          echo "  expected     : $WANT"
-          test "$NOW" = "$WANT" || { echo "kernel.macho changed after staging"; exit 1; }
+          echo "  download sha256: $WANT"
+          # V27 intentionally patches the kernel after download: verify the trigger and
+          # cave are in place instead of requiring the original hash.
+          if [ "$NOW" = "$WANT" ]; then
+            echo "  kernel unchanged (the V27 marker step did not run?)"
+          else
+            echo "  kernel patched by the V27 marker step"
+            python3 "$GITHUB_WORKSPACE/patches/verify-v27-kernel-only.py" "$KERNEL_ABS"
+          fi
           ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
               --uefi ../uefi-vermeer \
               --kernel "$KERNEL_ABS" \

@@ -118,17 +118,17 @@ jobs:
           echo "$DIGEST" > /tmp/kernel.sha256
           ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/"
 
-      - name: Install the V44 dual probe (magenta at the store, green after it)
+      - name: Install the V45 dual probe (loop entry to loop exit)
         run: |
           set -euo pipefail
-          PATCH="$GITHUB_WORKSPACE/patches/patch-v44-kernel.py"
+          PATCH="$GITHUB_WORKSPACE/patches/patch-v45-kernel.py"
           test -f "$PATCH"
           # The kernel lands under UniXNU/out after the download step; find kernel.macho.
           KM=$(find . -name kernel.macho -path "*kernel*" 2>/dev/null | head -1)
           test -n "$KM" || { echo "kernel.macho not found"; find . -name "kernel.macho" 2>/dev/null | head; exit 1; }
           echo "kernel: $KM"
           python3 "$PATCH" "$KM"
-          echo "  V44 dual probe installed"
+          echo "  V45 dual probe installed"
 
       - name: Download the 23G90 owner policies
         if: inputs.steps == 'payload'
@@ -494,7 +494,7 @@ jobs:
             echo "  kernel unchanged (the V27 marker step did not run?)"
           else
             echo "  kernel patched by the V27 marker step"
-            python3 "$GITHUB_WORKSPACE/patches/verify-v44-kernel-only.py" "$KERNEL_ABS"
+            python3 "$GITHUB_WORKSPACE/patches/verify-v45-kernel-only.py" "$KERNEL_ABS"
           fi
           ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
               --uefi ../uefi-vermeer \
@@ -553,8 +553,8 @@ jobs:
           test -f "$VERIFY" && test -f "$REPORT" && test -f "$IMG"
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
-          # V44 chains two probes in one run: magenta before the native store, green after it.
-          python3 "$GITHUB_WORKSPACE/patches/verify-v44-kernel.py" "$IMG" "$REPORT"
+          # V45 chains loop entry (0x...53194) to loop exit (0x...531d4) in one run.
+          python3 "$GITHUB_WORKSPACE/patches/verify-v45-kernel.py" "$IMG" "$REPORT"
 
       - name: Upload the firmware and any payload
         if: always()

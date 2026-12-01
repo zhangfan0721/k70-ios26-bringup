@@ -3,9 +3,9 @@ import sys
 p = sys.argv[1]
 t = open(p, encoding='utf-8').read()
 
-# V21: the cave only overwrites the rectangle the firmware painted.
+# V23: the cave overwrites the rectangle the firmware painted after the MMU went off.
 #   x14 = rectangle start, x15 = rectangle end, w17 = magenta.
-# No boot_args dereference, no other drawing.
+# No boot_args dereference, no other drawing, then stop.
 old = '''    1: (".text\\n.global _start\\n_start:\\n"
         "  ldr x1, [x0, #0x28]\\n"
         "  cbz x1, target\\n"
@@ -29,4 +29,4 @@ new = '''    1: (".text\\n.global _start\\n_start:\\n"
 assert old in t, 'guarded SOURCES[1] block not found'
 t = t.replace(old, new, 1)
 open(p, 'w', encoding='utf-8').write(t)
-print('V21 cave: overwrite [x14,x15) with w17 (magenta), then stop')
+print('V23 cave: overwrite [x14,x15) with w17, then stop')

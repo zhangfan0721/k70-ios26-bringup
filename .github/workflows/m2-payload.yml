@@ -355,40 +355,18 @@ jobs:
           echo "--- tree ---"
           ls -d out/vermeer 2>/dev/null; ls out/vermeer 2>/dev/null | head -20
 
-      - name: Add V12 colour-coded kernel-byte verdict (pre-EBS framebuffer blocks)
-        run: |
-          set -euo pipefail
-          cd UniXNU
-          DIAG="$GITHUB_WORKSPACE/patches/gen-v12-color.py"
-          test -f "$DIAG"
-          DB="drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c"
-          test -f "$DB" || { echo "DarwinBoot.c missing at $DB"; exit 1; }
-          python3 "$DIAG" "$DB"
-          grep -c "V12: colour" "$DB"
-          echo "  V12 colour verdict inserted"
-      - name: Add V15 PARange print (pre-EBS)
-        run: |
-          set -euo pipefail
-          cd UniXNU
-          GEN="$GITHUB_WORKSPACE/patches/gen-v15-parange.py"
-          test -f "$GEN"
-          DB="drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c"
-          test -f "$DB"
-          python3 "$GEN" "$DB"
-          grep -c "V15 PARange" "$DB"
-
-      - name: Add V20 cave registers for the red marker and cyan boot_args result
+      - name: Install the V21 single-rectangle DarwinEnter
         run: |
           set -euo pipefail
           cd UniXNU
           GEN="$GITHUB_WORKSPACE/patches/gen-v13-entry.py"
-          SNIP="$GITHUB_WORKSPACE/patches/v20-entry.S.snippet"
+          SNIP="$GITHUB_WORKSPACE/patches/v21-entry.S.snippet"
           test -f "$GEN" && test -f "$SNIP"
           ES="drivers/DarwinBoot/DarwinBootPkg/Driver/Entry.S"
           test -f "$ES" || { echo "Entry.S missing at $ES"; exit 1; }
           python3 "$GEN" "$ES" "$SNIP"
           grep -c "V13_MARK" "$ES"
-          echo "  V20 registers + V18/V17 inserted"
+          echo "  V21 single rectangle inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |
@@ -565,16 +543,6 @@ jobs:
               print(f"  first 16 bytes: {d[:16].hex()}")
           PY
           done
-
-      - name: Verify V17 vector table alignment in the built DarwinBoot PE
-        run: |
-          set -euo pipefail
-          FD=$(find . -name "SILICIUM_UEFI.fd" 2>/dev/null | head -1)
-          test -n "$FD" || { echo "no firmware volume"; exit 1; }
-          echo "fd: $FD"
-          # Informational: the FV compresses its FFS, so the PE scan may not see the
-          # table. The source keeps .balign 2048 immediately before .Lv17_vectors.
-          python3 "$GITHUB_WORKSPACE/patches/verify-v17-vectors.py" "$FD" || true
 
       - name: FAT readback verification (final boot.img)
         if: inputs.steps == 'payload'

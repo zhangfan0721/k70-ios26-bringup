@@ -1,0 +1,353 @@
+
+// Paint the same strip inside the original green band at both checkpoints.
+// x12 = framebuffer base, x13 = framebuffer size in bytes.
+// N = align_down(x13 >> 6, 8); write [FB + N, FB + 2*N).
+.macro V13_MARK low, high
+  cbz  x12, .Lv13_done\@
+  tst  x12, #7
+  b.ne .Lv13_done\@
+  lsr  x14, x13, #6
+  bic  x14, x14, #7
+  cbz  x14, .Lv13_done\@
+
+  adds x15, x12, x14
+  b.cs .Lv13_done\@
+  adds x16, x15, x14
+  b.cs .Lv13_done\@
+  mov  x17, x15
+  movz w10, #\low
+  movk w10, #\high, lsl #16
+
+.Lv13_paint\@:
+  stp  w10, w10, [x17], #8
+  cmp  x17, x16
+  b.lo .Lv13_paint\@
+  dsb  sy
+
+#if defined(V13_FB_NORMAL_WB)
+  mrs  x8, ctr_el0
+  ubfx x8, x8, #16, #4
+  mov  x9, #4
+  lsl  x8, x9, x8
+  sub  x9, x8, #1
+  bic  x17, x15, x9
+  sub  x14, x16, #1
+  bic  x14, x14, x9
+
+.Lv13_clean\@:
+  dc   cvac, x17
+  cmp  x17, x14
+  b.eq .Lv13_clean_done\@
+  add  x17, x17, x8
+  b    .Lv13_clean\@
+.Lv13_clean_done\@:
+  dsb  sy
+#endif
+
+.Lv13_done\@:
+.endm
+
+// w10 = BGRA pixel. N = align_down(FbBytes / 64, 8).
+// slot 2 starts at FB + 2*N; slot 3 starts at FB + 3*N.
+.macro V14_STRIP slot
+  cbz  x12, .Lv14_done\@
+  tst  x12, #7
+  b.ne .Lv14_done\@
+  lsr  x14, x13, #6
+  bic  x14, x14, #7
+  cbz  x14, .Lv14_done\@
+
+.if \slot == 2
+  lsl  x15, x14, #1
+.else
+  add  x15, x14, x14, lsl #1
+.endif
+  adds x15, x12, x15
+  b.cs .Lv14_done\@
+
+  mov  x16, #0x10000
+  cmp  x14, x16
+  csel x16, x14, x16, ls       // min(N, 64 KiB)
+  adds x16, x15, x16
+  b.cs .Lv14_done\@
+
+.Lv14_fill\@:
+  stp  w10, w10, [x15], #8
+  cmp  x15, x16
+  b.lo .Lv14_fill\@
+  dsb  sy
+.Lv14_done\@:
+.endm
+
+// V16: draw one half of slot 3 in the same green band. first=0 -> [FB+3N, FB+3N+half),
+// first=1 -> [FB+3N+half, FB+4N). half = align_down(N/2, 8). Uses x14-x17 scratch; keeps x0-x3, x12/x13.
+.macro V16_HALF first
+  cbz  x12, .Lv16_done\@
+  tst  x12, #7
+  b.ne .Lv16_done\@
+  lsr  x14, x13, #6
+  bic  x14, x14, #7
+  cbz  x14, .Lv16_done\@
+  add  x15, x14, x14, lsl #1   // x15 = 3N
+  adds x15, x12, x15           // x15 = FB+3N
+  b.cs .Lv16_done\@
+  lsr  x16, x14, #1
+  bic  x16, x16, #7            // x16 = half
+  cbz  x16, .Lv16_done\@
+.if \first == 0
+  mov  x17, x15                // start = FB+3N, len = half
+.else
+  adds x17, x15, x16           // start = FB+3N+half
+  b.cs .Lv16_done\@
+  sub  x16, x14, x16           // len = N - half
+.endif
+  adds x16, x17, x16           // end = start + len
+  b.cs .Lv16_done\@
+.Lv16_fill\@:
+  stp  w10, w10, [x17], #8
+  cmp  x17, x16
+  b.lo .Lv16_fill\@
+  dsb  sy
+.Lv16_done\@:
+.endm
+
+ASM_FUNC(DarwinEnter)
+  mov x12, x4                 // Save original framebuffer base.
+  mov x13, x5                 // Save original framebuffer size.
+  msr daifset, #15
+
+  // Original green bar.
+  cbz x4, 2f
+  lsr x9, x5, #4
+  bic x9, x9, #7
+  mov w10, #0xff00
+  movk w10, #0xff00, lsl #16
+  mov x11, x4
+3:
+  stp w10, w10, [x11], #8
+  subs x9, x9, #8
+  b.hi 3b
+  dsb sy
+
+2:
+  V13_MARK 0xffff, 0xff00     // Early: cyan (BGRA 0xff00ffff).
+
+  // Original cache maintenance.
+  add x5, x2, x3
+  mrs x6, ctr_el0
+  ubfx x6, x6, #16, #4
+  mov x7, #4
+  lsl x6, x7, x6
+  sub x7, x6, #1
+  bic x4, x2, x7
+  dsb sy
+1:
+  dc civac, x4
+  add x4, x4, x6
+  cmp x4, x5
+  b.lo 1b
+  dsb sy
+  ic iallu
+  dsb sy
+  isb
+
+  V13_MARK 0xff00, 0xffff     // Post-cache: yellow (BGRA 0xffffff00).
+
+  // V14: compare x1 with the expected entry PA (x2 + 0x52D488).
+  movz x14, #0xd488
+  movk x14, #0x52, lsl #16
+  adds x14, x2, x14
+  b.cs .Lv14_x1_bad
+  cmp  x1, x14
+  b.ne .Lv14_x1_bad
+  movz w10, #0xff00
+  movk w10, #0xff00, lsl #16   // green: entry PA correct
+  b    .Lv14_x1_show
+.Lv14_x1_bad:
+  movz w10, #0
+  movk w10, #0xffff, lsl #16   // red: entry PA mismatch
+.Lv14_x1_show:
+  V14_STRIP 2
+
+  // V17: expected addresses for this handoff, not the previous boot.
+  mrs x6, vbar_el1           // Old VBAR, for reference only.
+  mov x11, xzr               // First-fault latch.
+  mov x21, x1                // Expected XNU entry PC.
+  add x22, x1, #0x78         // Expected stage-1 cave PC.
+  add x23, x0, #0x28         // Expected FAR for cave first ldr.
+
+  adr x17, .Lv17_vectors
+  msr vbar_el1, x17
+  isb
+
+  // V18: read VBAR_EL1 back and paint the comparison into [FB+64K, FB+128K).
+  // Green = the register holds what we wrote; red = mismatch. This checks the
+  // register only, not whether the vector page is fetchable with the MMU off.
+  mrs x20, vbar_el1
+  movz w10, #0xffff
+  movk w10, #0xff00, lsl #16       // cyan = VBAR value matches what we wrote
+  movz x19, #0
+  movk x19, #0xffff, lsl #16       // red = mismatch
+  cmp  x20, x17
+  csel w10, w10, w19, eq
+  mov  x19, x12
+  cbz  x19, .Lv18_skip
+  tst  x19, #7
+  b.ne .Lv18_skip
+  // Need at least 128 KiB of framebuffer for [64K,128K).
+  mov  x20, #0x20000
+  cmp  x13, x20
+  b.lo .Lv18_skip
+  adds x19, x19, #0x10000
+  b.cs .Lv18_skip
+  adds x20, x19, #0x10000
+  b.cs .Lv18_skip
+.Lv18_fill:
+  stp  w10, w10, [x19], #8
+  cmp  x19, x20
+  b.lo .Lv18_fill
+  dsb  sy
+.Lv18_skip:
+
+  // Original MMU-off transition and branch.
+  mrs x4, sctlr_el1
+  bic x4, x4, #1
+  bic x4, x4, #4
+  bic x4, x4, #0x1000
+  msr sctlr_el1, x4
+  isb
+  tlbi vmalle1
+  dsb sy
+  isb
+  movn w10, #0                // white: 0xffffffff
+  V16_HALF 0                  // slot3 front half: white = reached pre-BR
+  // V16: read the actual jump target with MMU off; paint back half magenta/red.
+.Lv16_probe_load:
+  ldr  w14, [x1]
+  movz w15, #0x001e
+  movk w15, #0x1400, lsl #16  // expected 0x1400001e
+  movz w10, #0x00ff
+  movk w10, #0xffff, lsl #16  // magenta BGRA 0xFFFF00FF = read OK/value right
+  movz w17, #0
+  movk w17, #0xffff, lsl #16  // red = value wrong
+  cmp  w14, w15
+  csel w10, w10, w17, eq
+  V16_HALF 1                  // slot3 back half: magenta/red result
+
+  // V19: prepare the stage-1 cave marker range and colour (no boot_args dereference).
+  // Falls in [FB+128K, FB+192K), clear of every other diagnostic band.
+  // V19: prepare the stage-1 cave marker. x17 carries the pixel (x16/x17 are
+  // IP0/IP1 and a veneer could clobber them, but this path is br x1 -> b cave
+  // directly, no veneer). Any validation failure must NOT fall through to the
+  // cave with an uninitialised range, so failures stop here instead.
+  cbz  x12, .Lv19_bad
+  tst  x12, #7
+  b.ne .Lv19_bad
+  mov  x16, #0x40000
+  cmp  x13, x16
+  b.lo .Lv19_bad
+
+  // x14/x15: marker range painted red by the cave (proves fetch + write).
+  adds x14, x12, #0x20000
+  b.cs .Lv19_bad
+  adds x15, x14, #0x10000
+  b.cs .Lv19_bad
+  movz w17, #0
+  movk w17, #0xffff, lsl #16   // BGRA red 0xFFFF0000
+
+  // x24/x25: range the cave paints cyan ONLY if the boot_args read returned.
+  // x23: boot_args PA (this is x0 at entry) for the cave to test.
+  adds x24, x15, #0x10000
+  b.cs .Lv19_bad
+  adds x25, x24, #0x10000
+  b.cs .Lv19_bad
+  mov  x23, x0
+  br   x1
+
+.Lv19_bad:
+  b .Lv19_bad
+
+.balign 2048
+.Lv17_vectors:
+  .set .Lv17_slot, 0
+  .rept 16
+    .if (.Lv17_slot == 0) || (.Lv17_slot == 4)
+      b .Lv17_sync
+    .else
+      b .Lv17_stop
+    .endif
+    .space 124
+    .set .Lv17_slot, .Lv17_slot + 1
+  .endr
+
+.Lv17_sync:
+  cbnz x11, .Lv17_stop
+  mov  x11, #1
+
+  mrs  x24, esr_el1
+  mrs  x25, elr_el1
+  mrs  x26, far_el1
+  mrs  x27, spsr_el1
+  mov  x28, x0
+  mov  x29, x1
+
+  ubfx x14, x24, #26, #6
+  cmp  x14, #0x21            // Same-EL Instruction Abort.
+  b.eq .Lv17_iabt
+  cmp  x14, #0x25            // Same-EL Data Abort.
+  b.ne .Lv17_other
+
+  // C: cave first ldr, read direction, FAR valid.
+  tbnz x24, #6, .Lv17_other  // WnR
+  tbnz x24, #10, .Lv17_other // FnV
+  cmp  x25, x22
+  b.ne .Lv17_other
+  cmp  x26, x23
+  b.ne .Lv17_other
+  movz w10, #0
+  movk w10, #0xffff, lsl #16 // C: red 0xffff0000
+  b    .Lv17_paint
+
+.Lv17_iabt:
+  cmp  x25, x21
+  b.eq .Lv17_entry
+  cmp  x25, x22
+  b.ne .Lv17_other
+  movz w10, #0xffff
+  movk w10, #0xff00, lsl #16 // B: cyan 0xff00ffff
+  b    .Lv17_paint
+
+.Lv17_entry:
+  movz w10, #0x8000
+  movk w10, #0xffff, lsl #16 // A: orange 0xffff8000
+  b    .Lv17_paint
+
+.Lv17_other:
+  movz w10, #0x8080
+  movk w10, #0xff80, lsl #16 // D: gray 0xff808080
+
+.Lv17_paint:
+  movz x17, #0xb800, lsl #16
+  cmp  x12, x17
+  b.ne .Lv17_stop
+
+  lsr  x14, x13, #6
+  bic  x14, x14, #7
+  cbz  x14, .Lv17_stop
+  mov  x15, #0x10000
+  cmp  x14, x15
+  csel x14, x14, x15, ls
+  add  x16, x17, x14
+
+.Lv17_fill:
+  stp  w10, w10, [x17], #8
+  cmp  x17, x16
+  b.lo .Lv17_fill
+  dsb  sy
+
+.Lv17_stop:
+  b .Lv17_stop
+
+.purgem V13_MARK
+.purgem V14_STRIP
+.purgem V16_HALF

@@ -222,6 +222,13 @@ jobs:
           python3 -c "import ast; ast.parse(open('$PROBE').read())"
           echo "  guarded stage1-only enabled in board probe"
           grep -c "stage1_only" "$PROBE"
+          # Replace the stage-1 cave with a probe that paints [x14,x15) using w17 and
+          # never dereferences boot_args, so the only thing under test is whether the
+          # entry and the cave are fetchable with the MMU off.
+          CAVE="$GITHUB_WORKSPACE/patches/stage1-minimal-probe.py"
+          test -f "$CAVE"
+          python3 "$CAVE" "$PROBE"
+          grep -c "stp w17, w17" "$PROBE"
           # payload.py must recognize the board key and pass --stage1-only to the probe
           BPATCH="$GITHUB_WORKSPACE/patches/add-entry-probe-bars.patch"
           test -f "$BPATCH"
@@ -370,18 +377,18 @@ jobs:
           python3 "$GEN" "$DB"
           grep -c "V15 PARange" "$DB"
 
-      - name: Add V18 VBAR readback check (cyan) plus V17 fault vectors
+      - name: Add V19 cave marker registers (red band) plus V18/V17 checks
         run: |
           set -euo pipefail
           cd UniXNU
           GEN="$GITHUB_WORKSPACE/patches/gen-v13-entry.py"
-          SNIP="$GITHUB_WORKSPACE/patches/v18-entry.S.snippet"
+          SNIP="$GITHUB_WORKSPACE/patches/v19-entry.S.snippet"
           test -f "$GEN" && test -f "$SNIP"
           ES="drivers/DarwinBoot/DarwinBootPkg/Driver/Entry.S"
           test -f "$ES" || { echo "Entry.S missing at $ES"; exit 1; }
           python3 "$GEN" "$ES" "$SNIP"
           grep -c "V13_MARK" "$ES"
-          echo "  V18 VBAR check + V17 vectors inserted"
+          echo "  V19 cave registers + V18/V17 inserted"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |
@@ -579,6 +586,11 @@ jobs:
           test -f "$VERIFY" && test -f "$REPORT" && test -f "$IMG"
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
+          # V19: confirm the entry still branches to the cave and the cave now starts
+          # with the stp that uses the firmware-provided w17.
+          VK="$GITHUB_WORKSPACE/patches/verify-v19-kernel.py"
+          test -f "$VK"
+          python3 "$VK" "$IMG" "$REPORT"
 
       - name: Upload the firmware and any payload
         if: always()

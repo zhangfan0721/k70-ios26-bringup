@@ -355,21 +355,21 @@ jobs:
           echo "--- tree ---"
           ls -d out/vermeer 2>/dev/null; ls out/vermeer 2>/dev/null | head -20
 
-      - name: Install the V22 udf positive control for the fault path
+      - name: Install the V23 post-MMU-off rectangle and cave override
         run: |
           set -euo pipefail
           cd UniXNU
-          SNIP="$GITHUB_WORKSPACE/patches/v22-entry.S.snippet"
+          SNIP="$GITHUB_WORKSPACE/patches/v23-entry.S.snippet"
           test -f "$SNIP"
           ES="drivers/DarwinBoot/DarwinBootPkg/Driver/Entry.S"
           test -f "$ES" || { echo "Entry.S missing at $ES"; exit 1; }
           # The V21 snippet is a complete Entry.S including the header and
           # DarwinCurrentEl, so replace the file rather than splicing it.
           cp "$SNIP" "$ES"
-          grep -c "V22: install temporary EL1 vectors" "$ES"
+          grep -c "V23: one rectangle, two states" "$ES"
           grep -c "mov x12, x4" "$ES"
-          grep -c "udf #0" "$ES"
-          echo "  V22 udf positive control installed"
+          grep -c "Post-MMU-off base paint" "$ES"
+          echo "  V23 rectangle installed"
       - name: Assemble root-policies.bin from the signed headers
         if: inputs.steps == 'payload'
         run: |

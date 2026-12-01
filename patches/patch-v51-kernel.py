@@ -1,0 +1,59 @@
+import sys, struct, hashlib
+kernel = sys.argv[1]
+kd = bytearray(open(kernel,'rb').read())
+VMADDR = 0xfffffff0072c8000
+FILEOFF = 0x2c4000
+def foff(va): return FILEOFF + (va - VMADDR)
+TRIG = 0xfffffff00753318c
+CAVE = 0xfffffff007531500
+FWD = 0x17FFF8DD
+W = [
+    0xd2b70000,
+    0xd2800101,
+    0xd282d009,
+    0x9b097c21,
+    0x8b010000,
+    0xd28b54a2,
+    0xf2b4ab42,
+    0xd2800003,
+    0xd28003e4,
+    0xcb030084,
+    0x9ac42445,
+    0x924000a5,
+    0xd29fffe6,
+    0xf2bfffe6,
+    0xf10004bf,
+    0x54000060,
+    0xd2800006,
+    0xf2a00006,
+    0xd37cec67,
+    0x8b070807,
+    0xd2800808,
+    0x290018e6,
+    0x290118e6,
+    0x290218e6,
+    0x290318e6,
+    0x290418e6,
+    0x290518e6,
+    0x290618e6,
+    0x290718e6,
+    0xd282d009,
+    0x8b0900e7,
+    0xf1000508,
+    0x54fffea1,
+    0x91000463,
+    0xf100807f,
+    0x54fffca3,
+    0xd5033f9f,
+    0x14000000,
+]
+t = foff(TRIG); o, = struct.unpack_from('<I', kd, t)
+print('trigger: 0x%08x (want 0xAA0C016C)' % o)
+assert o == 0xAA0C016C, 'trigger wrong'
+c = foff(CAVE)
+assert all(b==0 for b in kd[c:c+len(W)*4]), 'cave not empty'
+for i,w in enumerate(W): struct.pack_into('<I', kd, c+i*4, w)
+struct.pack_into('<I', kd, t, FWD)
+open(kernel,'wb').write(bytes(kd))
+print('V51 installed: %d instrs' % len(W))
+print('sha256:', hashlib.sha256(kd).hexdigest()[:16])

@@ -1867,6 +1867,1547 @@ fffffff007425c4c: str x0, [x19]      ← 无条件写回，没有置零路径
 
 ---
 
+## 2026-11-30 09:30 — 上机前的核查：写路径、payload 拆分、两份新产物
+
+### 一、设备现状（已核实）
+
+```
+设备      vermeer (红米 K70)
+Android   16 / BP2A.250605.031.A3
+adb       1f35b0a7  device
+unixnu    /dev/block/sda30  34,359,738,368 B (32 GiB)
+```
+
+**`unixnu` 分区里有 iOS 16 的旧数据：**
+```
+00000000: 474e 4853 544f 4f52  → "GNHSTOOR" = SHNGROOT（小端）
+          0000 0001           → version 1
+          0000 0002           → windows = 2
+          ... 4f53 0000       → "OS"
+00000090: ... 5379 7374 656d 4f53  → "SystemOS"
+```
+**是 iOS 16 项目的双窗口容器，与我们的 23G90 完全不兼容（卷 UUID、镜像哈希都对不上）。**
+**它不影响 23G90 上机（只会「找不到根卷」），但要记住它占着 32 GiB。**
+
+### 二、写盘风险核查（结论：存储链全只读）
+
+**`build-sheng-source-storage.py:231-248` 编进来 9 个源文件 + `NativeUfs.cpp`，逐个扫描：**
+
+| 文件 | 行数 | 可疑写操作 |
+|---|---:|---:|
+| `NativeUfs.cpp` | 3,070 | **0**（20 处显式 `read-only` 声明）|
+| `SourceStorage.cpp` | 171 | 0 |
+| `SourceRootPolicies.cpp` | 86 | 2（`kIODirectionIn` = 读）|
+| `SourceRootBinding.cpp` | 122 | 0 |
+| `BootLog.c` | 50 | 0 |
+| `BootWatchdogPolicy.c` | 16 | 0 |
+| `BootReset.c` | 15 | 0 |
+| `BootDiagExport.c` | 12 | 0 |
+| `WifiFirmware.c` | 11 | 0 |
+| `BluetoothFirmware.c` | 10 | 0 |
+
+**关键摘录：**
+```
+NativeUfs.cpp:233  read-only SCSI commands through one UTP transfer request slot. Nothing is written
+NativeUfs.cpp:561  Read-only: no data segment, no state change on the device.
+```
+
+**所以 `fastboot boot` 期间 XNU 侧不会写 `unixnu` 分区。**
+
+**但 GPT 提醒过一条仍需注意：**
+> `fastboot boot` 只避免主机 flash，**不约束来宾写盘**
+
+**已排除自建链的写路径；donor 的 APFS 仍可能写 superblock，但 `CONFIG_XNU_OWNER_DATA_MOUNT` / `OWNER_CACHE_MOUNT` 都没开，只开了只读验证（`SOURCE_STORAGE` + `OWNER_ROOT_AUDIT` + `OWNER_ROOT_TRUST`）。**
+
+### 三、GPT 的四条纠正（都核实了）
+
+**① `--skip-prelink` 与 `--allow-missing` 是两回事**
+```python
+# kernel.py:223-227  stage_native()
+if ... struct.unpack_from("<I", data, 12)[0] != 2:   # 必须 MH_EXECUTE
+    raise Error(f"{kernel} is not an ARM64 MH_EXECUTE native kernel")
+```
+**`--skip-prelink` → `stage_native()`，原样复制，无 stub。**
+**`--allow-missing` → `write_candidate()`，MH_FILESET + stub。**
+
+**② DarwinBoot 两种格式都收**
+```c
+// DarwinBoot.c:150-151
+((U32 (Data + Header + 12) != 2) &&
+ ((Header != 0) || (U32 (Data + Header + 12) != 12)))
+```
+
+**③ `DARWINBOOT: ARM64 va=... entry=...` 不算进 XNU**
+```
+第 1034 行  DARWINBOOT: ARM64 va=... entry=...
+第 1136 行  gBS->ExitBootServices
+第 1139 行  DarwinEnter
+```
+**日志在 `ExitBootServices` 之前打。**
+
+**④ 打包工具不照抄 fuxi 的 v3**
+> vermeer board pin 明确无 `dtb_node`（stock DTB 带 `splash_region`）；`uefi-vermeer` 的 `Resources/Configs/vermeer.toml` 是 **header v0**，M1 实机也是 v0 —— 不照抄 fuxi v3
+
+### 四、payload 阶段拆成独立 workflow
+
+**理由：固件步骤要建全部 edk2 + Mu_Basecore（20+ 分钟）。放进 kernel job 会让每次内核实验都付这个成本。**
+
+**新文件 `.github/workflows/m2-payload.yml`，20 步：**
+```
+ 1 Checkout this repository
+ 2 Checkout UniXNU at a pinned commit, with submodules
+ 3 Checkout the board repository beside it
+ 4 Download the kernel from the kernel job          [payload]
+ 5 Download the 23G90 owner policies                [payload]
+ 6 Checkout uefi-vermeer at a pinned commit
+ 7 Apply the project patch to the uefi-vermeer work tree
+ 8 Install the EDK II and kernel toolchain
+ 9 Install the 23G90 profile into UniXNU (whole directory)
+10 Point the board at the iPhone profile and the 23G90 chip id
+11 Select the board configuration
+12 Assemble the tree (fetches edk2 only for the firmware step)
+13 Stage the reviewed anchors and the 23G90 policies  [payload]
+14 Build the vermeer firmware through unixnu
+15 Locate and check the firmware volume
+16 Build BootShim
+17 Build the payload                                 [payload]
+18 Pack the boot image                               [payload]
+19 Upload the firmware and any payload               [always]
+20 Summary                                           [always]
+```
+
+**pin 与 kernel/policies job 统一到 `18ff86afcb`（M1 还是旧的 `95ad7812`）。**
+
+**固件/工具链/BootShim 三步直接复用 M1 已验证的块（`ubuntu-24.04`）。**
+
+### 五、修了两个 board 配置问题
+
+**① `[payload.adt] chip_id` 是 iPad 的**
+```toml
+chip_id = "8142"   # iPad17,3 的 ApChipID
+```
+**它不是 `[ipsw].chip_id`，而是**生成 ADT 时用**的那个键（`devicetree.py:313`）。**
+**必须改成 `8150`（iPhone18,3）。**
+
+**因为 board 仓库是上游的，所以在 payload workflow 里改写：**
+```python
+new = re.sub(r'^chip_id\s*=\s*"[^"]*"', 'chip_id = "8150"', new, count=1, flags=re.M)
+if 'chip_id = "8150"' not in new: raise SystemExit("chip_id not rewritten")
+assert d["payload"]["adt"]["chip_id"] == "8150"
+```
+**本地已演练：`8142 → 8150`，`os_profile` 也同步改写。**
+
+**② `unique_chip_id = "required"` 的语义**
+```python
+# devicetree.py:311-316
+if unique_chip_id:
+    seed = int(str(unique_chip_id), 16)
+    ...
+    chosen += [("unique-chip-id", struct.pack("<Q", seed)), ("chip-id", struct.pack("<I", chip))]
+elif options.get("unique_chip_id") == "required":
+    raise Error("Pass --unique-chip-id HEX for this board")
+```
+**只要求非零 u64，没有真实性校验。**
+**payload job 用 `0xce854c9ae043320b`（与 fuxi 同值，构建期身份，不从手机读）。**
+
+### 六、kernel.macho 的现实问题
+
+**`RUN 46298194380` 的 artifact 只有 811 KB，没有 `kernel.macho`（应该有 24.6 MB）。**
+**因为 `Build the kernel` 失败在 prelink，`out/**/kernel.macho` 从未生成。**
+
+**解法：给 kernel job 加 `skip_prelink` 输入。**
+```python
+# kernel.py:271
+if getattr(ctx.args, "skip_prelink", False):
+    return stage_native(kernel, output)
+```
+**`./unixnu build kernel --skip-prelink` 会编完内核后直接把 native `.noctf` 复制成 `kernel.macho`（MH_EXECUTE）。**
+
+**已加到 workflow：**
+```yaml
+skip_prelink:
+  type: boolean
+  default: false
+```
+
+---
+
+## 2026-11-30 11:10 — 首次真机启动 iOS 26 内核：__start +0x138 SystemException
+
+### 一、上机执行
+
+```
+fastboot boot boot-64mi.img
+  Sending 'boot.img' (67232 KB)   OKAY [ 1.450s]    ← 65 MiB 没触发 198MB 拒收
+  Booting                         OKAY [ 0.099s]
+  Finished. Total time: 1.594s
+```
+
+### 二、手机屏幕时间线（视频逐帧）
+
+| 时间 | 画面 | 意义 |
+|---|---|---|
+| 0s | 小米 fastboot 兔子 | ABL 接手 |
+| 2s | **UniXNU 菜单 + "UniXNU / xnu" 条目** | UEFI 起来了，payload 被识别（不再是 "no boot entry"）|
+| 4s | 倒计时 "Booting UniXNU in 2s" | 自动启动 |
+| ~6s | 倒计时 "in 1s" + **红字 `SystemException at 0xfffffff0075315c0`** | **XNU 崩溃** |
+
+### 三、启动链完整验证
+
+```
+fastboot        ✅  65 MiB 传输（size_mib=64 的决定正确）
+BootShim        ✅  UEFI 展开
+UEFI            ✅  SILICIUM_UEFI.fd（sha256 be8239b8...，与 M1 真机固件逐字节一致）
+UniXNU 菜单     ✅  中文启动器 + payload 条目
+自动启动        ✅  倒计时结束自动 boot
+DarwinBoot      ✅  MH_EXECUTE 被接受（ParseKernelHeader:150-151）
+XNU __start     ⚠️  进入 + 312 字节后 SystemException
+```
+
+### 四、崩溃点定位
+
+**地址：`0xfffffff0075315c0`**
+```
+前一个符号: 0xfffffff007531488  __start          (+0x138 = +312 字节)
+后一个符号: 0xfffffff007532000  _LowExceptionVectorBase
+```
+
+**`__start` 是 LC_UNIXTHREAD 的 PC（DarwinBoot.c:180 的 `Command == 5` 分支读的）。**
+**它是最先执行的内核代码。312 字节内做的事：保存启动参数 → 设置早期栈 → 跳 `_start_first_cpu`。**
+
+**可能的崩溃原因（待分析）：**
+1. 页表问题（4 KiB 页与内核段对齐）
+2. MMU 使能时机
+3. Boot args 传递（DarwinBoot 传的 `args=0x...` 是否与 XNU 期望一致）
+4. `vmm-present` 声明与 AMFI 的交互（board 注释提到 ConfigurationSettings.cpp:392）
+
+### 五、为什么 panic screen 没显示？
+
+**`panic_screen = false`（这次关掉了）**，所以 panic 只走到 `SystemException` 而没有画屏。
+**红字 "SystemException at 0x..." 是 ARM64 异常向量自己的输出（`_LowExceptionVectorBase`），不是 panic screen。**
+
+**矛盾点：`__start` +0x138 在 `_LowExceptionVectorBase`（0xfffffff007532000）之前，**
+**异常向量基址在 `0xfffffff007532000`，比 `__start` 还高 —— 说明异常向量表已经被 relocate 了，**
+**或者 `LowExceptionVectorBase` 是编译期固定的、内核还没设 VBAR_EL1。**
+
+### 六、今晚从 27106 到「内核执行」的完整收敛
+
+```
+27106  未接入 --fileset-reference
+11910  接入 reference
+ 3930  + reviewed fixture: _kprintf
+  343  + 补丁统一 addrhide 语义 + reviewed fixture: _vm_kernel_addrhide
+   --  strict prelink 仍 343，但 --skip-prelink 让 kernel.macho 得以产出
+   --  payload workflow 建好（20 步），跑通 4 次迭代
+   --  boot.img 65.66 MiB（size_mib=64，避开 198MB 拒收）
+   --  fastboot boot 成功，XNU __start 执行
+```
+
+### 七、修的问题清单
+
+| # | 问题 | 修法 |
+|---|---|---|
+| 1 | profile 目录名逗号 → flex #line 截断 | 改名 `_3` |
+| 2 | --fileset-reference 未传 | board.toml [kernel.prelink].extra_args |
+| 3 | 策略目录层级错（UniXNU/build vs tree/build）| tree 后投放 |
+| 4 | chip_id 8142（iPad）| CI 改写 8150 |
+| 5 | panic_screen 0xa37 > 0xa30 cave | CI 改写 panic_screen=false |
+| 6 | size_mib 192 → fastboot 拒收风险 | CI 改写 64 |
+| 7 | mformat 缺失（Linux）| apt install mtools |
+| 8 | FD/BootShim 写错 out/ 层级 | 双写 UniXNU/out + out/ |
+| 9 | kernel 路径少一层 vermeer/ | --kernel 显式绝对路径 |
+| 10 | root-policies.bin 无人生成 | payload 里从签名头拼装 VROOTB01 |
+
+---
+
+## 2026-11-30 12:45 — HANDOFF-V3 诊断固件产出，等设备上线
+
+### 本轮做了什么
+
+**GPT 审查结论落地：HANDOFF-V3（DarwinBoot 跳内核前用 Print 打印 handoff 状态）。**
+
+```
+补丁: darwinboot-handoff-v3.patch → UniXNU/drivers/DarwinBoot（pin 3c757340）
+位置: DarwinBoot.c:790 后，ExitBootServices 之前
+输出: HANDOFF-V3: entry_pa=  entry_va=  kernel_base=
+      HANDOFF-V3: first_word=  CurrentEL=  SCTLR=  VBAR=
+通道: Print() → ConOut → framebuffer（RELEASE 可见，v1/v2 的 DARWINBOOT 行同一通道）
+```
+
+### 走的弯路（三次路径修正）
+
+| # | 错误 | 修正 |
+|---|---|---|
+| 1 | 补丁 apply 到 uefi-vermeer（DarwinBootPkg 不在那）| UniXNU 的 submodule |
+| 2 | `cd DarwinBootPkg`（根目录没有）| `cd drivers/DarwinBoot` |
+| 3 | DXE-V3 补丁 apply 到 Mu_Basecore（9b12862e）| 版本不匹配（cfb93724），暂缓 |
+
+### DXE-V3 暂缓的原因
+
+**`dxe-esr-far.patch` 基于 microsoft/mu_basecore `cfb93724`（firmware.log 实际 fetch 的 pin），**
+**而 uefi-vermeer/Mu_Basecore checkout 的是 `9b12862e`（BASECORE_PIN）。两者文件不同 → patch does not apply。**
+**GPT 说 cfb93724 的 ConOut 只打 ELR（:307），ESR/FAR 在 DEBUG 里（:413-417，RELEASE Null）。**
+**要给 DXE 打 ESR/FAR，需要先确认实际 checkout 的 pin，再按那个版本生成补丁。**
+
+### 产物
+
+```
+boot-hv3.img: 68,845,568 B = 65.66 MiB, sha256 e89e537c7cd39da7f0baf2112b312f30a031782c7475c34cd0574113b4339822
+  （v2 是 3aeb79b2，FD sha256 46d19621 → 新 FD 6a2f352a，含 HANDOFF-V3 代码）
+FD 里搜不到 HANDOFF-V3 字符串是预期：DarwinBoot 在 FV 压缩段，SEC 字符串才未压缩
+```
+
+### 社区对比（同一时间查的）
+
+**UniXNU 官方 device-records：**
+```
+sheng  (SM8550 iPad): macOS 27.3 跑到 SpringBoard；iOS arm64e = planned
+                      "no fileset prelink output exists yet, so the kernel has not booted"
+fuxi   (SM8550 小米13): "fastboot download and boot returned OKAY;
+                       kernel and userspace execution remain unobserved"
+```
+
+**没有任何人跑通 iOS arm64e。我们的「__start 执行 + SystemException」已是社区最前沿。**
+
+### 下一步
+
+```
+1. 设备上线（adb 或 fastboot）
+2. fastboot boot boot-hv3.img
+3. 拍视频：看 HANDOFF-V3 两行（entry_pa / first_word / CurrentEL / SCTLR / VBAR）
+4. 数据回来后判断崩溃原因
+```
+
+---
+
+## 2026-11-30 14:10 — 决定性定位：故障在 Loader->Boot 接缝；MARK-V4/V5 取证
+
+### 一、v1 地址判读更正（用户正确）
+
+**我之前把 v1 的模糊视频帧读成 `0xfffffff0075315c0`（VA）—— 错了。**
+**用户重 boot v1 镜像（sha256 3aeb79b2）拍高清图：实际是 `0x00000000C6929FD8`。**
+**四轮（v1/v2/hv3/hv3b）异常地址完全一致 —— SEC/HANDOFF 补丁从未改变行为（代码没执行到）。**
+
+### 二、MARK-V4 决定性实验（boot-mk4.img, sha256 8cd86c60）
+
+**用户拍的高清图，逐字：**
+```
+MARK-V4: BOOT-ENTRY (calling UniXNUBootEntry)
+MARK-V4: RUN-XNU entered
+MARK-V4: LOCATE-DONE
+MARK-V4: LOCATE-STAT=0x0000000000000000    (EFI_SUCCESS)
+MARK-V4: CALL-LOADER
+Synchronous Exception at 0x00000000C6927FD8
+```
+
+**全部 5 个标记出现，异常紧跟 CALL-LOADER。**
+
+**确定：**
+1. LocateProtocol 成功（STAT=0），协议版本/回调检查全过
+2. **故障在 Loader->Boot(Loader, &Request) 这条调用 —— 调用指令本身或 Boot() 回调内**
+3. ELR 从 0xC6929FD8 变成 0xC6927FD8（-0x2000，随标记代码增大镜像而移动）
+   **只说明 ELR 变了，不证明在哪个镜像、不证明 call 指针坏（GPT 纠正）**
+
+### 三、GPT 纠正的推理边界
+
+**我推断「Loader->Boot 是野指针」—— GPT 指出证据不足：**
+- -0x2000 只说明 ELR 变了，不证在 UniXNU/DarwinBoot 镜像，更不证 call 指针坏
+- CALL-LOADER 只证调用点前，未证目标 DarwinBoot 已执行
+- 调用方已接受 revision 0x10000/0x20000 且 Boot 非 NULL；DarwinBoot mLoader=0x20000/Boot
+- DarwinCurrentEl 仅 mrs CurrentEL + ret，优先级低
+- Fdt 若 entry 无 dtb 由 Inject.c:359-360 保持 NULL，.adt 是 DarwinBoot 后读的 sidecar
+
+### 四、V5 同轮取证（RUN 46364838518）
+
+**caller 侧（unixnu-boot-v5.patch）：** 打印 CALLER Loader/Rev/Boot/Request 指针 + RETURN status
+**callee 侧（darwinboot-v5.patch）：** BOOT-CALLBACK-ENTERED + mLoader/Boot/ImgBase/ImgSize
+
+**判读：**
+- 无 BOOT-CALLBACK-ENTERED → fault 在调用指令/跳到 Boot 之前
+- 有 BOOT-CALLBACK-ENTERED 后异常 → fault 在 Boot() 内部
+- caller Boot 指针 vs callee mLoader.Boot 对照 → 一致则协议完好
+- ELR 与 ImgBase/ImgSize 对照 → 定位 fault 在哪个镜像
+
+### 五、社区进度对比（UniXNU device-records）
+
+```
+sheng (SM8550): macOS 27.3 跑到 SpringBoard；iOS arm64e = planned
+                "no fileset prelink output exists yet, so the kernel has not booted"
+fuxi  (SM8550): "fastboot download and boot returned OKAY;
+                kernel and userspace execution remain unobserved"
+```
+**没有任何人跑通 iOS arm64e。我们的定位深度是社区最前沿。**
+
+---
+
+## 2026-11-30 14:30 — V5 决定性：进入 Boot() 回调，指针全一致，故障夹逼到 Boot() 前几行
+
+### 高清图逐字（boot-v5.img, sha256 3d283050）
+
+\`\`\`
+V5: CALL-LOADER-BEFORE
+V5 CALLER Loader=0x00000000C6A96030
+V5 CALLER Rev=0x0000000000020000       (UNIXNU_LOADER_REVISION)
+V5 CALLER Boot=0x00000000C6A92218
+V5 CALLER Request=0x00000000A764B700
+V5: BOOT-CALLBACK-ENTERED              <- DarwinBoot Boot() 内部
+V5: This=0xC6A96030 Boot=0xC6A92218 Req=0xA764B700 ReqVol=0xC6C94618 KPath=0xC64...6A298
+Synchronous Exception at 0x00000000C6927FD8
+\`\`\`
+
+### 一致性核实（排除野指针）
+
+\`\`\`
+caller Loader 0xC6A96030 == callee This 0xC6A96030   OK
+caller Boot   0xC6A92218 == callee Boot 0xC6A92218   OK
+caller Req    0xA764B700 == callee Req  0xA764B700   OK
+Rev = 0x20000 = UNIXNU_LOADER_REVISION                 OK
+\`\`\`
+协议完好、函数指针有效、EFIAPI/ABI 一致 —— 野指针假设排除。
+
+### 故障夹逼
+
+Boot() 内已执行到 :603（BOOT-CALLBACK-ENTERED），之后无 DARWINBOOT Print。
+故障在 DarwinBoot.c:604-640 之间，不在带 Print 的 return 分支。
+最可疑：DarwinCurrentEl()（:606 汇编 extern）、RamdiskLayout()（:610）、BootArgs 循环（:615）。
+
+### ELR 位移的新线索
+
+\`\`\`
+v1 (无标记):       0xC6929FD8
+MARK-V4:           0xC6927FD8  (-0x2000)
+V5 (又加代码):     0xC6927FD8  (未继续移动)
+\`\`\`
+V5 又加代码 ELR 没动 → 反驳「ELR 在 UniXNU app」。ELR 更可能在 DarwinBoot 驱动内。
+Boot=0xC6A92218, ELR=0xC6927FD8, 差 -0x1A240 (ELR 在 Boot 之前的低地址区)。
+
+---
+
+## 2026-11-30 14:40 — V6：RET 标记 + 异常寄存器；GPT 实物反推 DarwinBoot 窗口
+
+### GPT 实物分析（解包 FD 的 PE）
+- DarwinBoot SizeOfImage=0x9000, mLoader RVA=0x5030, Boot RVA=0x1218
+- 用屏幕两个地址反推同一基址: This 0xC6A96030-0x5030 = Boot 0xC6A92218-0x1218 = 0xC6A91000
+- DarwinBoot 窗口 [0xC6A91000, 0xC6A9A000)
+- ELR 0xC6927FD8 在窗口外，低于基址 0x169028；Boot-ELR=0x16A240（我之前算错成 0x1A240）
+- 9b12862e 的 CpuExceptionHandlerLib 摘要已含 FAR/ESR（FD 解包确认），只是屏幕只显示首行
+
+### V5 完整画面确认（用户拍全图）
+所有 V5 标记在小字区，异常行叠在蓝色菜单项上；与之前分析一致，无新信息。
+
+### V6 补丁（RUN 46367941065）
+1. darwinboot-v6-combined.patch: V5 caller指针 + 6 个 RET 标记
+   (PAST-NULL-CHECK / PAST-EL-CHECK / PAST-RAMDISK / PAST-HANDLEPROTOCOL / PAST-OPENVOLUME / PAST-READFILE)
+2. dxe-exception-v6.patch: 基于 9b12862e（实际 build tree）的 V6-EXC 标签 + 短行 EC/ESR/ELR/FAR/LR
+3. 关键纠正: 实际编译树是 uefi-vermeer/Mu_Basecore (9b12862e), cfb93724 只是 fetch 的 refer
+
+### 备注
+- 超长行问题: V5 This 行 88 字符, 屏幕 FontScale=3 每行约 60 字符 -> 见字不证 OutputString 返回
+- 不改 DarwinCurrentEl (gST 无当前 EL 等价字段)
+
+---
+
+## 2026-11-30 14:55 — V6 决定性：所有 RET 标记都过了 ReadFile，fault 在之后
+
+### 高清图逐字
+V5: BOOT-CALLBACK-ENTERED / This=... ReqVol=0xC6C94618 KPath=0xC64...6A298
+V6: PAST-NULL-CHECK
+V6: PAST-EL-CHECK
+V6: PAST-RAMDISK
+V6: PAST-HANDLEPROTOCOL
+V6: PAST-OPENVOLUME
+V6: PAST-READFILE            <- 全部 6 条都出现！
+V6-EXC Synchronous
+  ELR 0x00000000C6927FD8    <- 只显示 ELR 一行
+
+### 确定结论
+1. fault 在 ReadFile() 成功返回之后（ParseKernel/ChooseWindow/AllocatePages/拷贝/GetMemoryMap/ExitBootServices 之间）
+2. HANDOFF-V3（ExitBootServices 前）从没显示 -> fault 在 PAST-READFILE 与 HANDOFF-V3 之间
+3. ELR 仍 0xC6927FD8，在 DarwinBoot 窗口外
+4. V6-EXC 只显示 ELR 是 Buffer 截断：MAX_PRINT_CHARS=100，V6-EXC 格式化约 218 字符
+
+### V7 补丁（已验证 apply，待 GPT 确认后构建）
+- dxe-exception-v7.patch: 拆成 3 条短 ConOut 行 V7-EXC(ELR)/V7-REG(EC/IL/ISS/ESR/LR)/V7-FAR(FAR)
+- 每条约 60 字符，不超 MAX_PRINT_CHARS=100
+
+---
+
+## 2026-11-30 15:05 — V7：紧凑异常寄存器 + kernel 加载边界标记
+
+### V6 决定性结果（用户高清图）
+所有 6 条 RET 标记都出现（含 PAST-READFILE），V6-EXC 只显示 ELR。
+GPT 纠正：PAST-READFILE 在 EFI_ERROR(Status) 之前，只证 ReadFile 返回不证成功；
+V6-EXC 实为 152 字符，前 99 字符足以含 FAR/ESR，只见 ELR 是排版/菜单覆盖。
+fault 范围：ReadFile 返回后 ~ HANDOFF-V3（ExitBootServices 前）之间。
+
+### GPT 的关键方法论纠正
+- ELR 是取指/返回地址，不能当写入目标
+- 先看 ESR EC、有效 FAR、LR；若 data abort/写且 FAR 落实测写区才支持"写失败"假设
+- Address 满足 ChooseWindow: A & 0x1fffff = 0x4000
+  候选 0xC6004000/0xC6204000/0xC6404000/0xC6604000 都能让 ELR 落在 __TEXT_EXEC 内
+
+### V7 补丁（RUN 46369975979）
+1. dxe-exception-v7.patch: V7 EC=%02x ESR=%016lx\nELR %016lx\nLR  %016lx\nFAR %016lx
+   最坏 95 字符 + NUL=96 <= 100，EC/ESR 放首行避免排版丢失
+2. darwinboot-v7-combined.patch: 4 边界标记
+   - V7 KERNEL-READ-OK / PARSE-OK
+   - V7 WIN 0x%lx size 0x%lx (AllocateWindow 实际 Address/WindowSize)
+   - V7 USED 0x%lx nseg %lu + BEFORE-ZEROMEM + COPY-DONE
+   - Fail 分支保留 phase/status
+
+### 判读
+- EC=0x01 指令abort / 0x04 数据abort / 0x00 未定义
+- FAR 有效则给 fault 访问地址, LR 给调用返回点
+- 若 fault 在 BEFORE-ZEROMEM 之后、COPY-DONE 之前 -> ZeroMem/CopyMem 写 Address 区
+- WIN Address 与 ELR 对照 -> 是否落在内核加载窗口
+
+---
+
+## 2026-11-30 15:10 — V7 编译修正（unused %a + buffer 长度）
+
+- V7 首版用紧凑格式但去掉 %a -> mExceptionTypeString 变成 unused variable -> EDK2 warning-as-error
+- 加回 %a 后 64 位格式 108 字符 > 100 buffer
+- 最终: %a + 32位 %08x (物理地址高32位为0), worst-case 76+1=77 <= 100
+  "V7 %a EC=%02x\nESR %08x ELR %08x\nLR  %08x FAR %08x\n"
+- DarwinBoot V7 边界标记补丁保留: KERNEL-READ-OK/PARSE-OK/WIN(Address+Size)/USED(nseg)/BEFORE-ZEROMEM/COPY-DONE
+- RUN 46371746260
+
+---
+
+## 2026-11-30 16:00 — V8B 完整 64 位 FAR = 0xE6804000
+
+### 数据演进
+- V8 (UINT32 截断): FAR=E68040（低32位，且漏读一位）
+- V8B (完整64位):   FAR=00000000E6804000  <- 正确完整值
+- ESR=96000010, EC=25 (Data Abort current EL), DFSC=0x10 (Synchronous External abort, 读访问 WnR=0, FAR有效 FnV=0)
+- ELR=C6927FD8 (历轮一致, V8B 被裁)
+
+### 含义
+读 0xE6804000 (3.60GiB, 4KiB对齐) 时 synchronous external abort = 目标无应答。
+该地址在 DDR 范围(0x80000000~)内，比内核加载窗口(0xC6404000)高约 518MB。
+读 DDR 得 external abort 反常 —— 待 GPT 分析。
+
+### 故障夹逼（历轮收敛）
+BOOT-CALLBACK-ENTERED -> 6条RET标记全过 -> PAST-READFILE -> KERNEL-READ-OK -> PARSE-OK(最后)
+fault 在 PARSE-OK 之后、V7 WIN(AllocateWindow成功)之前:
+  AllocatePool(TreePath) -> ReadFile(.adt) -> AdtNode() -> ReadFile(trustcache/addon/policy) -> GetMap() -> AllocateWindow()
+
+### 候选
+- 0xE6804000 可能是 .adt buffer / ramdisk buffer / GetMap 返回的某描述符 base
+- 需 LR 符号化才能定死是哪个函数读的
+
+---
+
+## 2026-11-30 16:10 — V9 拿齐四个寄存器；符号化待定
+
+### V9 完整数据（高清放大确认）
+- LR  = 0x00000000C6927F4C
+- ELR = 0x00000000C6927FD8  (ELR-LR=0x8C, 同一小段代码)
+- FAR = 0x00000000E6804000  (命中 DRAM gap [0xE671D000,0xFF800000), 距下界+0xE7000)
+- ESR = 0x96000010  (EC=0x25 Data Abort current EL, DFSC=0x10 Synchronous External abort, WnR=0读, FnV=0 FAR有效)
+
+### 符号化
+- DarwinBoot ImgBase=0xC6A91000, LR/ELR 在其前 ~0x169000 → 不属于 DarwinBoot
+- 假设内核 A=0xC6404000: LR VA disp 0x523F4C → _cpu_broadcast_xcall+0xf8 (疑似巧合)
+- GPT 强调: 内存 descriptor ≠ LoadedImage 归属, 需运行时 ImageBase/ImageSize + 同轮 PE/map
+
+### 关键方法论 (GPT)
+- FAR 命中 DRAM gap 只是板级声明, 不证 backing/FAR==PA
+- 实拆 DTB: hwfence 保留段不覆盖 FAR; initrd 是静态旧值
+- 仅当 ELR 指令/FAR/缓冲区/实际PA 交叉证明错误区间, 才诊断性排除/保留最小区间
+- 别重标 MMIO 或改全段, 别试读 FAR
+
+### 故障链（历轮收敛）
+BOOT-CALLBACK-ENTERED → 6×RET全过 → PAST-READFILE → KERNEL-READ-OK → PARSE-OK(最后)
+→ fault: 读 0xE6804000 (DRAM gap) external abort
+→  zwischen PARSE-OK 与 AllocateWindow
+
+---
+
+## 2026-11-30 16:20 — V9 实物复核：内核符号化排除，转运行时 image map
+
+### GPT 实物复核（推翻我的内核符号化）
+- 修正 VA 换算: Kernel.Base=...7004000, 偏移 0x523FD8 → VA 0xfffffff007527FD8（我之前少加 0x4000）
+- 该处指令: mov x0,x20（寄存器传送，非内存读）→ 不可能是 Data Abort 故障指令
+- LR-4 是 adrp, 非 BL/BLR; ELR-LR=0x8c 不证同函数; X30 非校验栈
+- 静态扫 V9 FV: 按页内偏移+BL/BLR+ELR读指令匹配至少 6 个 DXE 候选
+  (DxeCore/SecurityStubDxe/VariableRuntimeDxe/BdsDxe等)
+  例: DxeCore base 0xC6920000, RVA 0x7FD8 = ldr x8,[x0,#8] (未定案)
+
+### V10 方案（待 GPT 审后构建）
+1. 异常 handler: "V10 L=%016lx F=%016lx\nP=%016lx X0=%016lx\n"
+   - X0 是关键: 若 DxeCore ldr x8,[x0,#8] 是故障指令, X0 应 = FAR-8 = 0xE6803FF8
+2. 正常路径 PARSE-OK 后遍历 EFI Debug Image Info Table
+   - 只输出与 [0xC6900000,0xC6950000) 重叠的 image base+size
+   - 异常 handler 不遍历（安全）
+   - 检查 UpdateStatus IN_PROGRESS / TableSize 限界 512 / Normal type
+
+### 判读
+- X0 == 0xE6803FF8 → 确认 ldr x8,[x0,#8] 故障, 进一步查 x0 来源
+- V10 IMG 行给出 0xC6927Fxx 属于哪个 PE + RVA → 符号化
+
+---
+
+## 2026-11-30 16:35 — V10 收敛数据到齐，交 GPT 全局定案
+
+### V10 高清确认
+- V10 IMG 00000000C6924000 +5C000   <- 唯一重叠 PE（image map 命中）
+- V10 L=00000000C6927F4C F=00000000E6804000
+- X0/ELR 在被裁的第二行（X0 未读到）
+
+### 符号化
+- PE 范围 [0xC6924000, 0xC6980000), size 0x5C000 = 368KiB
+- LR  RVA = 0x3F4C
+- ELR RVA = 0x3FD8 (在 PE 内)
+- 更正: GPT 之前猜 DxeCore base=0xC6920000 不对，实际 0xC6924000
+- size 0x5C000 偏小，待确认是哪个 DXE 驱动
+
+### 完整故障画像（全局）
+- 阶段: UEFI DXE, PARSE-OK 后 / AllocateWindow 前
+- 异常: EC=0x25 Data Abort current EL, WnR=0读, DFSC=0x10 Synchronous External abort
+- FAR: 0xE6804000 (DRAM gap [0xE671D000,0xFF800000) 声明 SYS_MEM/WRITE_BACK)
+- LR/ELR: PE@0xC6924000 RVA 0x3F4C/0x3FD8
+
+### 全局对比
+- sheng (跑通macOS): DRAM [0x80000000,0x100000000) 连续 2GiB 声明
+- vermeer: 切成多个 DRAM gap 段, 0xE671D000 段声明 SYS_MEM 但读它 external abort
+
+### 状态
+- 已交 GPT 全局定案（Q1 PE身份 Q2 RVA反汇编 Q3根因 Q4修复方向）
+- 用户明确要求: 不再逐标记, 全局分析收敛
+
+---
+
+## 2026-11-30 16:45 — 根因定案：BdsDxe PE 扫描器读无 backing 的分配区
+
+### GPT 实物定案（boot-v10.img SHA 2922e31d）
+- FV 解出唯一 SizeOfImage=0x5c000 的 PE = BdsDxe
+  FFS GUID 6d33944a-ec75-4855-a54d-809c75241f6c, PE SHA ff664b63
+- 反汇编（base=0xC6924000）:
+  RVA 0x3f48: blr x8                 (调用四参分配例程)
+  RVA 0x3f4c: tbnz x0,#63,0x41b0     (检查 EFI_STATUS) <- LR!
+  RVA 0x3fd8: ldrh w9,[x19]          (故障指令) <- ELR!
+  下一条:     cmp w9,w26 (w26=0x5a4d "MZ" PE 魔数)
+- x19 = tracked allocation 起始 = 0xE6804000 = FAR
+
+### 根因链
+1. BdsDxe 有个"分配范围跟踪表 + PE 头扫描"逻辑
+2. 它分配一块内存（在 0xE6804000, DRAM gap 段内）
+3. 回头扫这块内存的 PE 头（读 MZ = 0x5a4d）
+4. 该地址读回 Synchronous External Abort → 无 backing
+5. MemoryMapLib 声明 [0xE671D000,0xFF800000) 为 SYS_MEM/WRITE_BACK, 但实际不可读 → 矛盾
+
+### 为什么历轮标记都通过
+fault 在 BdsDxe 层, 早于/独立于 DarwinBoot; 我们加的 MARK/V5/V6/V7 全在 DarwinBoot 内 → 不受影响, 一致。
+
+### 修复方向 (GPT)
+- 优先: 找 BdsDxe 链入的 alloc hook/PE scanner 源, 用明确已装载映像注册代替裸扫/校验分配可访问性
+- 不全局关闭内存保护
+- 若实际资源图证实此页无 backing: 板级最小区间从 SYS_MEM 排除
+- 正在核对精确源名
+
+---
+
+## 2026-11-30 17:00 — FIX 修复生效：BdsDxe 问题解决，fault 推进到新地址
+
+### 修复内容
+移除 BdsDxe 的 KernelErrataPatcherLib（Windows winload.sys scanner）。唯一变量。
+
+### 结果对比
+- 修复前 ELR: 0xC6927FD8 (BdsDxe PE@0xC6924000 RVA 0x3FD8)
+- 修复后 ELR: 0xC6A9A5B8 (新!)
+  - DarwinBoot 窗口 [0xC6A91000,0xC6A9A000) 之外 +0x5B8
+  - 差值 0x1725E0
+- 屏幕: 异常行从"叠在蓝色菜单上"移到"config下方/菜单上方" → 故障时机更晚
+
+### 结论
+BdsDxe winload scanner 问题已解决。fault 推进到下一层（DarwinBoot 附近或新模块）。
+符合"修掉第一个 bug 暴露第二个"的预期。
+
+### 待 GPT 定案
+Q1: 0xC6A9A5B8 是什么模块?
+Q2: 为何新 fault 出现 (掩盖 vs 布局变化)?
+Q3: 修复方向 / 是否需要寄存器取证
+
+---
+
+## 2026-11-30 17:20 — FIX-DIAG：内核窗口已分配，fault 在 ZeroMem/CopyMem 阶段
+
+### 高清逐字（FIX-DIAG, SHA eaac3e42）
+- V10 IMG 00000000C6923000 +5A000   (BdsDxe, 已无 winload scanner, size 从 0x5C000 缩到 0x5A000)
+- V7 WIN 0xE6B04000 size 0x10000000 (内核窗口 0xE6B04000~0xF6B04000)
+- V7 USED 0x18BC000 nseg 10
+- V7: BEFORE-ZEROMEM
+- V10 L=00000000C6A965F0 F=00000000E6804000
+- DarwinBoot base = 0xC6A95000 (本次!), Boot RVA 0x218, LR RVA 0x15F0 (在 DarwinBoot .text)
+
+### 关键事实
+1. winload 修复确认生效: BdsDxe size 缩小, 旧 fault 地址消失
+2. 内核窗口成功分配 (AllocateWindow 返回 0xE6B04000)
+3. **FAR 0xE6804000 比窗口基址低 0x300000 (3MB), 不在窗口内**
+4. fault 在 BEFORE-ZEROMEM 之后 → ZeroMem(Address,Used) 或 CopyMem(内核段) 阶段
+5. 0x300000 = FD_SIZE (BootShim), 是否巧合待查
+
+### 推断
+DarwinBoot 拷贝内核某段时, 目标 = Address + Seg.Address - Kernel.Base 落到 0xE6804000 (窗外)。
+可能 ParseKernel 对 MH_EXECUTE .noctf 段解析问题, 或某段 va < Kernel.Base 导致负偏移。
+
+### 待 GPT
+Q1: FAR-WIN=-0x300000 含义? Q2: DarwinBoot RVA 0x15F0 反汇编? Q3: 段偏移为何负? Q4: 修复方向
+
+---
+
+## 2026-11-30 17:45 — 第二故障定案：ZeroMem 写新分配窗口第一页
+
+### 决定性纠正（GPT 实物解包 + 我放大照片确认）
+- WIN 实为 0xE6804000（我把 8 读成 B 了）
+- FAR = WIN = 0xE6804000（完全相等，差 0）
+- 不是段拷贝负偏移，不是 FD_SIZE，不是 BdsDxe 残留
+
+### 反汇编闭环（boot-FIX-DIAG SHA eaac3e42）
+- DarwinBoot PE: mLoader RVA 0x5030, Boot RVA 0x1218
+- 屏幕 Boot=0xC6A95218 → ImgBase=0xC6A94000
+- LR=0xC6A965F0 → RVA 0x25F0, 前一条 0x25EC bl ZeroMem(x0=Address,x1=Used)
+- ZeroMem 内部 RVA 0x3AD8: str xzr,[x0],#8 （普通存储写零，不是 DC ZVA）
+- 候选 ELR=0xC6A97AD8 (未完整拍到 P 行)
+
+### 关键方法论纠正
+- 之前 WnR=0（读故障）是 BdsDxe winload scanner 的，不能套用
+- 本次是 ZeroMem 写故障（期望 WnR=1），待 ESR 确认
+
+### 根因（收敛）
+AllocateWindow 返回 Address=0xE6804000，落在 MemoryMapLib 声明 SYS_MEM 的
+DRAM gap [0xE671D000,0xFF800000) 内，但该页实际无 backing/写属性问题，
+ZeroMem 写第一页即 Synchronous External Abort。
+
+### 修复方向 (GPT)
+1. allocator 对板级已知有效可写 DRAM 窗口做约束 / 单变量对照
+2. 按证据修 EFI/GCD/HOB/live RAM 资源或映射
+3. 不盲删整个 DRAM gap，不靠换 memcpy 或缩小 Used 回避
+4. sheng 用连续 [0x80000000,0x100000000) vs vermeer 分段 gap — 相关性待对照
+
+---
+
+## 2026-11-30 18:35 — 里程碑：两个根因修复成功，DarwinBoot handoff 绿灯出现！
+
+### 双修复构建 (RUN 46399667286, boot-FIXMEM.img SHA bdd6a5e8)
+1. 移除 BdsDxe winload scanner (故障1)
+2. DRAM gap 0xE671D000 标记 MEM_RES/Reserv (故障2)
+
+### 真机视频逐帧 (20.5s)
+- 5s:   Project Silicium SI logo (UEFI 早期)
+- 7s:   UniXNU 菜单, 倒计时 3s, **无异常文字**
+- 10s:  倒计时 1s, 仍无异常
+- 12s:  **顶部绿色横条**（内容可确认: DarwinBoot.c:811 定义的 handoff marker）+ 菜单上方有一片文字（扫描线干扰, 内容读不出, 不猜）
+- 14s:  黑屏
+- 18s:  Redmi logo (重启回 Android)
+
+### 关键证据
+- 绿色 bar = DarwinBoot.c:811 "A green bar across the top marks the loader handoff before the kernel branch"
+- 这是首次越过所有 external abort, 成功走到 ExitBootServices 前的 handoff 点
+- 之后黑屏→重启; 内核是否执行/为何重启, 无证据, 不猜
+
+### 结论
+两个 external abort 均消失, 启动推进到绿色 handoff bar。handoff 之后的内核状态未知。
+下一个阶段: 如需确认内核执行情况, 需要串口或内核侧证据。
+
+---
+
+## 2026-11-30 18:50 — 绿色横条证据边界修正 + 遗留问题顺序
+
+### 绿色横条精确含义 (核实 Entry.S:10-24)
+DarwinBoot 的 Entry.S 在 DarwinEnter 入口画绿条, 位置在 cache maintenance / MMU shutdown / BR x1 **之前**:
+- 已确认: ExitBootServices 成功 → 进入 DarwinEnter → 画绿条
+- 未确认: 缓存维护结束、MMU 关闭、BR x1 跳转、XNU __start
+之前"handoff marker 接近跳内核"的说法过于乐观, 已修正。
+
+### bootreason/pstore 取证 (零重编)
+- adb getprop ro.boot.bootreason = "bootloader" (fastboot 启动的正常值, 无判别力)
+- /sys/fs/pstore 与 dmesg 需要 root, 权限不足 → 未读到
+- 缺失不代表没进 XNU, 但此路当前无证据
+
+### 遗留问题处理顺序 (GPT)
+- A workflow dispatch 输入直插 bash: **再次 dispatch 前必修**
+- E SEC 三补丁原子 apply / F winload fix 影响面: **下次固件重编前**
+- B policy 与 kernel anchor 绑定: 离线并行可做; 固定制品只测入口可先跑, 但任何新 policy/kernel 混配或 storage/root 验收前必须绑定
+- C/D 已修
+
+### 结论收窄
+两个 external abort 消失、走到 DarwinEnter 入口画绿条; 内核是否执行仍无证据。
+要正验内核需要: XNU distinct color 或已验证 UART。
+
+---
+
+## 2026-11-30 19:05 — 阶段收尾：两个 external abort 修复确认，XNU 执行未确认
+
+### 铁证（已确认）
+1. 故障1: BdsDxe Windows winload scanner 读 MZ 头 → external abort
+   - 修复: 从 BdsDxe 移除 KernelErrataPatcherLib
+   - 实机验证: 异常地址 0xC6927FD8 消失
+2. 故障2: AllocateWindow 选中不可写 DRAM gap 0xE6804000, ZeroMem 写第一页 external abort
+   - 修复: 该 gap 标记 MEM_RES/Reserv, allocator 改选可写 bank
+   - 实机验证: Synchronous Exception 消失
+3. 启动推进到 DarwinEnter 入口（绿色横条, Entry.S:10-24 源码确认）
+4. ExitBootServices 成功
+
+### 未确认（诚实标注，不猜）
+- BR x1 是否执行、XNU 是否真的进入 __start
+- 黑屏后重启的原因
+- 12s 帧里菜单上方那片文字内容（扫描线干扰读不出）
+
+### 诊断方法边界（GPT 审查）
+- stage1 blue bar probe 方案: 需改 entry probe 的 rebase/PAINT 深层逻辑（FB guard、cave 边界、跳过 SCTLR 搜索）、patch 正确的 board 脚本、加 FAT readback 校验 —— 成本高于收益, 本阶段不做
+- UART: K70 串口可用性未验证
+- pstore/bootreason: bootreason=bootloader（fastboot 正常值, 无判别力）, pstore 需 root
+
+### 遗留问题（下阶段）
+- A workflow 输入注入: 已修（env + 格式校验, 待推送）
+- B policy 与 kernel anchor 绑定: 新 policy/kernel 混配或 storage/root 验收前必须
+- E SEC 三补丁原子 apply / F winload fix 影响面: 下次固件重编前
+
+---
+
+## 2026-11-30 19:10 — 社区同类阶段做法（fuxi 先行者）
+
+### fuxi-chipppppppps device record 的关键路径
+1. 首个里程碑: 蓝条(XNU entry, MMU off) + 品红条(MMU enable 前)出现, 之后无输出
+2. 用 reset probe 逐步推进: 6s after MMU → after ml_parse_cpu_topology → bsd_init
+3. 同类故障: XNU PE_create_console 读未映射物理地址(PLATFORM_PANIC_LOG_PADDR 0x3C0FC000)崩溃
+   → 修复 CONFIG_XNU_DT_PANIC_REGION → 通过 → bsd_init
+4. 验证 XNU 执行: entry probe 蓝/品红条 + panic screen 显示 XNU 诊断行(touch probe)
+
+### 方法论（第245行）
+- fuxi 也没有串口/无 /pram node, panic region 重启后不保留
+- 全部靠面板照片 + panic screen
+- "Replace the panel photographs with a kernel log once a storage or USB path exists"
+
+### 对 vermeer 的意义
+- 蓝/品红条是社区标准做法, 不是野路子
+- fuxi 用完整 entry probe(stage1+stage2) + panic_screen=true
+- 我们之前关 panic_screen 是因旧内核 cave 溢出; 现内核未必仍溢出
+- stage1-only 需要改 rebase/PAINT 深层逻辑(GPT 拦), 但标准 entry probe 是现成的
+
+### 结论
+当前状态与 fuxi 首个里程碑等价（green handoff, 未确认 XNU 入口）。
+后续路径参考: 用标准 entry probe(蓝/品红)确认 XNU 入口, 再逐步 reset probe 推进。
+
+---
+
+## 2026-11-30 19:25 — fuxi 标准方案不可直接复用：panic cave 溢出复现
+
+### 尝试
+保持 panic_screen=true（fuxi 标准方法），让标准 entry probe 画蓝/品红条。
+
+### 结果
+RUN 46407480377 失败在 Build the payload:
+  panic screen is 0xa37 bytes at 0xfffffff0075315c0, the padding ends at 0xfffffff007531ff0
+  → 老问题复现: 0xa37 > 0xa30 cave
+
+### 与 fuxi 的关键差异
+- fuxi 内核没有 _boot_progress_panic_text, panic screen 只有 0xa2f < 0xa30 → 能装下
+- 我们的内核有 zzz-boot-progress.patch 引入的 _boot_progress_panic_text, panic screen 0xa37 > 0xa30 → 装不下
+- 这是硬件/内核配置差异, 不是方法问题
+
+### 结论
+- panic_screen=true 直接复用不可行
+- stage1-only 仍是确认 XNU 执行的唯一低风险路径, 但需按 GPT 清单做扎实:
+  1. patch 正确的 board 脚本 (scripts/patch-xnu-entry-probe.py, 不是 UniXNU 的)
+  2. PAINT 加 FB=0/长度=0 guard
+  3. stage1-only 在 rebase 前传 mode, 跳过 SCTLR 搜索和旧 Stage2/3 指令检查
+  4. 只查 active sites+caves, 整个 0x60 落同一 file-backed executable range
+  5. 加 FAT readback 校验 (mcopy 从最终 boot.img 的 FAT 取内核 diff)
+  6. 配置冲突报错 + TOML 真值断言
+
+### 当前可交付状态（不变）
+- 两个 external abort 已修复并实机验证消失
+- 启动推进到 DarwinEnter 入口（绿色横条）+ ExitBootServices 成功
+- XNU 是否执行仍未确认
+
+---
+
+## 2026-11-30 20:26 — stage1 蓝条未出现：XNU 未执行到 __start
+
+### 本轮实测（boot-STAGE1.img SHA 1785fcb7，内核 4830593d）
+- 屏幕：绿条出现（DarwinEnter 入口），**蓝条未出现**
+- 之后黑屏约 2s，重启回 Android
+- GPT 实物核对：入口 0x1400001e、stage1 cave 首字 0xf9401401、_start_first_cpu 0xd510109f 都在镜像里
+
+### 结论
+XNU 未执行到 __start（或 stage1 cave）。问题在 DarwinEnter 的绿条之后到 BR x1 之间：
+- cache maintenance（256MiB/64B ≈ 419 万次 CIVAC，Used 之外多数未访问）
+- MMU 关闭
+- BR x1 目标地址
+
+### GPT 建议的下一步（V11 诊断）
+在 ExitBootServices 前（Print 可用）打印：
+- 实际 EntryPa = Address + Kernel.Entry - Kernel.Base
+- 读回 EntryPa 处的字（want 0x1400001e）
+- 读回 EntryPa+0x78 cave 处的字（want 0xf9401401）
+- WindowSize / Used / nseg
+- 核对 video base/rowbytes/height 与绿条用值一致
+- 核对 DarwinEnter 自身 VA→PA 恒等映射（AT S1E1R/PAR）与执行权限
+
+**GPT 强调：无证据前不关 cache、不判 watchdog。优先 pre-EBS Print 夹分流。**
+
+### 已备好的工具
+- gen-handoff-diag.py：在 mu-DarwinBoot 的 "inputs validated" 行后插入 V11 打印块（已本地验证插入正确）
+- 需接入 workflow：在 Assemble the tree 后 patch tree 的 DarwinBoot.c
+
+### 待办
+1. 把 V11 诊断接入 workflow（当前 workflow 无 DarwinBoot 补丁步骤，需新增）
+2. 构建并上机
+3. 依据 V11 输出判断：entry 字对 → BR x1 或 cache 问题；entry 字错 → 拷贝问题
+
+---
+
+## 2026-11-30 21:55 — V12 颜色编码方案（屏幕读字走不通后的替代）
+
+### 为什么换方案
+- V11 诊断行（entry_pa/word/cave_pa 三行）确实上屏了，但手机摩尔纹+扫描线严重
+- 视频逐帧放大后 hex 值完全读不出（试 3 轮：v11_text_big / v11_lines / v11_block 都失败）
+- 手机无串口，pstore 需 root → 读数字这条路走不通
+- 用户明确："真看不清"，不再猜数字
+
+### 记录里已有的关键事实（PROGRESS 2733）
+GPT 已从 boot-STAGE1.img 实物核对：入口字 0x1400001e、cave 首字 0xf9401401 都在镜像文件里正确。
+缺的最后一环：这两个字节是否被正确拷贝到运行时内存 EntryPa 处。
+
+### V12 方案（GPT 确认可行）
+- 在 EBS 前读回 EntryPa 处的 word 和 EntryPa+0x78 处的 word
+- 用 GOP/Blt 或直接 framebuffer 画左右两块：
+  - 左块 = entry word 判断：== 0x1400001e → 绿，否则红
+  - 右块 = cave word 判断：== 0xf9401401 → 绿，否则红
+- 画在屏幕中部（Y0=height/2），避开顶部绿条和蓝条
+- Stall 0.5-1s 保证拍到
+- GPT 提醒：颜色只证 pre-EBS 内存回读，不证 BR/xnu；内核/重启可能覆盖
+
+### 判读
+- 双绿 → 内核字节已正确拷到内存 → 问题在 cache 维护/BR x1
+- 有红 → 拷贝/窗口阶段出错（尽管文件里字节对）
+- 只看颜色，不读数字
+
+### 工具
+- gen-v12-color.py：插入 V12 颜色块（已本地验证插入正确）
+
+---
+
+## 2026-11-30 22:05 — V12 双绿：内核字节拷贝正确，问题锁定在 BR x1 / cache
+
+### 实测（boot-V12.img SHA 93639416）
+屏幕中部左右两块颜色，ffmpeg 取平均 RGB：
+- 左块（entry word）= (0x21,0xe5,0x3c) → 绿
+- 右块（cave word)  = (0x20,0xe7,0x39) → 绿
+双绿。
+
+### 结论（决定性）
+- EntryPa 处 word == 0x1400001e ✓（pre-EBS 内存读回正确）
+- cave 处 word == 0xf9401401 ✓
+- 内核字节已正确拷贝到运行时内存
+- **排除**：拷贝问题、窗口/backing 问题
+- **锁定**：DarwinEnter 绿条之后 → BR x1 跳转 / cache maintenance / MMU 关闭
+
+### 与 GPT 预判一致
+GPT: "若字对则问题在 cache 维护/BR x1"
+GPT 提醒: 颜色只证 pre-EBS 内存回读，不证 BR/xnu（绿条后内核/重启可能覆盖，但本次拍到了）
+
+### 下一步方向
+聚焦 DarwinEnter 的 cache maintenance 与 BR x1：
+- 256MiB/64B ≈ 419 万次 CIVAC，Used 外多数未访问
+- Entry.S 里 VA→PA 恒等映射、SCTLR 关闭 MMU、BR x1 目标
+- 待 GPT 给具体下一步（可能：在 cache 维护后/写 SCTLR 前加颜色夹分流）
+
+---
+
+## 2026-11-30 22:24 — V13 见黄：cache 维护完成，问题锁定在关 MMU/BR x1 之后
+
+### 实测（boot-V13.img SHA 6c2e0bc1）
+照片顶部区域取样（ffmpeg 平均 RGB）：
+- y=30-70:  RGB (0x3a,0x7b,0x3d) → 绿（原绿条）
+- y=90-130: RGB (0xd4,0xd9,0x4e) → 黄（R高G高B低）
+
+### 结论（决定性）
+按 GPT 判读规则："见黄即确认原缓存维护已完成，到达关 MMU 前。"
+- V13 的 post-cache 黄色标记（画在 CIVAC 循环之后、写 SCTLR 之前）出现在屏幕上
+- → 419 万次 CIVAC cache 维护成功走完
+- → 问题不在拷贝、不在 backing、不在 cache 维护
+- → **锁定在：关 MMU（SCTLR M=0）→ tlbi → BR x1 → XNU 入口取指**
+
+### 只见黄不见青的说明
+GPT: "青色很快被覆盖时，也可能只拍到黄，这仍是有效结果。" 属正常时序。
+
+### 下一步方向
+聚焦 DarwinEnter 最后几步：
+- SCTLR_EL1 关 M/C/SCTLR（line 43-47）
+- tlbi vmalle1 + dsb + isb（line 49-51）
+- br x1（line 52）
+- XNU __start 取指（stage1 蓝条未出现）
+
+### 待 GPT
+- 是否在 br x1 前再加颜色标记确认"确实执行到 br"
+- 或直接在关 MMU 前后加颜色区分
+
+---
+
+## 2026-11-30 23:15 — V14 全绿+白：走到 BR x1 前一切正常，问题在跳转/入口取指
+
+### 实测（boot-V14.img SHA 01b3b69f）
+照片文字全部可读（DARWINBOOT 行）：
+- va=0xfffffff007004000 pa=0x880004000（高 bank，memmap 修复生效）
+- args=0x8818b4000 entry=0x880531488 owned=0x10000000
+- video base=0xB8000000 row=5760 width=1440 height=3200 depth=32
+- entry == pa + 0x52d488 ✓
+
+顶部颜色分层（ffmpeg 定量 + 放大图）：
+- 绿条：DarwinEnter 入口
+- 黄条：cache 维护完成（V13）
+- x1 检查块 = 绿：x1 == 预期入口地址 ✓（V14 新增①）
+- 白条 = 见！执行到 BR x1 前，MMU 已关 ✓（V14 新增②）
+- 中部 V12 双绿：内核字节拷贝正确
+
+### 新现象
+- 视频 32 秒（之前 18 秒就黑屏重启）
+- 画面冻结在 "Booting UniXNU in 1s" + 所有诊断色块，30 秒不前进、不重启
+- 蓝条仍未出现（XNU __start 未执行/未画条）
+
+### 决定性结论
+BR x1 之前所有步骤都正常：
+拷贝✓ cache✓ x1地址✓ MMU关闭✓ 到BR前✓
+**问题锁定在：BR x1 跳转本身 / XNU 入口取指 / 入口后早期执行**
+
+### 待 GPT
+- "冻结不重启"是否意味着 XNU 起来后卡住？
+- 蓝条不出现但白条出现，如何区分 BR 失败 vs XNU 入口取指失败 vs probe 本身失效？
+- 下一步：硬件断点 / fault capture / 还是 XNU 入口第一条指令的颜色标记
+
+---
+
+## 2026-11-30 23:20 — GPT 定案：不搬窗口，抓首个异常向量
+
+### GPT 关键判断
+1. 白条只证明到 BR x1 前，不代表已跳转；旧菜单冻结只反映 scanout
+2. 白条在低地址 0xB8000000 能写，不证明 0x880... 高地址取指/读可达
+3. EL1 关 MMU 不等于只支持 32 位 PA；0x880000000=34GiB 需 36 位（查 ID_AA64MMFR0_EL1.PARange）
+4. 旧 gap 首写异常不代表整个低 4GiB 不可用
+5. **0xA8000000 不是合格单变量对照**：板表标 Reserv，且按 2MiB+0x4000 对齐规则，从 0xA8004000 放 256MiB 到 0xB8004000 会侵入 framebuffer 起点 16KiB
+
+### 最短路径（GPT）
+保留高 bank + memmap 修复，下一轮抓首个 ELR/ESR/FAR。
+- 无硬件调试器（已确认 JTAG/EDL 未接）
+- 下一轮加临时 EL1 异常向量（须验证 MMU-off 下可取指）
+- 同轮抓首发 ESR/ELR/FAR/SPSR/x0/x1，默认无栈/ConOut，先保存再用低地址 FB 画异常签名
+
+### 关键地址
+- 入口 PA 0x880531488、cave 0x880531500、_start_first_cpu 0x88053305c
+- IABT at entry/cave → 高 bank 取指失败
+- DABT at cave 首条 ldr, FAR=0x8818b4028 → 已进探针，boot_args 高 bank 数据访问问题
+
+### 深层怀疑
+stage1 cave 的 PAINT 从 boot_args (x0=0x8818b4000, 高地址) 读 FB base/stride/height；
+若高地址数据在 MMU-off 后读不到，stage1 cave 首条 ldr 就 DABT → 画不出蓝条。
+即"无蓝条"可能是 probe 本身因高地址访问失败，不一定是 XNU 没跳转。
+
+### 待办
+- 问 GPT 要完整可粘贴的临时 EL1 异常向量 + fault capture 代码
+- 核对 ID_AA64MMFR0_EL1.PARange（可在 pre-EBS Print，现在照片文字能读清）
+
+---
+
+## 2026-11-30 23:40 — V15：黑屏重启，白条未见保留颜色，待 GPT 判读
+
+### 实测（boot-V15.img SHA 50b95b7e）
+- 视频 20s（比 V14 的 32s 短），黑屏重启（V14 是冻结不重启）
+- 顶部放大：只见绿条 + 黄条，未见 V14 那条白线，也未见明显绿/红重涂块
+- 逐帧定量采样点未对准白条位置（需更精确）
+- PARange 行：用户这次只发了视频，未拍到可读的照片
+
+### V15 设计
+白条(V14_STRIP 3) → ldr w14,[x1] → csel 绿(读到0x1400001e)/红(值错) → V14_STRIP 3 重涂 → br x1
+
+### 判读（待 GPT）
+- 未见白/绿/红块 + 黑屏重启 → 可能 ldr 触发 DABT，重涂未完成
+- 但按 GPT 上轮提醒："未见白不能确证 DABT，可能是写屏/扫描"
+- 行为从 V14 冻结变为 V15 黑屏重启 —— 这个差异本身是信息
+
+### 待 GPT
+- 黑屏重启 vs V14 冻结，说明什么？
+- 需要用户补拍 PARange 照片吗？
+- 白条颜色判读 + 下一步
+
+---
+
+## 2026-11-30 23:58 — V16 决定性：MMU-off 后高地址可读且入口字正确，锁定取指失败
+
+### 实测（boot-V16.img SHA d0d78c86）
+照片（文字可读）：
+- V15 PARange=2 MMFR0=0x0000022200101122 → PARange=2 = 40 位物理地址
+- 0x880000000 需 36 位，40 位足够 → CPU 支持该地址范围
+- va=0xfffffff007004000 pa=0x880004000 entry=0x880531488 owned=0x10000000
+- video base=0xB8000000 row=5760 width=1440 height=3200 depth=32
+
+顶部放大图色带（从上到下）：
+- 绿条（DarwinEnter 入口）
+- 黄条（cache 维护完成）
+- **白色条（V16 前半：执行到 BR x1 前）**
+- **品红色条（V16 后半：ldr [x1] 成功且值正确）** ← 决定性
+
+### 结论
+1. MMU-off 后高地址 0x880531488 可读（品红证明 ldr 成功）
+2. 读到 0x1400001e = 内核入口第一条指令正确
+3. PARange=2（40位）排除"CPU 不支持高地址"
+4. **但 XNU 蓝条未出现 → BR x1 之后取指失败（IABT）或跳转异常**
+5. 数据可读 ≠ 可取指（GPT 早已提醒）
+
+### 黑屏重启 vs 冻结的区别（回答用户）
+不是可控的，是 ARM64 异常行为差异：
+- 冻结：异常后 CPU 停在未定义状态，屏保最后画面
+- 黑屏重启：异常触发 SoC watchdog/panic 复位路径
+不同构建的异常时机/位置不同 → 表现不同。两者都表示未成功启动。
+
+### 下一步
+- 数据读取正常 → 问题在取指（IABT）
+- 需临时 EL1 异常向量捕获 IABT 的 ESR/ELR/FAR
+- 或检查 MMU-off 后该地址的执行权限（XN 位、平台配置）
+
+---
+
+## 2026-12-01 00:15 — V17：无异常色（向量未触发或未画出）
+
+### 实测（boot-V17.img SHA e58b9fab）
+照片（3472x4624，逐行采样 x=800）：
+- y=500: (0x00,0xc7,0x00) 绿条
+- y=600: (0xe6,0xc6,0x00) 黄条
+- y=700: (0x00,0xc7,0x00) 绿
+- y=750: (0xea,0xd0,0xd4) 白
+- y=800: (0xfd,0x34,0xe9) **品红**
+- y=850+: 蓝（菜单条）
+- **y=250-450 全暗，无异常色（橙/青/红/灰都没有）**
+
+### 判读（按 GPT 事先给的边界）
+"无异常色不等于没有异常。捕获器只覆盖当前 EL 早期同步故障；
+更高 EL 接管、XNU 更换 VBAR、或 handler 自己未能取指/写屏，都可能没有颜色。"
+
+### 已知仍然成立的事实（V16 已证）
+- 白条出现 → 执行到 BR x1 前
+- 品红条出现 → MMU-off 后 ldr [x1] 成功且值正确 (0x1400001e)
+- PARange=2 → 40 位物理地址，0x880000000 在范围内
+- 但 XNU 蓝条（stage1 probe）不出现
+
+### 待 GPT 分析
+1) 无异常色可能的原因排序（异常送 EL2 / XNU 换 VBAR / handler 不可取指 / 向量地址未对齐）
+2) 下一步：验证向量是否装上（读回 VBAR_EL1 打印）、还是换策略
+3) 是否该怀疑 br x1 之后其实进入了 XNU，但 stage1 cave 因 boot_args 高地址读失败而没画蓝条
+
+---
+
+## 2026-12-01 00:35 — V18：VBAR 读回正确，异常 handler 未观察到执行
+
+### 实测（boot-V18.img SHA 2506f3a8）
+照片逐行扫描（原图 x=700，从屏幕最上沿开始）：
+  y=150-240: 暗（过渡区）
+  y=270: (0x00,0xdd,0xd2) → **青色 (0xFF00FFFF) = V18 VBAR 读回匹配**
+  y=300: 绿
+  y=330-390: 黄
+  y=420-450: 绿
+  y=480: 白
+  y=510: 白/过渡
+  y=540: (0xf3,0x38,0xeb) 品红
+  y=570+: 蓝（菜单）
+
+### 决定性结论
+1. **VBAR_EL1 读回 = 写入值**（青色证明）→ 向量表地址正确安装
+2. **但没有任何 V17 异常色（橙/青/红/灰）** → 异常发生时 handler 没有执行
+3. → 异常发生时 handler 未观察到执行（**注意：这不能证明 0xC6xxxxxx 区域不可取指**）
+4. 这与 GPT 反复提醒的边界一致："比较通过只证明寄存器值正确，不证明 MMU-off 后向量页可取指"
+
+### 完整因果链（已证）
+拷贝正确 → cache 维护完成 → x1 地址正确 → MMU 关闭成功 → 走到 BR 前
+→ VBAR 正确安装 → BR x1 之后发生了什么未知（异常是否发生、是否送到 EL1 均未证）
+
+### 下一步方向
+- 已验证：0xB8000000 (framebuffer) 可写
+- 已验证：0x880531488 (内核入口) 数据可读
+- 未观察到：0xC6xxxxxx 的向量/handler 执行（不等于该区域不可取指）
+- 未验证：0x880531488 取指
+
+关键问题（按 GPT 纠正后的边界）：
+- 已证：入口地址 0x880531488 的**数据路径**可用（ldr 读到 0x1400001e）
+- 未证：入口取指、cave 取指、cave 内数据访问 —— 三个独立边界
+- 架构上不存在"MMU-off 后只能从低 4GiB 取指"的规则；PARange=2 支持 40 位
+- 同一地址"能读但不能取指"可以实现（如 EL2 stage2 允许读禁执行）
+- 没有架构指令能枚举可取指区间，只能实测：同核/同EL/同翻译状态下跳到目标最小代码 + 独立标记
+- 白条代码若落在 0xC6... 且能执行，反而证明那段代码可取指（需符号化确认）
+
+---
+
+## 2026-12-01 10:35 — 全局分析 + V19：用无 boot_args 的 cave 探针分离两种解释
+
+### GPT 实拆最终镜像的关键事实
+- DarwinBoot .text = [RVA 0x1000, 0x60c4)
+- Vector RVA = 0x5800（2KiB 对齐，PE section alignment 0x1000）
+- slot 0/4 = 0x5800/0x5a00，都直接 b 到 handler 0x6000
+- BR RVA: V17=0x527c, V18=0x52d4
+- **向量表和 BR 在同一 4KiB RVA 区间（0x5000），handler 在下一页（0x6000）**
+→ 排除"向量被链接出 PE"和"对齐错误"两个静态假设
+→ 但不证下一页在 MMU-off 下可取指、不证 EL1 路由、不证写屏
+
+### 逻辑矛盾
+白条在 MMU-off 后画出 → 0xC6A95xxx 可取指；但同 PE 的异常 handler 从未观察到执行。
+三种解释：
+(a) 向量链接到别的地址 —— 已被 GPT 实拆排除
+(b) br x1 成功、XNU 在跑，但 cave 读 boot_args(0x8818b4000) 失败 —— 最可能
+(c) 异常路由到 EL2
+
+### V19 设计
+- cave 不再读 boot_args，只用固件传入的 x14/x15/w17 画红块
+- 入口保持 0x1400001e（b +0x78），无中间跳板
+- fail path 单独停住（修掉 GPT 指出的阻塞：原路径会带未初始化范围跳进 cave）
+
+### 判读
+- 红块出现 = 入口+cave 取指都成功 → 证明 (b)：原 cave 死于 boot_args 高地址读取
+- 无红块 = 需 MMU-off pre-BR udf #0 灰色正对照，先验证向量本身
+
+### CI 新增校验
+verify-v19-kernel.py：从最终 FAT 回读内核，确认 entry==0x1400001e、cave[0]==stp w17,w17,[x14]
+
+---
+## 2026-12-01 11:00 — V19 红块出现：内核确实在执行！问题在 boot_args 数据读取
+
+### 实测（boot-V19.img SHA 3bbfc26a）
+照片自动定位（downscale 到 200x266 扫红色像素，3246 个命中）：
+
+| 位置（原图 x） | 颜色 | 含义 |
+|---|---|---|
+| x=400  | (0x04,0xdd,0x28) 绿 | V12 entry 检查块 |
+| x=1400 | (0x05,0xe4,0x27) 绿 | V12 cave 检查块 |
+| **x=2500** | **(0xed,0x1e,0x2f) 红** | **V19 cave 探针 → 红块出现！** |
+
+### 决定性结论
+红块 = 入口 br x1 成功 + cave 取指成功 + stp 写入 framebuffer 成功。
+
+**证明：**
+- ✅ br x1 到 0x880531488 **成功**
+- ✅ XNU entry 可取指
+- ✅ cave (0x880531500) 可取指
+- ✅ 固件传入的 x14/x15/w17 正常送达
+- ✅ MMU-off 后 framebuffer 写入正常
+
+**根因：**
+原 stage-1 cave 首条 `ldr x1,[x0,#0x28]` 读 boot_args (0x8818b4000，高地址) 失败。
+**不是取指问题，是 boot_args 的高地址数据访问问题。**
+
+### 这也解释了此前所有观察
+- 无蓝条：cave 死于 boot_args 读取，画不出
+- 无异常色：DABT 确实发生了，但 handler 没画出来（可能异常在 cave 内、或 handler 写屏条件未满足）
+- 白条/品红条正常：那些都是固件代码，不依赖 boot_args 高地址
+
+### 修正此前判断
+我之前怀疑"MMU-off 后高地址不可取指"——**已被证伪**。
+0x880531488/0x880531500 均可正常取指执行。
+真正的边界是：**cave 内对 boot_args (0x8818b4000) 的数据访问**。
+
+### 下一步方向
+1. 确认 boot_args 高地址为何读不到（EL2 stage2？该地址的 backing？）
+2. 或绕开：让 cave 用别的途径拿 framebuffer 参数（如固件私有寄存器传 FB base/stride/height）
+3. V19 证明私有寄存器传参可行 → 直接把 FB 参数也用 x 寄存器传给 cave
+
+---
+## 2026-12-01 11:20 — V20 决定性：红块有、青块无 → boot_args 读取确认失败
+
+### 实测（boot-V20.img SHA fa7e7a8b）
+照片自动分类（downscale 240x320 后逐像素分类）：
+
+```
+y=248:  ....GGGGC......C.CCCC.CC.........RRRRRRRRRRRRRRRRRR.....
+y=252:  ....GGGGGGGGGGGGGGGGGGGGGGGGG.RRRRRRRRRRRRRRRRRRRRRRRRR
+...
+y=300:  .....GGGGGGGGGGGGGGGGGGGGGGGG.RRRRRRRRRRRRRRRRRRRRRRRRR
+```
+
+- 左半 = 绿（V12 的 entry/cave 检查块）
+- 右半 = 红（V20 的 cave 标记块，V19 已证可取指）
+- **中间无任何青色（C）** → boot_args 读取后的青色块没画出来
+
+### 决定性结论
+1. **红块存在** → 入口 br x1 成功、cave 取指成功、framebuffer 写入成功（V19 已证）
+2. **青块不存在** → cave 里 `ldr w11,[x23,#0x28]` 没有返回
+3. → **`boot_args`（0x8818b4000）的高地址数据读取确实失败**
+
+### 这是真正的根因
+XNU 内核要正常启动，必须读 boot_args（framebuffer、设备树、内存布局、命令行全在里面）。
+gāi 地址读不到 = **内核无法继续启动**，不只是"画不出诊断条"。
+
+### 与之前所有观察完全吻合
+- 无蓝条：原 cave 首条就是 `ldr x1,[x0,#0x28]`，一读就失败
+- 无异常色：DABT 发生了，但 handler 画不出来（或异常路由问题）
+- 白条/品红条正常：那些都是固件代码，不碰 boot_args
+- V19 红块能出：因为那时 cave 不读 boot_args
+
+### 下一步
+查 boot_args 高地址为什么读不到：
+1. boot_args 落在 0x8818b4000，属于高 bank（>4GB）
+2. 该地址的物理 backing 是否存在？（args 是 DarwinBoot 自己 AllocatePages 出来的）
+3. EL2 stage2 是否限制了这个地址的访问？
+4. 或者：把 boot_args 分配到低地址（<4GB）是否就能读？
+
+**最快的验证：让 DarwinBoot 把 boot_args 和内核窗口都分配到低 4GiB 内的可写区域。**
+
+---
+## 2026-12-01 11:25 — 撤回两个错误结论 + V21 单矩形方案
+
+### GPT 核对实物后指出的错位（我已核实）
+1. **照片中部"左绿右红"不是 cave 执行证据**
+   - V12 右块期待旧 cave 字节 0xF9401401
+   - V20 的 cave 已改成 0xAA0E03E9 (mov x9,x14)
+   - → 即使 cave 从未执行，右块也必然变红
+2. **覆盖顺序我搞反了**
+   - 实际顺序：V13 黄条 → V18 VBAR → 关 MMU → br x1 → cave 才画
+   - 若 V20 青块画成，应是青覆盖黄，不是黄覆盖青
+
+### 撤回的结论
+- ❌ "cave 已画红" —— 未证实
+- ❌ "boot_args 读取中止" —— 未证实
+
+### 保留的已独立验证结果（固件交接部分）
+拷贝正确、cache 完成、x1 地址正确、MMU 关闭、走到 BR 前、VBAR 安装、PARange=2、
+入口地址数据可读（V16 的 ldr 品红）
+
+### 坐标映射（已核实）
+framebuffer rowbytes=5760 height=3200 总字节 18432000
+绿条区 = 逻辑行 0..200 = 照片缩略图 y=24..51
+
+| 色块 | 字节 | 逻辑行 | 照片 y |
+|---|---|---|---|
+| V17 异常 | 0..0x10000 | 0..11.4 | 24..25.5 |
+| V18 VBAR | 0x10000..0x20000 | 11.4..22.8 | 25.5..27.1 |
+| V19/V20 红 | 0x20000..0x30000 | 22.8..34.1 | 27.1..28.6 |
+| V20 青 | 0x40000..0x50000 | 45.5..56.9 | 30.1..31.7 |
+| V13 黄条 | 288000..576000 | 50..100 | 30.75..37.5 |
+
+窄条每段仅约 1.5 像素高，无法可靠识别。
+
+### V21 方案（GPT：一轮只验证一个执行边界）
+- 移除 V12/V15/V17 全部干扰步骤（workflow 从 30 步减到 27 步）
+- DarwinEnter 重写为极简：cache 维护 → 画一个大矩形（蓝）→ 设 cave 寄存器 → 关 MMU → br x1
+- cave：用私有寄存器把同一矩形覆成品红 → b . 停住
+- 矩形范围：字节 [size/4, size/2)，即画面中间四分之一，足够大
+
+### 判读
+- **见品红** → br x1 → __start → cave 全部执行
+- **只有蓝** → 固件写屏已验证，但 cave 执行未证实
+
+---
+## 2026-12-01 11:45 — V21 干净结论：cave 从未执行
+
+### 实测（boot-V21.img SHA 88bc4f73）
+视频 t=6s / t=8s 帧：屏幕中部出现**一块大绿色矩形**（4459 个绿色像素）。
+
+### 关键：这块矩形是 V21 固件代码画的
+- 代码：`movz w10,#0xff00` + `movk w10,#0x0100,lsl16` = 0x0100FF00
+- BGRA 小端拆解：B=0x00 G=0xFF R=0x00 A=0x01 → **纯绿**（我本想画蓝，颜色值写错了）
+- 位置：逻辑行 [size/4, size/2)，屏幕中部 —— 与代码一致
+- → **DarwinEnter 的矩形绘制确实执行了，framebuffer 写入正常**
+
+### 决定性：cave 没有覆盖它
+cave 应该把同一矩形覆成品红 0xFFFF00FF。实际仍是绿色。
+→ **cave 从未执行**
+
+### 这是最干净的结论（此前所有 cave 证据都要撤回）
+撤回：
+- V19 "红块出现" → 实为 V12 的 cave 读回判定变红（cave 字节改了，读回值不匹配）
+- V20 "红块出现" → 同上
+
+确定：
+- ✅ 固件全链路正常：cache 维护、x1 地址、MMU 关闭、framebuffer 写入
+- ✅ DarwinEnter 的绘制代码执行
+- ❌ **cave 从未执行 → br x1 之后没到达 XNU 代码**
+
+### 下一步（按 GPT 预案）
+"只有底色" → 走已知异常的正对照，验证捕获路径：
+在 MMU-off 后、br x1 前执行 `udf #0`，若能捕获并画色，证明异常路径通，
+再据此判断 br x1 之后到底发生了什么。
+
+---
+## 2026-12-01 12:00 — V22 正对照结果：异常捕获路径不通
+
+### 实测（boot-V22.img SHA cf1bdda3）
+照片像素分类：
+- 顶部 20% 行（y0..39，异常色应出现的区域）：DARK 5923, WHITE 76, BLUE 1 → **无品红、无青色**
+- 整屏：GREEN 4206（V21 遗留的大矩形）, BLUE 757（菜单）, CYAN 68
+
+### 决定性结论
+V22 在 MMU-off 后、br x1 前执行了 `udf #0`（必然触发异常）。
+handler 应把顶部 64KiB 涂成品红（EC=0x00 且 ELR 匹配）。
+**实际无任何异常色 → 异常捕获路径不通。**
+
+### 这是重要的负面结果
+此前所有"无异常色"的观察，现在有了对照：
+- `udf #0` 必然触发异常，handler 却没画
+- → **不是"异常没发生"，而是"异常发生了但 handler 没执行"**
+- → 不能靠异常捕获诊断 br x1 之后发生了什么
+
+### 断点可能在（按 GPT 列的）
+1. 向量表/handler 在 MMU-off 后不可取指（0xC6xxxxxx 区域）
+2. 异常被路由到更高 EL（EL2）
+3. VBAR 或同步槽设置不对
+4. handler 执行了但写屏没显示
+
+### 但注意：V21 的绿色矩形证明固件写屏正常
+矩形是 DarwinEnter 在 MMU-off 前画的，成功。
+所以 framebuffer 写入本身没问题 —— 问题在异常路径。
+
+### 下一步
+- 不能再依赖异常捕获
+- 需要别的方式验证 cave 是否执行
+- 可选：把向量表放到 framebuffer 附近（已知可写的低地址），看是否可取指
+- 或：放弃异常诊断，直接检查 br x1 之后的其他可观察信号
+
+---
+## 2026-12-01 12:15 — V23 决定性：关 MMU 后连固件代码都停了
+
+### 实测（boot-V23.img SHA 729d7652）
+视频逐帧扫描（120x213 缩略图）：
+- t=0: DARK 23767, WHITE 1793
+- t=2: DARK 23787, BLUE 643, CYAN 643
+- t=4: DARK 23723, CYAN 855, BLUE 469
+- t=6..12: 全为 DARK/WHITE
+**全程无 GREEN、无 MAGENTA。**
+画面确认：就是 UniXNU 菜单，屏幕中部没有大矩形。
+
+### V23 的设计（关键改进）
+- 矩形范围在**关 MMU 之前**算好（x12/x13 → x14/x15）
+- **关 MMU 之后**才执行 stp 循环画绿色
+- 然后设 w17=品红，br x1
+- cave 覆写成品红
+
+### 与 V21 的矛盾（这是关键证据）
+| 版本 | 矩形绘制时机 | 结果 |
+|---|---|---|
+| V21 | 关 MMU **之前** | ✅ 绿色矩形出现 |
+| V23 | 关 MMU **之后** | ❌ 矩形完全不出现 |
+
+### 结论
+**关 MMU（SCTLR_EL1.M=0）之后，连固件自己的 stp 循环都没能继续执行。**
+
+即：
+- 不是 br x1 的问题
+- 不是 XNU 的问题
+- 是 **MMU 关闭后 CPU 立即停止/挂起**
+
+### 这解释了一切
+- 为什么 cave 从不执行：根本没走到 br x1
+- 为什么异常 handler 从不执行：MMU 关了就停了
+- 为什么 V21 的绿色矩形能出现：那是关 MMU 之前画的
+- 为什么 br x1 之后什么都没有：br x1 从未执行
+
+### 代码已核实无错
+- x12/x13 在函数开头保存，之后只读
+- 矩形范围在关 MMU 前计算完成
+- stp 循环在关 MMU 后，用已算好的 x9/x15
+- 无寄存器冲突
+
+### 真正的问题
+**为什么关 MMU 会让 CPU 停止？**
+可能：
+1. 关闭 MMU 时 cache/TLB 状态不一致导致取指失败
+2. MMU-off 后 PC 所在页不可取指（但 V21 证明关 MMU 前同区域可执行）
+3. SCTLR 的某些位（如 C/I 位）被一并清除导致 cache 不可用
+4. 关 MMU 的指令序列本身有问题（缺 barrier）
+
+---
+## 2026-12-01 12:35 — ★★★ 突破：XNU 内核确实在运行！根因是 SCTLR 的 C/I 位
+
+### 实测（boot-V25.img SHA 978c92b9）
+照片像素分类（180x240）：
+- MAGENTA 5132 px, bbox x 37..133, y 61..115
+- CYAN 35 px（少量，在 y 116..127）
+- 顶部 12%：无青色（V25 的 32KiB 小标记没画出来）
+
+### 决定性验证：位置完全吻合
+```
+代码：cave 覆写 [size/4, size/2) = 字节 4608000..9216000 = 逻辑行 800..1600
+      占屏幕高度 25.0% .. 50.0%
+照片：品红矩形 y 61..115 of 240 = 25.4% .. 47.9%
+→ 完全吻合
+```
+
+### V25 固件代码里没有画大矩形的部分
+V23 的 "Post-MMU-off base paint" 在 V24 已被删除。
+V25 只保留了一个 [FB, FB+32KiB) 的青色小标记（且没画出来）。
+**唯一会用 w17(品红) 覆写 [x14,x15) 的代码，只有 stage-1 cave。**
+
+### 结论（已证）
+- ✅ **br x1 成功**
+- ✅ **XNU 的 __start 执行了**
+- ✅ **stage-1 cave 执行了**
+- ✅ 固件传入的私有寄存器 x14/x15/w17 成功送达
+- ✅ MMU-off 后 framebuffer 写入正常
+
+### V23 失败的根因同时确定
+V25 与 V24 的唯一差异：
+```asm
+// V24: bic x4,x4,#1 ; bic x4,x4,#4 ; bic x4,x4,#0x1000   ← 清 M/C/I
+// V25: bic x4,x4,#1                                       ← 只清 M
+```
+→ **同时清 SCTLR_EL1 的 C（bit2）和 I（bit12）会导致 CPU 停止执行。**
+→ 只清 M 位则一切正常（cave 成功执行）。
+
+### 这与社区 fuxi 的做法一致
+fuxi 的 Entry.S 只清 M 位（我们之前照抄时多清了 C/I，属于自引入的 bug）。
+
+### 项目意义
+**M2 阶段的最后一环打通了**：内核不仅能加载，而且真的在执行。
+之前所有"无蓝条""无异常色"的困惑，根源都是这个 C/I 位问题。
+
+---
+## 2026-12-01 12:50 — ★★★ 完整闭环确认：两个标记齐现，M2 核心目标达成
+
+### 摘掉钢化膜后的决定性照片（boot-V25.img SHA 978c92b9）
+像素级测量（360x480）：
+```
+顶部青色线：y = 22~24（屏幕高度 4.6%~5.0%），98-108 px 宽
+品红矩形：  y = 133~245（屏幕高度 27.7%~51.0%）
+```
+
+### 与代码预期对照（完全吻合）
+| 标记 | 代码预期 | 实测 | 匹配 |
+|---|---|---|---|
+| 青色（msr sctlr 后画）| 最顶部 32KiB | y 22-24, 4.6-5.0% | ✅ |
+| 品红（cave 覆写 [size/4,size/2)）| 屏幕 25.0%~50.0% | 27.7%~51.0% | ✅ |
+
+### 完整因果链（每步都有独立像素证据）
+```
+✅ 内核字节拷贝正确        V12 双绿
+✅ cache 维护完成          V13 黄条
+✅ x1 入口地址正确          V14 绿块
+✅ MMU 关闭（只清 M 位）     V25 顶部青色 ← 关键！
+✅ br x1 成功
+✅ XNU __start 执行
+✅ stage-1 cave 执行        V25 品红矩形
+✅ 私有寄存器 x14/x15/w17 送达
+✅ MMU-off 后 framebuffer 写入正常
+```
+
+### 根因：SCTLR_EL1 的 C/I 位不能一起清
+V24（清 M/C/I）→ CPU 停止，什么都画不出
+V25（只清 M）  → 全部正常执行
+这是从 fuxi 抄代码时多清了 C(bit2)/I(bit12)，属自引入 bug。
+
+### 教训：屏幕边缘细节需要确认无遮挡
+之前的"顶部没青色"有部分原因是钢化膜挡住。
+主结论（品红 = cave 执行）不依赖这条线，位置匹配已足够强。
+
+### M2 阶段状态
+```
+✅ 内核构建（24.6 MB，MH_EXECUTE）
+✅ 打包（boot.img 65.66 MiB）
+✅ 加载到内存
+✅ cache 维护
+✅ MMU 关闭
+✅ 跳转到 XNU 并执行
+→ M2 核心目标达成，可进入 M3
+```
+
+---
 ## 一句话接续
 
 > **如果上下文丢了，从这里开始：**

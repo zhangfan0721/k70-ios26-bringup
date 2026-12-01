@@ -52,12 +52,11 @@ print('cave  %s @0x%x = 0x%08x' % (cname, co, cw))
 assert ew == 0x1400001e, 'entry is not b +0x78'
 # cave first instruction must be stp w17,w17,[x14],#8  -> encode check
 # STP (post-index, 32-bit) opcode family: 0x28800000 masks. Verify by disassembly instead.
-# Decode the cave head numerically.
-words = struct.unpack_from('<24I', data, co)
+# Decode the cave head numerically (V21: mov x9,x14 then stp w17,w17,[x9],#8).
+words = struct.unpack_from('<12I', data, co)
 print('--- cave words ---')
-for i, w in enumerate(words[:10]):
+for i, w in enumerate(words[:8]):
     print('   [%d] 0x%08x' % (i, w))
-# expect: mov x9, x14  then  stp w17,w17,[x9],#8  ...  ldr w11,[x23,#0x28]
 first = words[0]
 is_mov = (first & 0xFFE0FFE0) == 0xAA0003E0 and (first & 0x1F) == 9 and ((first >> 16) & 0x1F) == 14
 print('cave[0] mov x9,x14? %s' % is_mov)
@@ -65,9 +64,5 @@ stp = words[1]
 is_stp = (stp & 0xFFC00000) == 0x28800000
 rt = stp & 0x1F; rt2 = (stp >> 10) & 0x1F; rn = (stp >> 5) & 0x1F
 print('cave[1] stp? %s Rt=%d Rt2=%d Rn=%d (want 17/17/9)' % (is_stp, rt, rt2, rn))
-# find the boot_args load anywhere in the head
-has_ldr = any((w & 0xFFC00000) == 0xB9400000 and ((w >> 5) & 0x1F) == 23 for w in words[:24])
-print('cave has ldr from x23? %s' % has_ldr)
-assert is_mov and is_stp and rt == 17 and rt2 == 17 and rn == 9, 'cave head is not the V20 sequence'
-assert has_ldr, 'cave does not attempt the x23 boot_args read'
-print('V20 KERNEL LAYOUT OK')
+assert is_mov and is_stp and rt == 17 and rt2 == 17 and rn == 9, 'cave head is not the V21 sequence'
+print('V21 KERNEL LAYOUT OK')

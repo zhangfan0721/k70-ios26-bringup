@@ -212,29 +212,6 @@ jobs:
           python3 "$SCRIPT" "$TARGET"
           grep "DRAM gap 0xE671D000" "$TARGET"
 
-      - name: Enable guarded stage-1-only XNU entry blue bar (board script)
-        run: |
-          set -euo pipefail
-          S1="$GITHUB_WORKSPACE/patches/build-stage1-board2.py"
-          PROBE="$GITHUB_WORKSPACE/UniXNU-vermeer/scripts/patch-xnu-entry-probe.py"
-          test -f "$S1" && test -f "$PROBE"
-          python3 "$S1" "$PROBE"
-          python3 -c "import ast; ast.parse(open('$PROBE').read())"
-          echo "  guarded stage1-only enabled in board probe"
-          grep -c "stage1_only" "$PROBE"
-          # Replace the stage-1 cave with a probe that paints [x14,x15) using w17 and
-          # never dereferences boot_args, so the only thing under test is whether the
-          # entry and the cave are fetchable with the MMU off.
-          CAVE="$GITHUB_WORKSPACE/patches/stage1-minimal-probe.py"
-          test -f "$CAVE"
-          python3 "$CAVE" "$PROBE"
-          grep -c "stp w17, w17" "$PROBE"
-          # payload.py must recognize the board key and pass --stage1-only to the probe
-          BPATCH="$GITHUB_WORKSPACE/patches/add-entry-probe-bars.patch"
-          test -f "$BPATCH"
-          (cd UniXNU && git apply --check "$BPATCH" && git apply "$BPATCH")
-          echo "  payload.py bars-only trigger enabled"
-
       - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail
@@ -557,11 +534,8 @@ jobs:
           test -f "$VERIFY" && test -f "$REPORT" && test -f "$IMG"
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
-          # V19: confirm the entry still branches to the cave and the cave now starts
-          # with the stp that uses the firmware-provided w17.
-          VK="$GITHUB_WORKSPACE/patches/verify-v19-kernel.py"
-          test -f "$VK"
-          python3 "$VK" "$IMG" "$REPORT"
+          # V26 restores the pristine kernel entry: no stage-1 probe.
+          python3 "$GITHUB_WORKSPACE/patches/verify-v26-pristine.py" "$IMG" "$REPORT"
 
       - name: Upload the firmware and any payload
         if: always()

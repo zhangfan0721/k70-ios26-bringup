@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+#include <AsmMacroLib.h>
+
+ASM_FUNC(DarwinCurrentEl)
+  mrs x0, CurrentEL
+  ret
+
+// x0=boot_args PA, x1=entry PA, x2=owned PA, x3=owned size, x4=frame buffer
+// PA (0 for none), x5=its size in bytes. EL1 only.
+//
+// V21 diagnostic: exactly one rectangle, two states.
+//   Firmware paints the rectangle blue, the stage-1 cave overwrites it magenta.
+//   Blue only  -> cave did not execute.
+//   Magenta    -> br x1, __start and the cave all executed.
+ASM_FUNC(DarwinEnter)
+  msr daifset, #15
+
+  mov x12, x4                  // framebuffer base
+  mov x13, x5                  // framebuffer size in bytes
+
+  // One rectangle covering the middle half of the frame: [size/4, size/2).
+  cbz  x12, 2f
+  tst  x12, #7
+  b.ne 2f
+  lsr  x14, x13, #2            // start = size/4 bytes into the frame
+  bic  x14, x14, #7
+  cbz  x14, 2f
+  adds x14, x12, x14
+  b.cs 2f
+  lsr  x15, x13, #1            // end = size/2 bytes into the frame
+  bic  x15, x15, #7
+  adds x15, x12, x15
+  b.cs 2f
+  movz w10, #0xff00
+  movk w10, #0x0100, lsl #16   // BGRA blue 0xFF0001FF-ish base colour
+  mov  x16, x14
+3:
+  stp  w10, w10, [x16], #8
+  cmp  x16, x15
+  b.lo 3b
+  dsb  sy
+2:
+
+  // Keep the rectangle range for the cave and give it the override colour.
+  movz w17, #0x00ff
+  movk w17, #0xff00, lsl #16   // BGRA magenta 0xFFFF00FF
+
+  add x5, x2, x3
+  mrs x6, ctr_el0
+  ubfx x6, x6, #16, #4
+  mov x7, #4
+  lsl x6, x7, x6
+  sub x7, x6, #1
+  bic x4, x2, x7
+  dsb sy
+1:
+  dc civac, x4
+  add x4, x4, x6
+  cmp x4, x5
+  b.lo 1b
+  dsb sy
+  ic iallu
+  dsb sy
+  isb
+
+  // V22: install temporary EL1 vectors and prove the capture path with udf #0
+  // immediately before the branch. If the handler paints, the path works.
+  mov x20, xzr                 // re-entry latch for the V22 handler
+  adr x9, .Lv22_vectors
+  msr vbar_el1, x9
+  isb
+
+  mrs x4, sctlr_el1
+  bic x4, x4, #1
+  bic x4, x4, #4
+  bic x4, x4, #0x1000
+  msr sctlr_el1, x4
+  isb
+  tlbi vmalle1
+  dsb sy
+  isb
+  // V22: deliberate undefined instruction. A working capture paints the frame top.
+.Lv22_udf:
+  udf #0
+  br x1
+
+.balign 2048
+.Lv22_vectors:
+  .set .Lv22_slot, 0
+  .rept 16
+    .if (.Lv22_slot == 0) || (.Lv22_slot == 4)
+      b .Lv22_sync
+    .else
+      b .Lv22_stop
+    .endif
+    .space 124
+    .set .Lv22_slot, .Lv22_slot + 1
+  .endr
+
+.Lv22_sync:
+  cbnz x20, .Lv22_stop        // re-entry latch: do not paint twice
+  mov  x20, #1
+  mrs  x24, esr_el1
+  mrs  x25, elr_el1
+  mov  x26, x12               // framebuffer base captured at entry
+  mov  x27, x13               // framebuffer size
+
+  ubfx x14, x24, #26, #6
+  cmp  x14, #0x00             // EC 0x00 = undefined instruction
+  b.ne .Lv22_other
+  adr  x15, .Lv22_udf
+  cmp  x25, x15               // ELR must be our own udf #0
+  b.ne .Lv22_other
+  movz w10, #0x00ff
+  movk w10, #0xffff, lsl #16  // magenta 0xFFFF00FF = udf captured
+  b    .Lv22_paint
+.Lv22_other:
+  movz w10, #0xffff
+  movk w10, #0xff00, lsl #16  // cyan 0xFF00FFFF = some other exception
+
+.Lv22_paint:
+  // Validate the framebuffer before writing.
+  cbz  x26, .Lv22_stop
+  tst  x26, #7
+  b.ne .Lv22_stop
+  mov  x9, #0x10000
+  cmp  x27, x9
+  b.lo .Lv22_stop
+  mov  x17, x26
+  adds x16, x26, #0x10000
+  b.cs .Lv22_stop
+.Lv22_fill:
+  stp  w10, w10, [x17], #8
+  cmp  x17, x16
+  b.lo .Lv22_fill
+  dsb  sy
+.Lv22_stop:
+  b .Lv22_stop

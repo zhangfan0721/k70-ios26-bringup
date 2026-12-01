@@ -118,6 +118,18 @@ jobs:
           echo "$DIGEST" > /tmp/kernel.sha256
           ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/"
 
+      - name: Install the V27 boot_args-consumed marker into the kernel
+        run: |
+          set -euo pipefail
+          PATCH="$GITHUB_WORKSPACE/patches/patch-v27-kernel.py"
+          test -f "$PATCH"
+          # The kernel lands under UniXNU/out after the download step; find kernel.macho.
+          KM=$(find . -name kernel.macho -path "*kernel*" 2>/dev/null | head -1)
+          test -n "$KM" || { echo "kernel.macho not found"; find . -name "kernel.macho" 2>/dev/null | head; exit 1; }
+          echo "kernel: $KM"
+          python3 "$PATCH" "$KM"
+          echo "  V27 marker installed"
+
       - name: Download the 23G90 owner policies
         if: inputs.steps == 'payload'
         env:
@@ -534,8 +546,8 @@ jobs:
           test -f "$VERIFY" && test -f "$REPORT" && test -f "$IMG"
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
-          # V26 restores the pristine kernel entry: no stage-1 probe.
-          python3 "$GITHUB_WORKSPACE/patches/verify-v26-pristine.py" "$IMG" "$REPORT"
+          # V27 installs the boot_args-consumed marker at 0xfffffff00753308c.
+          python3 "$GITHUB_WORKSPACE/patches/verify-v27-kernel.py" "$IMG" "$REPORT"
 
       - name: Upload the firmware and any payload
         if: always()

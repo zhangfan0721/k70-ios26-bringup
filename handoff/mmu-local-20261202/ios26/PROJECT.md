@@ -4,7 +4,7 @@
 > 上下文被压缩后，从这里读起就能接上。
 >
 > **建立时间**：2026-11-29 02:30 (Asia/Shanghai)
-> **状态（2026-12-03 01:59 更新，Asia/Shanghai）**：官方第 5 阶段「内核入口」；M2-full 待证。V100/V101 已完整临时启动并回 ADB、slot a，尚无证据将问题归因于 arm_vm_init 内部。[V102](<evidence/mmu-local-20261202/NEXT-MMU-READBACK.md>) 已打包并通过 14 项离线回归，未上机：读取原生 ISB 后的 SCTLR.M，查询实际 x30 高 VA 的 AT/PAR，并用两个新条带显示。下一轮等现场录屏和手动重启准备就绪后，单次 fastboot boot。
+> **状态（2026-12-03 02:09 更新，Asia/Shanghai）**：官方第 5 阶段「内核入口」。V102 真机照片及视频确认两条新绿色诊断带：原生 ISB 后 `SCTLR_EL1.M=1`，实际 x30 高 VA 的 `AT S1E1R` 查询返回 `PAR_EL1.F=0`。这证明此次启动开启 MMU 并在 ISB 后继续执行，且该地址的 EL1 读翻译未报错；高 VA 实际取指、`RET` 到达 `_arm_init`、`arm_vm_init` 及 M2-full 仍待证。[录像判读](<evidence/mmu-local-20261202/VIDEO-REVIEW.md>)。
 
 ---
 

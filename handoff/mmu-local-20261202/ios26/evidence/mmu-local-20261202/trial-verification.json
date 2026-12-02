@@ -94,6 +94,18 @@
       "raw_timestamp_math_verified": true,
       "query_roundtrip_s": 0.055403579,
       "screen_evidence": "reviewed short landscape clip: Silicium, UniXNU menu/scanout, then dark; no sustained blue/magenta observed; clip ends before Redmi"
+    },
+    {
+      "variant": "V102-mmu-readback",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T020725-V102-mmu-readback.jsonl",
+      "trial_sha256": "07b39966acde8312f6d0680accce1a854a36fb11542bc413559f7ce757a9549c",
+      "image_sha256": "adc51f22f816b9894cec717d678368d4f6f764820b4bd3b79a56f7a835135ba7",
+      "fastboot_boot_okay": true,
+      "no_adb_in_window": true,
+      "expected_screen_halt": true,
+      "boot_id_changed": null,
+      "raw_timestamp_math_verified": null,
+      "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
     }
   ],
   "all_checks_passed": true,

@@ -51,4 +51,8 @@ V101 临时启动 fastboot OKAY，ADB 首见 38.281 秒，uptime 推算 Android 
 
 调用前和返回后两版都未获得积极信号，暂不归因 callee 内部。静态核对还确认 `_start_first_cpu` 先由原生指令构造高 VA `_arm_init` 的 x30，`common_start` 在 MMU 后以 RET 转过去；因此仅 V99 身份映射下的定时探针表现，不足以代替高 VA 后续路径验证。下一步拟将 SCTLR.M 与针对实际 x30 的 AT/PAR 结果转成终止诊断色带；这是直接状态证据方案，不再增加延迟档位，尚未构建/上机。
 
+## 02:07 V102 已取得直接状态证据
+
+V102（SHA256 `adc51f22f816b9894cec717d678368d4f6f764820b4bd3b79a56f7a835135ba7`）单次临时启动获 fastboot OKAY；启动前 slot a 为只读查询，主机 30 秒内未见 ADB，未执行分区或 slot 变更。供图及视频第 290 帧均见蓝、品红之后双倍高度的绿色。两个绿色条带分别确认原生 ISB 后 `SCTLR_EL1.M=1` 和实际 x30 高地址读翻译 `PAR_EL1.F=0`；显示前探针主动清 M。见[帧测量与哈希](<VIDEO-REVIEW.md>)。高 VA 取指和原生 RET 到达仍未证实，也未记录本轮手动重启后的结果。
+
 完整机器摘要与日志哈希：[trial-summary](<trial-summary.json>)。原始日志保留在本目录 trials 子目录；不以推算值冒充屏幕现象。

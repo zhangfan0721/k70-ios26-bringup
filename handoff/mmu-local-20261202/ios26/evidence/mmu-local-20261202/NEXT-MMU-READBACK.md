@@ -1,6 +1,6 @@
-# V102：直接读回 MMU 与高 VA 翻译状态（离线通过，未上机）
+# V102：真机确认原生 ISB 后 M=1、目标高 VA 读翻译通过
 
-[V102 清单](<controls/readback-manifest.json>)：镜像 SHA256 `adc51f22f816b9894cec717d678368d4f6f764820b4bd3b79a56f7a835135ba7`，内核 SHA256 `9984af82c754f80dfb30f8a3d4a255917b03aa57c7c3c3a06fca0be7e54ef010`。184 字节探针，复建产物逐字节一致；独立 mtools 检查确认 FAT 中只有内核变动，镜像头 ID 正确。[反汇编](<controls/V102-mmu-readback-disassembly.txt>)与[离线回归](<offline-tests.txt>)（14/14）已核对。尚未取得设备寄存器结果。
+[V102 清单](<controls/readback-manifest.json>)：镜像 SHA256 `adc51f22f816b9894cec717d678368d4f6f764820b4bd3b79a56f7a835135ba7`，内核 SHA256 `9984af82c754f80dfb30f8a3d4a255917b03aa57c7c3c3a06fca0be7e54ef010`。184 字节探针，复建产物逐字节一致；独立 mtools 检查确认 FAT 中只有内核变动，镜像头 ID 正确。[反汇编](<controls/V102-mmu-readback-disassembly.txt>)与[离线回归](<offline-tests.txt>)（14/14）已核对。02:07:25 单次临时启动后，用户照片和视频显示 band3/band4 均绿；已取得 M=1 和 PAR.F=0 的读回证据。详见 [真机画面判读](<VIDEO-REVIEW.md>)。
 
 目标：直接观测原生 ISB 后 SCTLR_EL1.M，以及原生 RET 目标的 EL1 读地址翻译是否报错。
 

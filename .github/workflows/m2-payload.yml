@@ -118,17 +118,17 @@ jobs:
           echo "$DIGEST" > /tmp/kernel.sha256
           ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/"
 
-      - name: Install the V60 probe after the BL
+      - name: Install the V61 probe pair (0x...532b8 to 0x...53414)
         run: |
           set -euo pipefail
-          PATCH="$GITHUB_WORKSPACE/patches/patch-v60-kernel.py"
+          PATCH="$GITHUB_WORKSPACE/patches/patch-v61-kernel.py"
           test -f "$PATCH"
           # The kernel lands under UniXNU/out after the download step; find kernel.macho.
           KM=$(find . -name kernel.macho -path "*kernel*" 2>/dev/null | head -1)
           test -n "$KM" || { echo "kernel.macho not found"; find . -name "kernel.macho" 2>/dev/null | head; exit 1; }
           echo "kernel: $KM"
           python3 "$PATCH" "$KM"
-          echo "  V60 probe installed"
+          echo "  V61 probe installed"
 
       - name: Download the 23G90 owner policies
         if: inputs.steps == 'payload'
@@ -230,7 +230,7 @@ jobs:
           path: |
             /var/cache/apt/archives
             ~/.cache/pip
-          key: apt-pip-${{ runner.os }}-24.04-v1
+          key: apt-pip-${{ runner.os }}-24.04-v2
           restore-keys: |
             apt-pip-${{ runner.os }}-24.04-
 
@@ -426,9 +426,23 @@ jobs:
           print("  header re-read and validated")
           PY
           ls -l "$OUT/root-policies.bin"
+      - name: Restore the built firmware if the inputs are unchanged
+        id: fwcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            UniXNU/out
+            uefi-vermeer/Build
+          key: fw-${{ env.UEFI_PIN }}-${{ env.BASECORE_PIN }}-${{ env.BOARD_PIN }}-${{ hashFiles('patches/**', 'board/**') }}
       - name: Build the vermeer firmware through unixnu
         run: |
           set +e
+          FW="UniXNU/out/vermeer/$PROFILE_DIR/vermeer/SILICIUM_UEFI.fd"
+          if [ "${{ steps.fwcache.outputs.cache-hit }}" = "true" ] && [ -f "$FW" ]; then
+            echo "firmware cache hit ($FW), skipping the edk2 build"
+            ls -l "$FW"
+            exit 0
+          fi
           cd UniXNU
           ./unixnu build firmware -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
               --uefi ../uefi-vermeer \
@@ -509,7 +523,7 @@ jobs:
             echo "  kernel unchanged (the V27 marker step did not run?)"
           else
             echo "  kernel patched by the V27 marker step"
-            python3 "$GITHUB_WORKSPACE/patches/verify-v60-kernel-only.py" "$KERNEL_ABS"
+            python3 "$GITHUB_WORKSPACE/patches/verify-v61-kernel-only.py" "$KERNEL_ABS"
           fi
           ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
               --uefi ../uefi-vermeer \
@@ -568,8 +582,8 @@ jobs:
           test -f "$VERIFY" && test -f "$REPORT" && test -f "$IMG"
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
-          # V60 moves probe B after bl _set_mmu_ttb so the call itself is exercised.
-          python3 "$GITHUB_WORKSPACE/patches/verify-v60-kernel.py" "$IMG" "$REPORT"
+          # V61 verifies the 352-byte run from 0x...532b8 to the SCTLR build.
+          python3 "$GITHUB_WORKSPACE/patches/verify-v61-kernel.py" "$IMG" "$REPORT"
 
       - name: Upload the firmware and any payload
         if: always()

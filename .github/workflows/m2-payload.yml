@@ -224,6 +224,17 @@ jobs:
           python3 "$SCRIPT" "$TARGET"
           grep "DRAM gap 0xE671D000" "$TARGET"
 
+      - name: Restore the built firmware if the inputs are unchanged
+        id: fwcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            UniXNU/out
+            uefi-vermeer/Build
+          # Only the pinned inputs matter: the patches under patches/ are kernel-probe
+          # scripts, they do not affect the firmware volume. Including them made a new
+          # 231 MB entry on every run and never hit.
+          key: fw-v2-${{ env.UEFI_PIN }}-${{ env.BASECORE_PIN }}-${{ env.BOARD_PIN }}
       - name: Cache apt packages and pip wheels
         uses: actions/cache@v4
         with:
@@ -239,18 +250,27 @@ jobs:
       - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail
+          # When the firmware volume was restored from cache there is no edk2 build,
+          # so the EDK II toolchain (clang/llvm/lld/mono/iasl/nasm/dtc) is not needed:
+          # BootShim needs clang, the payload and the image packing need python3,
+          # mformat/mcopy/mtools, xxd and dd. A cache miss falls through to the full set.
+          FW_HIT="${{ steps.fwcache.outputs.cache-hit }}"
+          if [ "$FW_HIT" = "true" ] && [ -f "uefi-vermeer/Build/vermeerPkg/RELEASE_CLANGPDB/FV/SILICIUM_UEFI.fd" ]; then
+            echo "firmware cache hit: installing only the payload tools"
+            PKGS="build-essential python3 python3-pip mtools dosfstools e2fsprogs xxd clang llvm"
+            NEED_EDK2=0
+          else
+            echo "firmware cache miss: installing the full EDK II toolchain"
+            PKGS="build-essential uuid-dev iasl nasm python3 python3-pip gcc-aarch64-linux-gnu g++-aarch64-linux-gnu acpica-tools device-tree-compiler clang llvm lld mono-complete mtools dosfstools e2fsprogs xxd"
+            NEED_EDK2=1
+          fi
           # The runner lives in Azure, so the Azure mirror is much faster than archive.ubuntu.com.
           sudo sed -i 's|http://archive.ubuntu.com|http://azure.archive.ubuntu.com|g; s|http://security.ubuntu.com|http://azure.archive.ubuntu.com|g' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
           echo "::group::apt-get update"
           sudo apt-get update -qq
           echo "::endgroup::"
           echo "::group::apt-get install"
-          sudo apt-get install -y --no-install-recommends \
-            build-essential uuid-dev iasl nasm python3 python3-pip \
-            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
-            acpica-tools device-tree-compiler \
-            clang llvm lld mono-complete \
-            mtools dosfstools e2fsprogs xxd
+          sudo apt-get install -y --no-install-recommends $PKGS
           echo "::endgroup::"
           # payload.py:78 tool('mtools') runs mformat to lay out the payload FAT image, and the
           # firmware helper needs dtc. The macOS job gets these from brew; this job is Linux, so
@@ -276,8 +296,12 @@ jobs:
           fi
           # Everything the payload and bootimg steps shell out to. Missing one turns into a
           # confusing failure much later, so assert them here.
-          for t in clang ld.lld llvm-objcopy llvm-nm llvm-readelf llvm-size iasl nasm \
-                   dtc mformat mcopy mmd dd xxd python3 mono; do
+          if [ "${NEED_EDK2:-1}" = "1" ]; then
+            REQUIRED="clang ld.lld llvm-objcopy llvm-nm llvm-readelf llvm-size iasl nasm dtc mformat mcopy mmd dd xxd python3 mono"
+          else
+            REQUIRED="clang llvm-objcopy mformat mcopy mmd dd xxd python3"
+          fi
+          for t in $REQUIRED; do
             if command -v "$t" >/dev/null 2>&1; then
               echo "  ok   $t"
             else
@@ -428,17 +452,6 @@ jobs:
           print("  header re-read and validated")
           PY
           ls -l "$OUT/root-policies.bin"
-      - name: Restore the built firmware if the inputs are unchanged
-        id: fwcache
-        uses: actions/cache@v4
-        with:
-          path: |
-            UniXNU/out
-            uefi-vermeer/Build
-          # Only the pinned inputs matter: the patches under patches/ are kernel-probe
-          # scripts, they do not affect the firmware volume. Including them made a new
-          # 231 MB entry on every run and never hit.
-          key: fw-v2-${{ env.UEFI_PIN }}-${{ env.BASECORE_PIN }}-${{ env.BOARD_PIN }}
       - name: Build the vermeer firmware through unixnu
         run: |
           set +e
@@ -467,17 +480,27 @@ jobs:
           set -euo pipefail
           echo "=== every .fd under the workspace ==="
           find . -name "*.fd" -not -path "*/node_modules/*" -exec ls -l {} \; 2>/dev/null || true
-          FD=$(find . -name "SILICIUM_UEFI.fd" | head -1)
+          # Prefer the freshly built volume; fall back to anything a cache restored.
+          FD=$(find uefi-vermeer/Build -name "SILICIUM_UEFI.fd" 2>/dev/null | head -1)
+          if [ -z "${FD:-}" ]; then FD=$(find . -name "SILICIUM_UEFI.fd" | head -1); fi
           echo "FD=$FD"
-          test -n "$FD" || { echo "no SILICIUM_UEFI.fd built"; exit 1; }
+          test -n "${FD:-}" || { echo "no SILICIUM_UEFI.fd built"; exit 1; }
           SIZE=$(stat -c %s "$FD")
           echo "size=$SIZE (want 3145728 = 0x300000)"
           test "$SIZE" -eq 3145728
           # Two destinations on purpose: UniXNU/out is what the bootimg step and the
           # upload glob use, and the workspace-level out/ keeps the M1 layout working.
+          # A cache hit can already have the file in place, and cp then sees source and
+          # target as the same path (that failed RUN 46823451926 and 46833656681).
           mkdir -p out UniXNU/out
-          cp "$FD" UniXNU/out/SILICIUM_UEFI.fd
-          cp "$FD" out/SILICIUM_UEFI.fd
+          FDR=$(realpath "$FD")
+          for dst in UniXNU/out/SILICIUM_UEFI.fd out/SILICIUM_UEFI.fd; do
+            if [ "$(realpath "$dst" 2>/dev/null || echo)" = "$FDR" ]; then
+              echo "  $dst is already the source, skipping cp"
+            else
+              cp -f "$FD" "$dst"
+            fi
+          done
           sha256sum UniXNU/out/SILICIUM_UEFI.fd out/SILICIUM_UEFI.fd
 
 

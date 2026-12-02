@@ -140,7 +140,11 @@ def kernel_symbols(kernel):
     header also splits into three whitespace-separated fields, so a line counts as a
     symbol only when its first field is all hex digits.
     """
-    nm = shutil.which('llvm-nm') or '/opt/homebrew/opt/llvm/bin/llvm-nm'
+    # llvm-nm first, then the plain nm, then the Homebrew path the upstream macOS job
+    # hardcodes. On the Linux runner only /usr/bin/llvm-nm and /usr/bin/nm exist; the
+    # Homebrew fallback raised FileNotFoundError and killed the step (RUN 46843825791).
+    nm = (shutil.which('llvm-nm') or shutil.which('nm')
+          or '/opt/homebrew/opt/llvm/bin/llvm-nm')
     table = {}
     for line in subprocess.run([nm, '-n', kernel], capture_output=True, text=True, check=True).stdout.splitlines():
         parts = line.split()

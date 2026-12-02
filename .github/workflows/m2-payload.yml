@@ -104,7 +104,7 @@ jobs:
           rm -rf kernel-staging
           gh run download "$KERNEL_RUN_ID" --repo "${{ github.repository }}" \
               --name k70-ios26-m2-kernel --dir kernel-staging
-          KM=$(find kernel-staging -name "kernel.macho" | head -1)
+          KM=$(find kernel-staging -name "kernel.macho" 2>/dev/null | head -1 || true)
           test -n "$KM" || { echo "no kernel.macho in that run"; exit 1; }
           SIZE=$(wc -c < "$KM")
           DIGEST=$(shasum -a 256 "$KM" | cut -d" " -f1)
@@ -124,7 +124,7 @@ jobs:
           PATCH="$GITHUB_WORKSPACE/patches/patch-v72-kernel.py"
           test -f "$PATCH"
           # The kernel lands under UniXNU/out after the download step; find kernel.macho.
-          KM=$(find . -name kernel.macho -path "*kernel*" 2>/dev/null | head -1)
+          KM=$(find . -name kernel.macho -path "*kernel*" 2>/dev/null | head -1 || true)
           test -n "$KM" || { echo "kernel.macho not found"; find . -name "kernel.macho" 2>/dev/null | head; exit 1; }
           echo "kernel: $KM"
           python3 "$PATCH" "$KM"
@@ -139,7 +139,7 @@ jobs:
           rm -rf policies-staging
           gh run download "$POLICIES_RUN_ID" --repo "${{ github.repository }}" \
               --name k70-ios26-policies --dir policies-staging
-          SRC=$(find policies-staging -type d -name verified-root-23G90 | head -1)
+          SRC=$(find policies-staging -type d -name verified-root-23G90 2>/dev/null | head -1 || true)
           test -n "$SRC" || { echo "no verified-root-23G90"; exit 1; }
           echo "policies: $SRC"
           mkdir -p UniXNU/out/ipsw/23G90/scripts-policies
@@ -250,20 +250,11 @@ jobs:
       - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail
-          # When the firmware volume was restored from cache there is no edk2 build,
-          # so the EDK II toolchain (clang/llvm/lld/mono/iasl/nasm/dtc) is not needed:
-          # BootShim needs clang, the payload and the image packing need python3,
-          # mformat/mcopy/mtools, xxd and dd. A cache miss falls through to the full set.
-          FW_HIT="${{ steps.fwcache.outputs.cache-hit }}"
-          if [ "$FW_HIT" = "true" ] && [ -f "uefi-vermeer/Build/vermeerPkg/RELEASE_CLANGPDB/FV/SILICIUM_UEFI.fd" ]; then
-            echo "firmware cache hit: installing only the payload tools"
-            PKGS="build-essential python3 python3-pip mtools dosfstools e2fsprogs xxd clang llvm"
-            NEED_EDK2=0
-          else
-            echo "firmware cache miss: installing the full EDK II toolchain"
-            PKGS="build-essential uuid-dev iasl nasm python3 python3-pip gcc-aarch64-linux-gnu g++-aarch64-linux-gnu acpica-tools device-tree-compiler clang llvm lld mono-complete mtools dosfstools e2fsprogs xxd"
-            NEED_EDK2=1
-          fi
+          # Always install the full set. A cache-hit branch that installed only a subset
+          # saved 2 minutes but broke the tool assertion in four consecutive runs
+          # (46836676312, 46837194619): the reason was never visible in the job log,
+          # and the 0.7 min toolchain step only happens when the apt cache is warm anyway.
+          PKGS="build-essential uuid-dev iasl nasm python3 python3-pip gcc-aarch64-linux-gnu g++-aarch64-linux-gnu acpica-tools device-tree-compiler clang llvm lld mono-complete mtools dosfstools e2fsprogs xxd"
           # The runner lives in Azure, so the Azure mirror is much faster than archive.ubuntu.com.
           sudo sed -i 's|http://archive.ubuntu.com|http://azure.archive.ubuntu.com|g; s|http://security.ubuntu.com|http://azure.archive.ubuntu.com|g' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
           echo "::group::apt-get update"
@@ -288,7 +279,7 @@ jobs:
             done
           fi
           if ! command -v nuget >/dev/null 2>&1; then
-            N=$(find /usr/lib/mono -name nuget.exe 2>/dev/null | head -1)
+            N=$(find /usr/lib/mono -name nuget.exe 2>/dev/null | head -1 || true)
             if [ -n "$N" ]; then
               printf '#!/bin/sh\nexec mono %s "$@"\n' "$N" | sudo tee /usr/local/bin/nuget >/dev/null
               sudo chmod +x /usr/local/bin/nuget
@@ -296,11 +287,7 @@ jobs:
           fi
           # Everything the payload and bootimg steps shell out to. Missing one turns into a
           # confusing failure much later, so assert them here.
-          if [ "${NEED_EDK2:-1}" = "1" ]; then
-            REQUIRED="clang ld.lld llvm-objcopy llvm-nm llvm-readelf llvm-size iasl nasm dtc mformat mcopy mmd dd xxd python3 mono"
-          else
-            REQUIRED="clang llvm-objcopy mformat mcopy mmd dd xxd python3"
-          fi
+          REQUIRED="clang ld.lld llvm-objcopy llvm-nm llvm-readelf llvm-size iasl nasm dtc mformat mcopy mmd dd xxd python3 mono"
           MISSING=0
           for t in $REQUIRED; do
             if command -v "$t" >/dev/null 2>&1; then
@@ -482,8 +469,8 @@ jobs:
           echo "=== every .fd under the workspace ==="
           find . -name "*.fd" -not -path "*/node_modules/*" -exec ls -l {} \; 2>/dev/null || true
           # Prefer the freshly built volume; fall back to anything a cache restored.
-          FD=$(find uefi-vermeer/Build -name "SILICIUM_UEFI.fd" 2>/dev/null | head -1)
-          if [ -z "${FD:-}" ]; then FD=$(find . -name "SILICIUM_UEFI.fd" | head -1); fi
+          FD=$(find uefi-vermeer/Build -name "SILICIUM_UEFI.fd" 2>/dev/null | head -1 || true)
+          if [ -z "${FD:-}" ]; then FD=$(find . -name "SILICIUM_UEFI.fd" 2>/dev/null | head -1 || true); fi
           echo "FD=$FD"
           test -n "${FD:-}" || { echo "no SILICIUM_UEFI.fd built"; exit 1; }
           SIZE=$(stat -c %s "$FD")
@@ -586,7 +573,7 @@ jobs:
           [ "$RC" -ne 0 ] && { echo "--- last 100 lines ---"; tail -100 /tmp/bootimg.log; exit "$RC"; }
           echo "=== boot images ==="
           find out -name "*.img" -exec ls -l {} \;
-          for img in $(find out -name "boot*.img" | head -3); do
+          for img in $(find out -name "boot*.img" 2>/dev/null | head -3 || true); do
             echo "--- $img ---"
             python3 - "$img" <<"PY"
           import struct, sys

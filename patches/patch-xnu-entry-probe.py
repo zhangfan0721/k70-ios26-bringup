@@ -74,22 +74,19 @@ SOURCES = {
     # stage 3 timing/reset path can be exercised without ever enabling the MMU.
     # If this shows the expected delay, the timer and PSCI call work and the failure
     # is tied to the MMU switch itself.
-    # Stage 2 with a post-write marker (PROVE_MMS). The magenta bar is painted BEFORE
-    # the SCTLR write, so neither V87 nor V88 proved the write ran. CAVE_SIZE is 0x60
-    # and PAINT already takes 60 bytes, leaving 28 (7 instructions).
-    #
-    # PAINT leaves x1 exactly at the end of band 2, i.e. the first byte of band 3, so
-    # the marker only has to write there -- no address maths needed. Three instructions:
-    # build green in w6 and store one doubleword. Green is unmistakable next to the
-    # magenta band above it, unlike a second magenta band which would just look wider.
+    # Stage 2. Three variants, selected by environment variable, so a run differs from
+    # V88 by exactly one thing:
+    #   (default)          msr SCTLR_EL1, x0 ; b target        <- V88 baseline
+    #   ISB_AFTER_MSR=1    msr SCTLR_EL1, x0 ; isb ; b target   <- the single change
+    #   NOP_MMS=1          nop ; b target                       <- V89 MMU-off control
+    # A context synchronisation event (isb) is required before instructions are
+    # guaranteed to be fetched under the new translation regime. The upstream script
+    # relies on the native isb at the return point, but that isb can only run if the
+    # fetch that reaches it already succeeded.
     2: ".text\n.global _start\n_start:\n" + PAINT.format(args='x20', band=2, lo='0x00FF', hi='0xFFFF')
-       + ("  msr SCTLR_EL1, x0\n"
-          "  movz w6, #0xFF00\n"
-          "  movk w6, #0xFF00, lsl #16\n"   # green
-          "  stp w6, w6, [x1]\n"            # x1 = band 3 start, left there by PAINT
-          "  dsb sy\n"
-          if os.environ.get("PROVE_MMS")
-          else ("  nop\n" if os.environ.get("NOP_MMS") else "  msr SCTLR_EL1, x0\n"))
+       + ("  nop\n" if os.environ.get("NOP_MMS")
+          else ("  msr SCTLR_EL1, x0\n  isb\n" if os.environ.get("ISB_AFTER_MSR")
+                else "  msr SCTLR_EL1, x0\n"))
        + "  b target\n",
     3: """.text
 .global _start

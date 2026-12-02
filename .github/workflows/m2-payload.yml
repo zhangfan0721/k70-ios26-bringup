@@ -169,8 +169,11 @@ jobs:
           export PANIC_SCREEN_C="$GITHUB_WORKSPACE/patches/xnu-panic-screen.c"
           test -f "$PANIC_SCREEN_C" || { echo "missing $PANIC_SCREEN_C"; exit 1; }
           BEFORE=$(shasum -a 256 "$KM" | cut -d" " -f1)
-          # --no-reset: no timed reboot yet, so a hang keeps the screen readable.
-          python3 patches/patch-xnu-entry-probe.py "$KM" --panic-screen --no-reset
+          # V85 showed stage 1 (blue) and stage 2 (magenta) then froze: the kernel reaches
+          # msr SCTLR_EL1 and stops. Stage 3 answers whether the MMU enable completes: it
+          # waits 10 s and issues PSCI SYSTEM_RESET. A reboot ~10 s later means the CPU got
+          # past the SCTLR write; the frame buffer is unmapped by then, so time is the signal.
+          python3 patches/patch-xnu-entry-probe.py "$KM" --panic-screen --reset-delay 10
           AFTER=$(shasum -a 256 "$KM" | cut -d" " -f1)
           test "$BEFORE" != "$AFTER" || { echo "probe did not change the kernel"; exit 1; }
           echo "  sha256 $BEFORE -> $AFTER"

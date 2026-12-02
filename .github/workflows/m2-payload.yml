@@ -151,9 +151,21 @@ jobs:
           # llvm-nm is mandatory: GNU nm cannot read Mach-O. The full toolchain step
           # installs clang/llvm but only when the apt cache is cold, so make sure the
           # binary is really there before the probe script needs it.
-          command -v llvm-nm >/dev/null 2>&1 || sudo apt-get install -y --no-install-recommends llvm
-          command -v llvm-nm >/dev/null 2>&1 || { echo "llvm-nm still missing"; ls /usr/bin/llvm-nm* 2>/dev/null; exit 1; }
-          echo "llvm-nm: $(command -v llvm-nm)"
+          # The probe script assembles its caves with clang + ld.lld + llvm-objcopy and
+          # reads symbols with llvm-nm. All four must be present regardless of whether the
+          # big toolchain step ran, so assert them and install on demand.
+          need=""
+          for t in clang llvm-nm llvm-objcopy llvm-size ld.lld; do
+            command -v "$t" >/dev/null 2>&1 || need="$need $t"
+          done
+          if [ -n "$need" ]; then
+            echo "installing LLVM tools:$need"
+            sudo apt-get install -y --no-install-recommends llvm lld
+          fi
+          for t in clang llvm-nm llvm-objcopy llvm-size ld.lld; do
+            command -v "$t" >/dev/null 2>&1 || { echo "still missing: $t"; ls /usr/bin/llvm-* /usr/bin/*lld* 2>/dev/null; exit 1; }
+          done
+          echo "tools: clang=$(command -v clang) ld.lld=$(command -v ld.lld) llvm-nm=$(command -v llvm-nm)"
           mkdir -p patches/tools
           cp patches/xnu-panic-screen.c patches/tools/ 2>/dev/null || true
           BEFORE=$(shasum -a 256 "$KM" | cut -d" " -f1)

@@ -67,7 +67,7 @@ VECTOR_HANDLER = """
 .global _start
 _start:
   b .
-  .space 0x1f8, 0
+  .space 0x1fc, 0
   b vec_common
   .space 0x7c, 0
   b vec_common
@@ -183,11 +183,11 @@ _start:
        + PAINT.format(args='x20', band=2, lo='0x00FF', hi='0xFFFF')
        + ("  adrp x9, vec_base\n  add x9, x9, :lo12:vec_base\n  msr VBAR_EL1, x9\n"
           if os.environ.get("VECTOR_TRAP") else "")
-       + "  mrs x7, sctlr_el1\n  tbz x7, #0, 1f\n"
+       + "  mrs x7, sctlr_el1\n  tbz x7, #0, .Lred_stage5\n"
        + PAINT.format(args='x20', band=3, lo='0xFFFF', hi='0xFFFF')     # white: M was 1
-       + "  b 2f\n1:\n"
+       + "  b .Lcont_stage5\n.Lred_stage5:\n"
        + PAINT.format(args='x20', band=3, lo='0x0000', hi='0xFFFF')     # red: M was 0
-       + """2:
+       + """.Lcont_stage5:
   msr sctlr_el1, x0
   isb
   mov x0, #0x300000

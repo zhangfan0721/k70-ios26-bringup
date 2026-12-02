@@ -123,11 +123,18 @@ jobs:
           set -euo pipefail
           PATCH="$GITHUB_WORKSPACE/patches/patch-v72-kernel.py"
           test -f "$PATCH"
-          # The kernel lands under UniXNU/out after the download step; find kernel.macho.
-          KM=$(find . -name kernel.macho -path "*kernel*" 2>/dev/null | head -1 || true)
-          test -n "$KM" || { echo "kernel.macho not found"; find . -name "kernel.macho" 2>/dev/null | head; exit 1; }
+          # Patch exactly the copy the payload step will use. A bare `find . -name
+          # kernel.macho` also matches kernel-staging/... (the untouched download) and
+          # sorted first, so the patch landed on a copy nobody built from. RUN 46837998243
+          # failed at "trig: 0xeb0600a5" for exactly this reason.
+          KM="UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/kernel.macho"
+          test -f "$KM" || { echo "kernel.macho missing at $KM"; ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/" 2>/dev/null; exit 1; }
           echo "kernel: $KM"
+          BEFORE=$(shasum -a 256 "$KM" | cut -d" " -f1)
           python3 "$PATCH" "$KM"
+          AFTER=$(shasum -a 256 "$KM" | cut -d" " -f1)
+          test "$BEFORE" != "$AFTER" || { echo "patch did not change the kernel"; exit 1; }
+          echo "  sha256 $BEFORE -> $AFTER"
           echo "  V72 timed reset installed"
 
       - name: Download the 23G90 owner policies

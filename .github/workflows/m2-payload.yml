@@ -177,7 +177,11 @@ jobs:
           # (0xa37 at 0x...531620 ends at 0x...532057, past the 0x...532000 vector base).
           # One diagnostic per run: this one answers whether the MMU enable completes,
           # so drop --panic-screen. It worked in V85 and can come back later.
-          python3 patches/patch-xnu-entry-probe.py "$KM" --reset-delay 10
+          # Two-point time test: V87 used 10 s and reset immediately. If 60 s also resets
+          # immediately the delay loop never runs, so the failure is before it and not in
+          # the CNTFRQ maths. The literal was verified locally (1 s -> 19200000,
+          # 60 s -> 1152000000) so the value itself is not the problem.
+          python3 patches/patch-xnu-entry-probe.py "$KM" --reset-delay 60
           AFTER=$(shasum -a 256 "$KM" | cut -d" " -f1)
           test "$BEFORE" != "$AFTER" || { echo "probe did not change the kernel"; exit 1; }
           echo "  sha256 $BEFORE -> $AFTER"

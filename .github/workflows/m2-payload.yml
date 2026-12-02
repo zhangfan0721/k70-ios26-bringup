@@ -181,14 +181,20 @@ jobs:
           # immediately the delay loop never runs, so the failure is before it and not in
           # the CNTFRQ maths. The literal was verified locally (1 s -> 19200000,
           # 60 s -> 1152000000) so the value itself is not the problem.
-          # Prove the SCTLR write actually ran (V91). The magenta bar is painted BEFORE
-          # the msr, so neither V87 nor V88 proved the write executed. PAINT leaves x1
-          # exactly at the start of band 3, so three instructions right after the msr
-          # store one GREEN doubleword there:
-          #   green  -> the msr ran and the next instruction was fetched with the MMU on
-          #   none   -> control never got past the write
-          # No stage 3, no reset probe: this run answers only the two open questions.
-          PROVE_MMS=1 python3 patches/patch-xnu-entry-probe.py "$KM" --no-reset
+          # MMU-off positive control (V89). V88 replaced 0x...53159C with a branch into
+          # stage 3 and reset immediately at both 10 s and 60 s. But the magenta bar is
+          # painted BEFORE that msr, so nothing yet proves the SCTLR write or the return
+          # branch ever ran. Swap the write for a nop and keep everything else byte for
+          # byte: if the delay now appears, the timer + PSCI path works and the failure
+          # is tied to enabling the MMU. If it still resets at once, the probe path
+          # itself is unproven and a literal or branch theory is premature.
+          # V92: V88 with exactly one instruction added -- an isb between the SCTLR write
+          # and the return branch. V89 (same run, nop instead of the write) already showed
+          # the 60 s timing and PSCI reset work, so the only open question is whether a
+          # context synchronisation event lets execution continue after the MMU switch.
+          # If the ~60 s delay returns, the missing isb was the cause. If it still resets
+          # at once, read TTBR0/TCR/L1[34]/L2[2] from an MMU-off diagnostic build next.
+          ISB_AFTER_MSR=1 python3 patches/patch-xnu-entry-probe.py "$KM" --reset-delay 60
           AFTER=$(shasum -a 256 "$KM" | cut -d" " -f1)
           test "$BEFORE" != "$AFTER" || { echo "probe did not change the kernel"; exit 1; }
           echo "  sha256 $BEFORE -> $AFTER"

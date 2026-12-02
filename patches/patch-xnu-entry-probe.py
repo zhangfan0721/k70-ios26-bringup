@@ -435,7 +435,13 @@ def main():
         if word(PANIC_VA) in (0, 0xFFFFFFFF) or any(data[file_offset(PANIC_CAVE):file_offset(PANIC_CAVE_END)]):
             raise SystemExit('panic() or the panic screen padding is not as expected')
         with tempfile.TemporaryDirectory() as tmp:
-            code, load, entry = assemble_c(ROOT / 'scripts/xnu-panic-screen.c', PANIC_CAVE, Path(tmp), kernel_names)
+            # The C source normally sits beside this script under a full UniXNU checkout.
+            # CI keeps it in patches/, so honour PANIC_SCREEN_C when set.
+            panic_c = Path(os.environ.get("PANIC_SCREEN_C") or (ROOT / 'scripts' / 'xnu-panic-screen.c'))
+            if not panic_c.exists():
+                raise SystemExit("panic screen source not found: %s (set PANIC_SCREEN_C)" % panic_c)
+            print("panic screen source:", panic_c)
+            code, load, entry = assemble_c(panic_c, PANIC_CAVE, Path(tmp), kernel_names)
             common_entry = panic_common_entry(Path(tmp), code, load)
         if load + len(code) > PANIC_CAVE_END:
             raise SystemExit(f'panic screen is {len(code):#x} bytes at {load:#x}, the padding ends at {PANIC_CAVE_END:#x}')

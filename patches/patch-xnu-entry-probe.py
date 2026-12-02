@@ -70,8 +70,12 @@ PAINT = """
 
 SOURCES = {
     1: ".text\n.global _start\n_start:\n" + PAINT.format(args='x0', band=1, lo='0x00FF', hi='0xFF00') + "  b target\n",
+    # MMU-off control (NOP_MMS): replace the SCTLR write with a nop so the same
+    # stage 3 timing/reset path can be exercised without ever enabling the MMU.
+    # If this shows the expected delay, the timer and PSCI call work and the failure
+    # is tied to the MMU switch itself.
     2: ".text\n.global _start\n_start:\n" + PAINT.format(args='x20', band=2, lo='0x00FF', hi='0xFFFF')
-       + "  msr SCTLR_EL1, x0\n  b target\n",
+       + ("  nop\n  b target\n" if os.environ.get("NOP_MMS") else "  msr SCTLR_EL1, x0\n  b target\n"),
     3: """.text
 .global _start
 _start:

@@ -569,10 +569,11 @@ jobs:
           # V27 intentionally patches the kernel after download: verify the trigger and
           # cave are in place instead of requiring the original hash.
           if [ "$NOW" = "$WANT" ]; then
-            echo "  kernel unchanged (the V27 marker step did not run?)"
+            echo "  kernel unchanged -- the probe step did not run"
+            exit 1
           else
-            echo "  kernel patched by the V27 marker step"
-            python3 "$GITHUB_WORKSPACE/patches/verify-v72-kernel-only.py" "$KERNEL_ABS"
+            echo "  kernel patched by the official entry probe"
+            python3 "$GITHUB_WORKSPACE/patches/verify-v84-kernel-only.py" "$KERNEL_ABS"
           fi
           ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
               --uefi ../uefi-vermeer \
@@ -632,7 +633,7 @@ jobs:
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
           # V70 clears the framebuffer then paints one full-width white band (sanity check).
-          python3 "$GITHUB_WORKSPACE/patches/verify-v72-kernel.py" "$IMG" "$REPORT"
+          python3 "$GITHUB_WORKSPACE/patches/verify-v84-kernel.py" "$IMG" "$REPORT"
 
       - name: Upload the firmware and any payload
         if: always()

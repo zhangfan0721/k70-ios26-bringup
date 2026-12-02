@@ -181,14 +181,15 @@ jobs:
           # immediately the delay loop never runs, so the failure is before it and not in
           # the CNTFRQ maths. The literal was verified locally (1 s -> 19200000,
           # 60 s -> 1152000000) so the value itself is not the problem.
-          # MMU-off positive control (V89). V88 replaced 0x...53159C with a branch into
-          # stage 3 and reset immediately at both 10 s and 60 s. But the magenta bar is
-          # painted BEFORE that msr, so nothing yet proves the SCTLR write or the return
-          # branch ever ran. Swap the write for a nop and keep everything else byte for
-          # byte: if the delay now appears, the timer + PSCI path works and the failure
-          # is tied to enabling the MMU. If it still resets at once, the probe path
-          # itself is unproven and a literal or branch theory is premature.
-          NOP_MMS=1 python3 patches/patch-xnu-entry-probe.py "$KM" --reset-delay 60
+          # Prove the SCTLR write actually ran (V90). The magenta bar is painted BEFORE
+          # the msr, so neither V87 nor V88 proved the write executed, let alone that
+          # the MMU switch kept fetching. This variant inserts seven instructions right
+          # after the msr that store one doubleword into band 3 of the frame buffer:
+          #   band 3 visible  -> the msr ran AND the next instruction was fetched with
+          #                      the MMU on
+          #   band 3 absent   -> control never got past the write
+          # No stage 3 and no reset probe: this run only answers the two open questions.
+          PROVE_MMS=1 python3 patches/patch-xnu-entry-probe.py "$KM" --no-reset
           AFTER=$(shasum -a 256 "$KM" | cut -d" " -f1)
           test "$BEFORE" != "$AFTER" || { echo "probe did not change the kernel"; exit 1; }
           echo "  sha256 $BEFORE -> $AFTER"

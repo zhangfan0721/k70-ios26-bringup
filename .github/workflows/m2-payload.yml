@@ -433,7 +433,6 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            UniXNU/out
             uefi-vermeer/Build
           # Only the pinned inputs matter: the patches under patches/ are kernel-probe
           # scripts, they do not affect the firmware volume. Including them made a new

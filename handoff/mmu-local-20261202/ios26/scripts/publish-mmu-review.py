@@ -45,7 +45,7 @@ def main():
     ev=['REVIEW.md','audit.json','adt-entry-inputs.json','historical-header-ids.json','independent-fat-readback.json','offline-tests.json','offline-tests.txt','offline-tests-first.txt','final-integrity.json','controls/manifest.json']
     ev += [f'{v}-{part}-disassembly.txt' for v in ['V87','V96','V97','V98'] for part in ['caves','native']]
     ev += [f'controls/V99-{mode}-{sec}s-disassembly.txt' for mode in ['off','on'] for sec in [5,15]]
-    ev += ['TRIALS.md','trial-summary.json','trial-verification.json','VIDEO-REVIEW.md','video-associations.json','next-checkpoint.json','arm-init-native-disassembly.txt','publish-scan-tests.json','controls/native-checkpoint-manifest.json','controls/before-vm-init-manifest.json','controls/V101-before-arm-vm-init-disassembly.txt']
+    ev += ['TRIALS.md','trial-summary.json','trial-verification.json','VIDEO-REVIEW.md','video-associations.json','next-checkpoint.json','arm-init-native-disassembly.txt','start-first-cpu-native-disassembly.txt','publish-scan-tests.json','controls/native-checkpoint-manifest.json','controls/before-vm-init-manifest.json','controls/V101-before-arm-vm-init-disassembly.txt']
     ev += ['controls/V100-after-arm-vm-init-'+kind+'-disassembly.txt' for kind in ['cave','call','mmu']]
     interruption_path=OUT/'interrupted-trials.json'
     interruptions=json.loads(interruption_path.read_text()) if interruption_path.exists() else {}

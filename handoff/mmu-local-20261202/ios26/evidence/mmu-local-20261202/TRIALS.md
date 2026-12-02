@@ -43,4 +43,12 @@ V100-after-arm-vm-init 恢复 `0xfffffff007533438` 的原生 `mov x0,#0x300000`�
 
 下一步 V101-before-arm-vm-init，boot SHA256 `744e77c2b752e2506727bb8016f91fdacee091730595315ea134391fd5b78042`，kernel SHA256 `089894361dc4127ed6da4fd1552037f8a3458763c02aa78a8587651651770311`。相对 V100 仅将 cave 首条 BL callee 改 NOP，一个指令字、4 字节，其他执行路径/5 秒计时/入口探针不变。离线差分、ID、独立内核回读、12 项回归与 dry-run 通过；截至 01:10 未上机。[V101 清单](<controls/before-vm-init-manifest.json>)。
 
+## 01:15 V101 已完成：调用前对照也未取得积极信号
+
+V101 临时启动 fastboot OKAY，ADB 首见 38.281 秒，uptime 推算 Android kernel start 20.222 秒，boot ID 更新、slot 前后 a。镜像仍为 `744e77c2b752e2506727bb8016f91fdacee091730595315ea134391fd5b78042`。和 V100 的 20.378 秒估计相近，不将该时序当作调用点可达证明。
+
+用户短片 SHA256 `64c2f28fdecf0d907b1b960deba1a1b0be6fc7df09c1d85c76baa4799fdeebab`，331 帧，横屏头部在左。按正确方向计算后全帧未检出蓝/品红组合，原始帧见 Silicium→菜单/扫描过渡→暗；片段在 Redmi 之前结束。视频与后来的 ADB 返回分别记录。横屏 ROI 误用已修正，旧不适用扫描保留不采信。
+
+调用前和返回后两版都未获得积极信号，暂不归因 callee 内部。静态核对还确认 `_start_first_cpu` 先由原生指令构造高 VA `_arm_init` 的 x30，`common_start` 在 MMU 后以 RET 转过去；因此仅 V99 身份映射下的定时探针表现，不足以代替高 VA 后续路径验证。下一步拟将 SCTLR.M 与针对实际 x30 的 AT/PAR 结果转成终止诊断色带；这是直接状态证据方案，不再增加延迟档位，尚未构建/上机。
+
 完整机器摘要与日志哈希：[trial-summary](<trial-summary.json>)。原始日志保留在本目录 trials 子目录；不以推算值冒充屏幕现象。

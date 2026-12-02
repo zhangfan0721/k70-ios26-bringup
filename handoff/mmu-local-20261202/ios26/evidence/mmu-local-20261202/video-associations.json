@@ -36,5 +36,16 @@
     "redmi_visible_pts_s": 15.0,
     "arm_vm_init_return_proven": false,
     "mmu_success_claimed": false
+  },
+  "evidence/mmu-local-20261202/trials/20261203T011501-V101-before-arm-vm-init.jsonl": {
+    "source_video_sha256": "64c2f28fdecf0d907b1b960deba1a1b0be6fc7df09c1d85c76baa4799fdeebab",
+    "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+    "association_basis": "User submitted this clip after the V101 pre-call experiment; no build ID is encoded in the screen.",
+    "screen_evidence": "reviewed short landscape clip: Silicium, UniXNU menu/scanout, then dark; no sustained blue/magenta observed; clip ends before Redmi",
+    "all_frame_scan_count": 331,
+    "orientation_correction": "clockwise 90 degrees before computational ROI analysis; native frames retained unchanged",
+    "band_hit_frames": 0,
+    "arm_vm_init_call_site_proven": false,
+    "mmu_success_claimed": false
   }
 }

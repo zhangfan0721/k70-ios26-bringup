@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T01:14:07.994749+08:00",
+  "generated_at": "2026-12-03T01:29:52.507731+08:00",
   "trials": [
     {
       "trial_log": "evidence/mmu-local-20261202/trials/20261202T232352-V99-off-5s.jsonl",
@@ -142,6 +142,34 @@
         "dark_display_pts_s": 6.482756,
         "redmi_visible_pts_s": 15.0,
         "arm_vm_init_return_proven": false,
+        "mmu_success_claimed": false
+      }
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T011501-V101-before-arm-vm-init.jsonl",
+      "log_sha256": "59c371443713c7aeda8b67abc0bce8de835fd0b0e066bbfae0573272bfe53798",
+      "variant": "V101-before-arm-vm-init",
+      "mode": "before-native-call",
+      "delay_seconds": 5,
+      "image_sha256": "744e77c2b752e2506727bb8016f91fdacee091730595315ea134391fd5b78042",
+      "started_wall": "2026-12-03T01:15:01.460841+08:00",
+      "screen_evidence": "reviewed short landscape clip: Silicium, UniXNU menu/scanout, then dark; no sustained blue/magenta observed; clip ends before Redmi",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.416s]\r\nBooting                                            OKAY [  0.101s]\r\nFinished. Total time: 1.581s\r\n",
+      "adb_first_online_elapsed_s": 38.280758631,
+      "kernel_start_estimate_elapsed_s": 20.222287435,
+      "post_boot_id": "535910eb-b9d2-4f85-8ff6-caba91168d71",
+      "android_uptime_at_first_query_s": 18.11,
+      "video_evidence": {
+        "source_video_sha256": "64c2f28fdecf0d907b1b960deba1a1b0be6fc7df09c1d85c76baa4799fdeebab",
+        "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+        "association_basis": "User submitted this clip after the V101 pre-call experiment; no build ID is encoded in the screen.",
+        "screen_evidence": "reviewed short landscape clip: Silicium, UniXNU menu/scanout, then dark; no sustained blue/magenta observed; clip ends before Redmi",
+        "all_frame_scan_count": 331,
+        "orientation_correction": "clockwise 90 degrees before computational ROI analysis; native frames retained unchanged",
+        "band_hit_frames": 0,
+        "arm_vm_init_call_site_proven": false,
         "mmu_success_claimed": false
       }
     }

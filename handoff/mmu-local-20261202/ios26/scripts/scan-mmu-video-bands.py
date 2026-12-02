@@ -4,9 +4,13 @@ Saves candidate native frames for visual review. A negative scan is not CPU evid
 """
 import argparse,json,subprocess
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];ap=argparse.ArgumentParser();ap.add_argument('prefix');args=ap.parse_args();assert len(args.prefix)==16 and all(c in '0123456789abcdef' for c in args.prefix)
+ROOT=Path(__file__).resolve().parents[1];ap=argparse.ArgumentParser();ap.add_argument('prefix');ap.add_argument('--rotate-cw',action='store_true');args=ap.parse_args();assert len(args.prefix)==16 and all(c in '0123456789abcdef' for c in args.prefix)
 out=ROOT/'evidence/mmu-local-20261202/video'/args.prefix;meta=json.loads((out/'metadata.json').read_text());frames=json.loads((out/'frame-pts.json').read_text())
-p=subprocess.Popen(['ffmpeg','-v','error','-i',meta['source'],'-vf','scale=72:128','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=subprocess.PIPE)
+vs=next(s for s in meta['metadata']['streams'] if s['codec_type']=='video')
+assert vs['width']<=vs['height'] or args.rotate_cw, 'Review landscape phone orientation and pass --rotate-cw when its head is at the left'
+filtergraph=('transpose=1,' if args.rotate_cw else '')+'scale=72:128'
+tag='scan-cw' if args.rotate_cw else 'scan'
+p=subprocess.Popen(['ffmpeg','-v','error','-i',meta['source'],'-vf',filtergraph,'-f','rawvideo','-pix_fmt','rgb24','-'],stdout=subprocess.PIPE)
 rows=[]
 for i,frame in enumerate(frames):
     raw=p.stdout.read(72*128*3);assert len(raw)==72*128*3;blue=[];pink=[]
@@ -27,6 +31,6 @@ else:
     # Inspect the loader handoff more densely even when colors were not detected.
     for seconds in [4.5,5,5.5,6,6.5,7]:indices.add(min(range(len(rows)),key=lambda n:abs(rows[n]['pts_seconds']-seconds)))
 indices=sorted(indices);expr='select='+('+'.join('eq(n\\,'+str(n)+')' for n in indices))
-subprocess.run(['ffmpeg','-v','error','-i',meta['source'],'-vf',expr,'-vsync','0','-start_number','0','-n',str(out/'scan-%02d.png')],check=True)
-r={'source_sha256':meta['sha256'],'scan':'columns 10..61; rows 8..39 in 72x128 computational RGB sample; >=3 blue and >=3 pink rows with >half qualifying pixels','hit_frames':len(hits),'first_hit':rows[hits[0]] if hits else None,'last_hit':rows[hits[-1]] if hits else None,'max_pink_rows':max(x['pink_rows_over_half'] for x in rows),'review_candidates':[{'file':'scan-%02d.png'%i,**rows[n]} for i,n in enumerate(indices)],'limits':'No visible band in sampled frames does not prove XNU was never entered; inspect original frames, scanout and camera timing.'}
-(out/'all-frame-band-scan.json').write_text(json.dumps(r,indent=2));print(json.dumps(r,indent=2))
+subprocess.run(['ffmpeg','-v','error','-i',meta['source'],'-vf',expr,'-vsync','0','-start_number','0','-n',str(out/(tag+'-%02d.png'))],check=True)
+r={'source_sha256':meta['sha256'],'scan':'columns 10..61; rows 8..39 in 72x128 computational RGB sample; >=3 blue and >=3 pink rows with >half qualifying pixels','hit_frames':len(hits),'first_hit':rows[hits[0]] if hits else None,'last_hit':rows[hits[-1]] if hits else None,'max_pink_rows':max(x['pink_rows_over_half'] for x in rows),'orientation_correction':'clockwise 90 degrees before ROI analysis' if args.rotate_cw else 'none','review_candidates':[{'file':tag+'-%02d.png'%i,**rows[n]} for i,n in enumerate(indices)],'limits':'No visible band in sampled frames does not prove XNU was never entered; inspect original frames, scanout and camera timing.'}
+(out/('all-frame-band-scan-cw.json' if args.rotate_cw else 'all-frame-band-scan.json')).write_text(json.dumps(r,indent=2));print(json.dumps(r,indent=2))

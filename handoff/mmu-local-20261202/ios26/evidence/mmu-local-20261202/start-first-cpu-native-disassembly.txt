@@ -1,0 +1,149 @@
+
+evidence/mmu-local-20261202/controls/V99-on-5s.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff00753305c <_start_first_cpu>:
+fffffff00753305c: d510109f     	msr	OSLAR_EL1, xzr
+fffffff007533060: d5034fdf     	msr	DAIFSet, #0xf
+fffffff007533064: aa0003f4     	mov	x20, x0
+fffffff007533068: d2800015     	mov	x21, #0x0       ; =0
+fffffff00753306c: f0ffffe0     	adrp	x0, 0xfffffff007532000 <_LowExceptionVectorBase>
+fffffff007533070: 91000000     	add	x0, x0, #0x0
+fffffff007533074: d518c000     	msr	VBAR_EL1, x0
+fffffff007533078: f9400696     	ldr	x22, [x20, #0x8]
+fffffff00753307c: f9400a97     	ldr	x23, [x20, #0x10]
+fffffff007533080: f9400e98     	ldr	x24, [x20, #0x18]
+fffffff007533084: 90ffe479     	adrp	x25, 0xfffffff0071bf000 <_bootstrap_pagetables>
+fffffff007533088: f9423a9a     	ldr	x26, [x20, #0x470]
+fffffff00753308c: d51bd07f     	msr	TPIDRRO_EL0, xzr
+fffffff007533090: d51bd05f     	msr	TPIDR_EL0, xzr
+fffffff007533094: b0004d60     	adrp	x0, 0xfffffff007ee0000 <_excepstack_top>
+fffffff007533098: 91000000     	add	x0, x0, #0x0
+fffffff00753309c: 8b160000     	add	x0, x0, x22
+fffffff0075330a0: cb170000     	sub	x0, x0, x23
+fffffff0075330a4: d50041bf     	msr	SPSel, #0x1
+fffffff0075330a8: 9100001f     	mov	sp, x0
+fffffff0075330ac: b0004d20     	adrp	x0, 0xfffffff007ed8000 <_intstack_top>
+fffffff0075330b0: 91000000     	add	x0, x0, #0x0
+fffffff0075330b4: 8b160000     	add	x0, x0, x22
+fffffff0075330b8: cb170000     	sub	x0, x0, x23
+fffffff0075330bc: d50040bf     	msr	SPSel, #0x0
+fffffff0075330c0: 9100001f     	mov	sp, x0
+fffffff0075330c4: 9000369e     	adrp	x30, 0xfffffff007c03000 <_pmap_test.cold.21+0x10>
+fffffff0075330c8: 913ef3de     	add	x30, x30, #0xfbc
+fffffff0075330cc: 8b1603de     	add	x30, x30, x22
+fffffff0075330d0: cb1703de     	sub	x30, x30, x23
+fffffff0075330d4: d2800000     	mov	x0, #0x0        ; =0
+fffffff0075330d8: aa1903e1     	mov	x1, x25
+fffffff0075330dc: d2800202     	mov	x2, #0x10       ; =16
+fffffff0075330e0: d377d842     	lsl	x2, x2, #9
+fffffff0075330e4: f8008420     	str	x0, [x1], #0x8
+fffffff0075330e8: f1000442     	subs	x2, x2, #0x1
+fffffff0075330ec: 54ffffc1     	b.ne	0xfffffff0075330e4 <_start_first_cpu+0x88>
+fffffff0075330f0: b0ffd680     	adrp	x0, 0xfffffff007004000 <BRK_AUTDA_FAILURE+0xfffffff006ff7b8e>
+fffffff0075330f4: 91000000     	add	x0, x0, #0x0
+fffffff0075330f8: b9401801     	ldr	w1, [x0, #0x18]
+fffffff0075330fc: 36f80161     	tbz	w1, #0x1f, 0xfffffff007533128 <_start_first_cpu+0xcc>
+fffffff007533100: b9402001     	ldr	w1, [x0, #0x20]
+fffffff007533104: 7100643f     	cmp	w1, #0x19
+fffffff007533108: 54000001     	b.ne	0xfffffff007533108 <_start_first_cpu+0xac>
+fffffff00753310c: f9401c01     	ldr	x1, [x0, #0x38]
+fffffff007533110: cb010001     	sub	x1, x0, x1
+fffffff007533114: f2ffffe0     	movk	x0, #0xffff, lsl #48
+fffffff007533118: f2dffe00     	movk	x0, #0xfff0, lsl #32
+fffffff00753311c: f2a0e000     	movk	x0, #0x700, lsl #16
+fffffff007533120: f2880000     	movk	x0, #0x4000
+fffffff007533124: 8b010000     	add	x0, x0, x1
+fffffff007533128: cb170012     	sub	x18, x0, x23
+fffffff00753312c: cb120318     	sub	x24, x24, x18
+fffffff007533130: 8b1202d6     	add	x22, x22, x18
+fffffff007533134: 8b1202f7     	add	x23, x23, x18
+fffffff007533138: aa0003e4     	mov	x4, x0
+fffffff00753313c: aa1603ee     	mov	x14, x22
+fffffff007533140: aa1703ef     	mov	x15, x23
+fffffff007533144: aa1903e1     	mov	x1, x25
+fffffff007533148: 91400423     	add	x3, x1, #0x1, lsl #12 ; =0x1000
+fffffff00753314c: aa0303e2     	mov	x2, x3
+fffffff007533150: d355ff05     	lsr	x5, x24, #21
+fffffff007533154: 926b2006     	and	x6, x0, #0x3fe00000
+fffffff007533158: d355fcc6     	lsr	x6, x6, #21
+fffffff00753315c: d280400a     	mov	x10, #0x200     ; =512
+fffffff007533160: cb060146     	sub	x6, x10, x6
+fffffff007533164: 91400442     	add	x2, x2, #0x1, lsl #12 ; =0x1000
+fffffff007533168: 9140432a     	add	x10, x25, #0x10, lsl #12 ; =0x10000
+fffffff00753316c: eb0a005f     	cmp	x2, x10
+fffffff007533170: 540008e2     	b.hs	0xfffffff00753328c <_start_first_cpu+0x230>
+fffffff007533174: 9240940a     	and	x10, x0, #0x3fffffffff
+fffffff007533178: d35efd4a     	lsr	x10, x10, #30
+fffffff00753317c: d37df14a     	lsl	x10, x10, #3
+fffffff007533180: 8b0a002a     	add	x10, x1, x10
+fffffff007533184: d280006b     	mov	x11, #0x3       ; =3
+fffffff007533188: 92748c4c     	and	x12, x2, #0xfffffffff000
+fffffff00753318c: aa0c016c     	orr	x12, x11, x12
+fffffff007533190: f900014c     	str	x12, [x10]
+fffffff007533194: eb0600bf     	cmp	x5, x6
+fffffff007533198: 9a86b0a6     	csel	x6, x5, x6, lt
+fffffff00753319c: 926b200a     	and	x10, x0, #0x3fe00000
+fffffff0075331a0: d355fd4a     	lsr	x10, x10, #21
+fffffff0075331a4: d37df14a     	lsl	x10, x10, #3
+fffffff0075331a8: 8b0a004a     	add	x10, x2, x10
+fffffff0075331ac: d280c02b     	mov	x11, #0x601     ; =1537
+fffffff0075331b0: b24a016b     	orr	x11, x11, #0x40000000000000
+fffffff0075331b4: 926b688c     	and	x12, x4, #0xffffffe00000
+fffffff0075331b8: aa0c016c     	orr	x12, x11, x12
+fffffff0075331bc: aa0603eb     	mov	x11, x6
+fffffff0075331c0: d2a0040d     	mov	x13, #0x200000  ; =2097152
+fffffff0075331c4: f800854c     	str	x12, [x10], #0x8
+fffffff0075331c8: 8b0d018c     	add	x12, x12, x13
+fffffff0075331cc: f100056b     	subs	x11, x11, #0x1
+fffffff0075331d0: 54ffffa1     	b.ne	0xfffffff0075331c4 <_start_first_cpu+0x168>
+fffffff0075331d4: eb0600a5     	subs	x5, x5, x6
+fffffff0075331d8: 540000a0     	b.eq	0xfffffff0075331ec <_start_first_cpu+0x190>
+fffffff0075331dc: 8b065400     	add	x0, x0, x6, lsl #21
+fffffff0075331e0: 8b065484     	add	x4, x4, x6, lsl #21
+fffffff0075331e4: d2804006     	mov	x6, #0x200      ; =512
+fffffff0075331e8: 17ffffdf     	b	0xfffffff007533164 <_start_first_cpu+0x108>
+fffffff0075331ec: d355ff05     	lsr	x5, x24, #21
+fffffff0075331f0: 926b21c9     	and	x9, x14, #0x3fe00000
+fffffff0075331f4: d355fd29     	lsr	x9, x9, #21
+fffffff0075331f8: d280400a     	mov	x10, #0x200     ; =512
+fffffff0075331fc: cb090149     	sub	x9, x10, x9
+fffffff007533200: 91400442     	add	x2, x2, #0x1, lsl #12 ; =0x1000
+fffffff007533204: 9140432a     	add	x10, x25, #0x10, lsl #12 ; =0x10000
+fffffff007533208: eb0a005f     	cmp	x2, x10
+fffffff00753320c: 54000402     	b.hs	0xfffffff00753328c <_start_first_cpu+0x230>
+fffffff007533210: 924095ca     	and	x10, x14, #0x3fffffffff
+fffffff007533214: d35efd4a     	lsr	x10, x10, #30
+fffffff007533218: d37df14a     	lsl	x10, x10, #3
+fffffff00753321c: 8b0a006a     	add	x10, x3, x10
+fffffff007533220: d280006b     	mov	x11, #0x3       ; =3
+fffffff007533224: 92748c4c     	and	x12, x2, #0xfffffffff000
+fffffff007533228: aa0c016c     	orr	x12, x11, x12
+fffffff00753322c: f900014c     	str	x12, [x10]
+fffffff007533230: eb0900bf     	cmp	x5, x9
+fffffff007533234: 9a89b0a9     	csel	x9, x5, x9, lt
+fffffff007533238: 926b21ca     	and	x10, x14, #0x3fe00000
+fffffff00753323c: d355fd4a     	lsr	x10, x10, #21
+fffffff007533240: d37df14a     	lsl	x10, x10, #3
+fffffff007533244: 8b0a004a     	add	x10, x2, x10
+fffffff007533248: d280c02b     	mov	x11, #0x601     ; =1537
+fffffff00753324c: b24a016b     	orr	x11, x11, #0x40000000000000
+fffffff007533250: 926b69ec     	and	x12, x15, #0xffffffe00000
+fffffff007533254: aa0c016c     	orr	x12, x11, x12
+fffffff007533258: aa0903eb     	mov	x11, x9
+fffffff00753325c: d2a0040d     	mov	x13, #0x200000  ; =2097152
+fffffff007533260: f800854c     	str	x12, [x10], #0x8
+fffffff007533264: 8b0d018c     	add	x12, x12, x13
+fffffff007533268: f100056b     	subs	x11, x11, #0x1
+fffffff00753326c: 54ffffa1     	b.ne	0xfffffff007533260 <_start_first_cpu+0x204>
+fffffff007533270: eb0900a5     	subs	x5, x5, x9
+fffffff007533274: 540000a0     	b.eq	0xfffffff007533288 <_start_first_cpu+0x22c>
+fffffff007533278: 8b0955ce     	add	x14, x14, x9, lsl #21
+fffffff00753327c: 8b0955ef     	add	x15, x15, x9, lsl #21
+fffffff007533280: d2804009     	mov	x9, #0x200      ; =512
+fffffff007533284: 17ffffdf     	b	0xfffffff007533200 <_start_first_cpu+0x1a4>
+fffffff007533288: 14000002     	b	0xfffffff007533290 <_start_first_cpu+0x234>
+fffffff00753328c: 14000000     	b	0xfffffff00753328c <_start_first_cpu+0x230>
+fffffff007533290: d5033b9f     	dsb	ish
+fffffff007533294: 14000001     	b	0xfffffff007533298 <common_start>

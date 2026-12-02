@@ -140,15 +140,7 @@ def kernel_symbols(kernel):
     header also splits into three whitespace-separated fields, so a line counts as a
     symbol only when its first field is all hex digits.
     """
-    # GNU nm does not understand Mach-O ("file format not recognized", exit 1, empty
-    # stdout), so never fall back to it. Only llvm-nm can list a kernel collection.
-    # The Ubuntu runner puts it at /usr/bin/llvm-nm but also ships versioned names, and
-    # the upstream macOS job hardcodes a Homebrew path.
-    candidates = ['llvm-nm', 'llvm-nm-19', 'llvm-nm-18', 'llvm-nm-17', 'llvm-nm-16',
-                  '/usr/bin/llvm-nm', '/opt/homebrew/opt/llvm/bin/llvm-nm']
-    nm = next((c for c in candidates if shutil.which(c) or os.path.exists(c)), None)
-    if nm is None:
-        raise SystemExit('llvm-nm not found; a Mach-O kernel needs LLVM, not GNU nm')
+    nm = find_tool('llvm-nm')   # GNU nm cannot read Mach-O
     table = {}
     for line in subprocess.run([nm, '-n', kernel], capture_output=True, text=True, check=True).stdout.splitlines():
         parts = line.split()
@@ -188,10 +180,10 @@ def assemble_c(source, va, workdir, symbols):
 
     The linker may start .text a little after VA (it keeps the ELF headers in front), so the
     load address is read back from the ELF and is what the caller must write the bytes to."""
-    clang = shutil.which('clang') or '/opt/homebrew/opt/llvm/bin/clang'
-    lld = shutil.which('ld.lld') or '/opt/homebrew/opt/llvm/bin/ld.lld'
-    objcopy = shutil.which('llvm-objcopy') or '/opt/homebrew/opt/llvm/bin/llvm-objcopy'
-    nm = shutil.which('llvm-nm') or '/opt/homebrew/opt/llvm/bin/llvm-nm'
+    clang = find_tool('clang')
+    lld = find_tool('ld.lld', extra=['/usr/bin/ld.lld', 'ld.lld-18', 'ld.lld-17'])
+    objcopy = find_tool('llvm-objcopy')
+    nm = find_tool('llvm-nm')
     # UNIXNU_UEFI is the Mu-Silicium checkout when the unixnu driver runs this script.
     font_dir = Path(os.environ.get('UNIXNU_UEFI') or ROOT / 'uefi-sheng') / 'Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib'
     if not (font_dir / 'Font.h').is_file():
@@ -220,7 +212,7 @@ def assemble_c(source, va, workdir, symbols):
                     *definitions, f'-I{font_dir}', '-c', source, '-o', obj], check=True)
     script = workdir / 'panic.ld'
     script.write_text('SECTIONS { . = %#x; .text : { *(.text.a_entry) *(.text.a_common) *(.text*) *(.rodata*) } /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.ARM.*) } }\n' % va)
-    size = shutil.which('llvm-size') or '/opt/homebrew/opt/llvm/bin/llvm-size'
+    size = find_tool('llvm-size')
     sizes = subprocess.run([size, '--format=berkeley', obj], capture_output=True, text=True, check=True).stdout.splitlines()[-1].split()
     if int(sizes[1]) or int(sizes[2]):
         # The code runs from the kernel's read-only text: a global would fault on its first store.
@@ -228,7 +220,7 @@ def assemble_c(source, va, workdir, symbols):
     subprocess.run([lld, '-T', script, '-e', 'panic_screen', obj, '-o', elf], check=True)
     # Only .text: a plain binary dump would start at the ELF headers kept in front of it.
     subprocess.run([objcopy, '-O', 'binary', '-j', '.text', elf, binary], check=True)
-    readelf = shutil.which('llvm-readelf') or '/opt/homebrew/opt/llvm/bin/llvm-readelf'
+    readelf = find_tool('llvm-readelf')
     load = None
     for line in subprocess.run([readelf, '-S', elf], capture_output=True, text=True, check=True).stdout.splitlines():
         parts = line.replace('[', ' ').replace(']', ' ').split()
@@ -248,7 +240,7 @@ def assemble_c(source, va, workdir, symbols):
 
 def panic_common_entry(workdir, code, load):
     """Resolve the real alternate entry and verify its distinct argument ABI."""
-    nm = shutil.which('llvm-nm') or '/opt/homebrew/opt/llvm/bin/llvm-nm'
+    nm = find_tool('llvm-nm')
     names = {parts[2]: int(parts[0], 16)
              for line in subprocess.check_output([nm, workdir / 'panic.elf'], text=True).splitlines()
              if len(parts := line.split()) == 3}
@@ -354,12 +346,32 @@ def branch(from_va, to_va):
     return 0x14000000 | (delta & 0x3FFFFFF)
 
 
+def find_tool(name, extra=()):
+    """Locate an LLVM tool on Linux or macOS.
+
+    The upstream script hardcodes /opt/homebrew/opt/llvm/bin/<name> as its only fallback,
+    which does not exist on the Ubuntu runner and raised FileNotFoundError part way
+    through the patch (RUN 46844414567). Ubuntu also ships versioned names such as
+    llvm-nm-18, and ld.lld lives in /usr/bin once lld is installed.
+    """
+    cands = [name] + ["%s-%d" % (name, v) for v in (19, 18, 17, 16, 15, 14)]
+    cands += list(extra)
+    cands += ["/usr/bin/" + name, "/usr/lib/llvm-18/bin/" + name,
+              "/usr/lib/llvm-17/bin/" + name, "/opt/homebrew/opt/llvm/bin/" + name]
+    for c in cands:
+        found = shutil.which(c)
+        if found:
+            return found
+        if os.path.exists(c):
+            return c
+    raise SystemExit("%s not found; install LLVM (apt install llvm lld)" % name)
+
 def assemble(source, va, symbols, workdir):
     asm, obj, elf, binary = (workdir / name for name in ('cave.S', 'cave.o', 'cave.elf', 'cave.bin'))
     asm.write_text(source)
-    clang = shutil.which('clang') or '/opt/homebrew/opt/llvm/bin/clang'
-    lld = shutil.which('ld.lld') or '/opt/homebrew/opt/llvm/bin/ld.lld'
-    objcopy = shutil.which('llvm-objcopy') or '/opt/homebrew/opt/llvm/bin/llvm-objcopy'
+    clang = find_tool('clang')
+    lld = find_tool('ld.lld', extra=['/usr/bin/ld.lld', 'ld.lld-18', 'ld.lld-17'])
+    objcopy = find_tool('llvm-objcopy')
     subprocess.run([clang, '--target=aarch64-none-elf', '-c', asm, '-o', obj], check=True)
     subprocess.run([lld, f'-Ttext={va:#x}', *[f'--defsym={name}={value:#x}' for name, value in symbols.items()], '-e', '_start', obj, '-o', elf], check=True)
     subprocess.run([objcopy, '-O', 'binary', elf, binary], check=True)

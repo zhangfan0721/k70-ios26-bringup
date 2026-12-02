@@ -166,8 +166,8 @@ jobs:
             command -v "$t" >/dev/null 2>&1 || { echo "still missing: $t"; ls /usr/bin/llvm-* /usr/bin/*lld* 2>/dev/null; exit 1; }
           done
           echo "tools: clang=$(command -v clang) ld.lld=$(command -v ld.lld) llvm-nm=$(command -v llvm-nm)"
-          mkdir -p patches/tools
-          cp patches/xnu-panic-screen.c patches/tools/ 2>/dev/null || true
+          export PANIC_SCREEN_C="$GITHUB_WORKSPACE/patches/xnu-panic-screen.c"
+          test -f "$PANIC_SCREEN_C" || { echo "missing $PANIC_SCREEN_C"; exit 1; }
           BEFORE=$(shasum -a 256 "$KM" | cut -d" " -f1)
           # --no-reset: no timed reboot yet, so a hang keeps the screen readable.
           python3 patches/patch-xnu-entry-probe.py "$KM" --panic-screen --no-reset

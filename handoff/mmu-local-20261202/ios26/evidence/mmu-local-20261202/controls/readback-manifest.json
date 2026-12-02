@@ -1,0 +1,38 @@
+{
+  "baseline_boot_sha256": "5051ede44fc3602cf953b34aa16d0b1b4d8967bd2d9624b510eecdd89947e2d6",
+  "baseline_kernel_sha256": "d24a36845f936bf3316313608d10da21ec8ee940e620242435bfc9fe9d043a30",
+  "variants": [
+    {
+      "name": "V102-mmu-readback",
+      "mode": "mmu-readback",
+      "delay_seconds": 0,
+      "image": "evidence/mmu-local-20261202/controls/V102-mmu-readback.img",
+      "sha256": "adc51f22f816b9894cec717d678368d4f6f764820b4bd3b79a56f7a835135ba7",
+      "bytes": 68845568,
+      "kernel_sha256": "9984af82c754f80dfb30f8a3d4a255917b03aa57c7c3c3a06fca0be7e54ef010",
+      "source_assembly_sha256": "f790b8ddd3575fd041694c264f9bbd9ba02671575797026acb6de2892e175fca",
+      "kernel_diff_bytes_from_v99_on5": 162,
+      "code_bytes": 184,
+      "cave_capacity": 192,
+      "native_isb": "0xfffffff00753341c",
+      "captured_translation_target": "actual native x30 (_arm_init high-VA return target)",
+      "expected_terminal_behavior": "screen_halt",
+      "observation_window_s": 30,
+      "no_automatic_reset": true,
+      "render_after_only_M_cleared": true,
+      "green_argb": "0xff00ff00",
+      "red_argb": "0xffff0000",
+      "band3": "captured SCTLR.M: green=1 red=0",
+      "band4": "captured PAR.F for AT S1E1R x30: green=0 red=1; interpret only if band3 green",
+      "independent_fat_all_files_verified": true,
+      "header_id_correct": true
+    }
+  ],
+  "device_execution": "NOT RUN",
+  "limits": [
+    "Green M is readback captured before intentionally clearing M for display.",
+    "PAR.F=0 is read-translation status, not execution permission or successful high-VA RET.",
+    "No new bands is inconclusive, not a precise fault location.",
+    "Phone is expected to stay on screen; photograph/video, then use hardware reboot."
+  ]
+}

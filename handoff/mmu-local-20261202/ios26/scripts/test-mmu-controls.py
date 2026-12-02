@@ -94,6 +94,27 @@ class Gates(unittest.TestCase):
         v=self.man['variants'][0]
         with tempfile.TemporaryDirectory() as t, mock.patch.object(r,'ROOT',Path(t)), mock.patch.object(r,'checked_variant',return_value=(v,ROOT/v['image'])), mock.patch.object(r.subprocess,'run',return_value=subprocess.CompletedProcess([],0,b'1f35b0a7\tdevice\r\n',b'')), mock.patch.object(r.subprocess,'Popen') as popen, mock.patch('sys.argv',['boot-mmu-control.py',v['name'],'--manifest',str(OUT/'controls/manifest.json'),'--execute']), contextlib.redirect_stdout(io.StringIO()):
             r.main();popen.assert_not_called()
+    def test_readback_dry_run_and_operator_gate(self):
+        collector=str(ROOT/'scripts/boot-mmu-control.py');variant='V102-mmu-readback'
+        dry=subprocess.run(['python3',collector,variant,'--adb','/nonexistent/adb','--fastboot','/nonexistent/fastboot'],capture_output=True,text=True)
+        self.assertEqual(dry.returncode,0,dry.stderr)
+        plan=json.loads(dry.stdout);self.assertEqual(plan['mode'],'OFFLINE PLAN ONLY')
+        self.assertEqual(plan['variant']['expected_terminal_behavior'],'screen_halt')
+        for tool,extra in [(collector,['--execute']),(str(ROOT/'scripts/run-mmu-trial-cycle.py'),[])]:
+            p=subprocess.run(['python3',tool,variant,*extra],capture_output=True,text=True)
+            self.assertEqual(p.returncode,2,p.stderr)
+            self.assertIn('requires --screen-ready',p.stderr)
+            self.assertFalse(p.stdout)
+    def test_readback_adb_absence_is_not_execution_proof(self):
+        v=json.loads((OUT/'controls/readback-manifest.json').read_text())['variants'][0]
+        fake_run=[subprocess.CompletedProcess([],0,b'',b''),subprocess.CompletedProcess([],0,b'',b'product: vermeer'),subprocess.CompletedProcess([],0,b'',b'current-slot: a'),subprocess.CompletedProcess([],0,b'',b'')]
+        process=mock.Mock();process.poll.return_value=0;process.communicate.return_value=(b'',b'Booting OKAY');process.returncode=0
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(r,'ROOT',Path(t)), mock.patch.object(r,'checked_variant',return_value=(v,ROOT/v['image'])), mock.patch.object(r.subprocess,'run',side_effect=fake_run), mock.patch.object(r.subprocess,'Popen',return_value=process) as popen, mock.patch.object(r.time,'monotonic',side_effect=[0,0,31]), mock.patch.object(r.time,'sleep'), mock.patch('sys.argv',['boot-mmu-control.py',v['name'],'--manifest',str(OUT/'controls/readback-manifest.json'),'--execute','--screen-ready']), contextlib.redirect_stdout(io.StringIO()):
+            r.main();log=next(Path(t).rglob('*.jsonl'));events=[json.loads(l) for l in log.read_text().splitlines()]
+            end=next(e for e in events if e['event']=='window_end')
+            self.assertFalse(end['adb_seen']);self.assertTrue(end['expected_screen_halt'])
+            self.assertIn('not proof',end['note']);self.assertEqual(events[-1]['verdict'],'UNJUDGED')
+            popen.assert_called_once()
     def test_originals_unchanged(self):
         self.assertEqual(b.sha(self.base),b.BASE_SHA);self.assertEqual(b.sha(self.k),b.KERNEL_SHA)
         audit=json.loads((OUT/'audit.json').read_text())

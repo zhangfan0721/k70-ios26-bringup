@@ -9,9 +9,14 @@ ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'evidence/mmu-local-20261202';
 ADB='/mnt/d/Desktop/adb-fastboot/adb.exe';FB='/mnt/d/Desktop/adb-fastboot/fastboot.exe'
 s=importlib.util.spec_from_file_location('boot_control',ROOT/'scripts/boot-mmu-control.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s','V100-after-arm-vm-init','V101-before-arm-vm-init']);ap.add_argument('--manifest',type=Path);args=ap.parse_args()
-    filename={'V100-after-arm-vm-init':'native-checkpoint-manifest.json','V101-before-arm-vm-init':'before-vm-init-manifest.json'}.get(args.variant,'manifest.json')
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s','V100-after-arm-vm-init','V101-before-arm-vm-init','V102-mmu-readback']);ap.add_argument('--manifest',type=Path);ap.add_argument('--screen-ready',action='store_true',help='operator is ready to record and manually restart a screen-halt probe');args=ap.parse_args()
+    filename={'V100-after-arm-vm-init':'native-checkpoint-manifest.json','V101-before-arm-vm-init':'before-vm-init-manifest.json','V102-mmu-readback':'readback-manifest.json'}.get(args.variant,'manifest.json')
     manifest=args.manifest or OUT/'controls'/filename;v,img=m.checked_variant(manifest,args.variant)
+    expected_halt=v.get('expected_terminal_behavior')=='screen_halt'
+    if expected_halt and not args.screen_ready:
+        ap.error('screen-halt probe requires --screen-ready (recording and manual restart ready)')
+    window=v.get('observation_window_s',90)
+    if not 30<=window<=180:ap.error('manifest observation window must be between 30 and 180 seconds')
     stamp=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y%m%dT%H%M%S');log=OUT/'trials'/(stamp+'-'+args.variant+'-cycle.jsonl');log.parent.mkdir(exist_ok=True)
     def emit(event,**kw):
         row={'event':event,'wall':datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(),'mono_ns':time.monotonic_ns(),**kw}
@@ -50,9 +55,10 @@ def main():
     if not ready:emit('cycle_stopped',reason='fastboot vermeer not ready within bounded window');return
     r=call([FB,'-s',SERIAL,'getvar','current-slot'],5);assert r.get('exit')==0
     # Exactly one boot is performed by the previously tested collector; do not retry automatically.
-    cmd=['python3',str(ROOT/'scripts/boot-mmu-control.py'),args.variant,'--manifest',str(manifest),'--execute','--window','90']
+    cmd=['python3',str(ROOT/'scripts/boot-mmu-control.py'),args.variant,'--manifest',str(manifest),'--execute','--window',str(window)]
+    if expected_halt:cmd.append('--screen-ready')
     emit('collector_start',command=cmd)
-    p=subprocess.run(cmd,timeout=115)
+    p=subprocess.run(cmd,timeout=window+25)
     emit('collector_end',exit=p.returncode)
     # Post state is read-only; no attempt to force-reset a negative trial.
     r=call([ADB,'devices','-l'])
@@ -62,5 +68,5 @@ def main():
         call([ADB,'-s',SERIAL,'shell','getprop','ro.boot.bootreason'])
         call([ADB,'-s',SERIAL,'shell','getprop','sys.boot.reason'])
         emit('cycle_end',adb='device',visual_evidence='not captured',no_partition_or_slot_write=True)
-    else:emit('cycle_end',adb='not online',visual_evidence='not captured',verdict='inconclusive; no forced recovery performed')
+    else:emit('cycle_end',adb='not online',visual_evidence='not captured',verdict='screen halt expected; await visual evidence' if expected_halt else 'inconclusive; no forced recovery performed')
 if __name__=='__main__':main()

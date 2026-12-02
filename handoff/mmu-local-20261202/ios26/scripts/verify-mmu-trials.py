@@ -8,6 +8,8 @@ extra=OUT/'controls/native-checkpoint-manifest.json'
 if extra.exists():variants.update({v['name']:v for v in json.loads(extra.read_text())['variants']})
 extra=OUT/'controls/before-vm-init-manifest.json'
 if extra.exists():variants.update({v['name']:v for v in json.loads(extra.read_text())['variants']})
+extra=OUT/'controls/readback-manifest.json'
+if extra.exists():variants.update({v['name']:v for v in json.loads(extra.read_text())['variants']})
 summary=json.loads((OUT/'trial-summary.json').read_text());verified=[]
 for trial in summary['trials']:
     path=ROOT/trial['trial_log'];raw=path.read_bytes();assert hashlib.sha256(raw).hexdigest()==trial['log_sha256']
@@ -21,8 +23,11 @@ for trial in summary['trials']:
         verified.append({'variant':trial['variant'],'trial_log':trial['trial_log'],'trial_sha256':trial['log_sha256'],'image_sha256':v['sha256'],'fastboot_boot_okay':True,'observation_interrupted':True,'boot_id_changed':None,'raw_timestamp_math_verified':None,'judgment':'INCOMPLETE_NOT_A_FAILURE_OR_SUCCESS'})
         continue
     if trial.get('no_adb_in_window'):
-        assert any(e['event']=='window_end' and e.get('adb_seen') is False for e in ev)
-        verified.append({'variant':trial['variant'],'trial_log':trial['trial_log'],'trial_sha256':trial['log_sha256'],'image_sha256':v['sha256'],'fastboot_boot_okay':True,'no_adb_in_window':True,'boot_id_changed':None,'raw_timestamp_math_verified':None,'judgment':'NEGATIVE_OBSERVATION_NOT_LOCALIZED'})
+        end=next(e for e in ev if e['event']=='window_end' and e.get('adb_seen') is False)
+        expected_halt=v.get('expected_terminal_behavior')=='screen_halt'
+        assert bool(end.get('expected_screen_halt'))==expected_halt
+        judgment='EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED' if expected_halt else 'NEGATIVE_OBSERVATION_NOT_LOCALIZED'
+        verified.append({'variant':trial['variant'],'trial_log':trial['trial_log'],'trial_sha256':trial['log_sha256'],'image_sha256':v['sha256'],'fastboot_boot_okay':True,'no_adb_in_window':True,'expected_screen_halt':expected_halt,'boot_id_changed':None,'raw_timestamp_math_verified':None,'judgment':judgment})
         continue
     first=next(e for e in ev if e['event']=='first_adb_online');estimate=next(e for e in ev if e['event']=='android_kernel_start_estimate')
     assert abs(first['elapsed_from_boot_send_s']-trial['adb_first_online_elapsed_s'])<1e-9

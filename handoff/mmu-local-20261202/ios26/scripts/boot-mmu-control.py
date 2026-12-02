@@ -31,17 +31,23 @@ def host_path(p):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s','V100-after-arm-vm-init','V101-before-arm-vm-init'])
+    ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s','V100-after-arm-vm-init','V101-before-arm-vm-init','V102-mmu-readback'])
     ap.add_argument('--manifest',type=Path)
     ap.add_argument('--execute',action='store_true',help='boot exactly once; device must already be in fastboot')
     ap.add_argument('--adb',default='D:/Desktop/adb-fastboot/adb.exe' if os.name=='nt' else '/mnt/d/Desktop/adb-fastboot/adb.exe')
     ap.add_argument('--fastboot',default='D:/Desktop/adb-fastboot/fastboot.exe' if os.name=='nt' else '/mnt/d/Desktop/adb-fastboot/fastboot.exe')
-    ap.add_argument('--window',type=int,default=90)
-    args=ap.parse_args();assert 30<=args.window<=180
+    ap.add_argument('--window',type=int)
+    ap.add_argument('--screen-ready',action='store_true',help='operator is ready to record and manually restart a screen-halt probe')
+    args=ap.parse_args()
     if args.manifest is None:
-        filename={'V100-after-arm-vm-init':'native-checkpoint-manifest.json','V101-before-arm-vm-init':'before-vm-init-manifest.json'}.get(args.variant,'manifest.json')
+        filename={'V100-after-arm-vm-init':'native-checkpoint-manifest.json','V101-before-arm-vm-init':'before-vm-init-manifest.json','V102-mmu-readback':'readback-manifest.json'}.get(args.variant,'manifest.json')
         args.manifest=ROOT/'evidence/mmu-local-20261202/controls'/filename
     v,img=checked_variant(args.manifest,args.variant)
+    expected_halt=v.get('expected_terminal_behavior')=='screen_halt'
+    window=args.window if args.window is not None else v.get('observation_window_s',90)
+    if not 30<=window<=180:ap.error('--window must be between 30 and 180 seconds')
+    if args.execute and expected_halt and not args.screen_ready:
+        ap.error('screen-halt probe requires --screen-ready (recording and manual restart ready)')
     cmds=[[args.fastboot,'-s',SERIAL,'getvar','product'],[args.fastboot,'-s',SERIAL,'getvar','current-slot'],[args.fastboot,'-s',SERIAL,'boot',host_path(img)]]
     if not args.execute:
         print(json.dumps({'mode':'OFFLINE PLAN ONLY','variant':v,'commands':cmds,'note':'Device must already be in fastboot. No device command executed.'},indent=2));return
@@ -73,7 +79,7 @@ def main():
     # Start the bounded observer BEFORE fastboot boot, avoiding the former blind interval.
     boot_start=time.monotonic_ns();emit('boot_send_start',command=cmds[2],reference_mono_ns=boot_start)
     p=subprocess.Popen(cmds[2],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
-    deadline=time.monotonic()+args.window;boot_collected=False;first_adb=None;last_state=None;absent=False
+    deadline=time.monotonic()+window;boot_collected=False;first_adb=None;last_state=None;absent=False
     try:
         while time.monotonic()<deadline:
             if p.poll() is not None and not boot_collected:
@@ -96,7 +102,9 @@ def main():
                     except (ValueError,IndexError):emit('uptime_parse_failed')
                 break
             time.sleep(0.25)
-        if first_adb is None:emit('window_end',adb_seen=False,note='Negative result; not a localization of fault/MMU failure')
+        if first_adb is None:
+            expected_halt=v.get('expected_terminal_behavior')=='screen_halt'
+            emit('window_end',adb_seen=False,expected_screen_halt=expected_halt,note='Screen halt is intended; wait for actual video/photo, absence is not proof of execution' if expected_halt else 'Negative result; not a localization of fault/MMU failure')
     finally:
         if not boot_collected:
             if p.poll() is None:

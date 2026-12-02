@@ -10,8 +10,10 @@ test_no_substring_false_positive (__main__.Gates.test_no_substring_false_positiv
 test_originals_unchanged (__main__.Gates.test_originals_unchanged) ... ok
 test_pairs_only_one_variable (__main__.Gates.test_pairs_only_one_variable) ... ok
 test_plan_default_never_calls_device (__main__.Gates.test_plan_default_never_calls_device) ... ok
+test_readback_adb_absence_is_not_execution_proof (__main__.Gates.test_readback_adb_absence_is_not_execution_proof) ... ok
+test_readback_dry_run_and_operator_gate (__main__.Gates.test_readback_dry_run_and_operator_gate) ... ok
 
 ----------------------------------------------------------------------
-Ran 12 tests in 18.278s
+Ran 14 tests in 22.830s
 
 OK

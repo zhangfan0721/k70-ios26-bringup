@@ -46,7 +46,9 @@ def main():
     ev += [f'{v}-{part}-disassembly.txt' for v in ['V87','V96','V97','V98'] for part in ['caves','native']]
     ev += [f'controls/V99-{mode}-{sec}s-disassembly.txt' for mode in ['off','on'] for sec in [5,15]]
     ev += ['TRIALS.md','trial-summary.json','trial-verification.json','VIDEO-REVIEW.md','video-associations.json','next-checkpoint.json','arm-init-native-disassembly.txt','start-first-cpu-native-disassembly.txt','publish-scan-tests.json','controls/native-checkpoint-manifest.json','controls/before-vm-init-manifest.json','controls/V101-before-arm-vm-init-disassembly.txt']
+    rels.append('scripts/prepare-mmu-readback.py')
     ev += ['controls/V100-after-arm-vm-init-'+kind+'-disassembly.txt' for kind in ['cave','call','mmu']]
+    ev += ['NEXT-MMU-READBACK.md','controls/readback-manifest.json','controls/V102-mmu-readback-disassembly.txt']
     interruption_path=OUT/'interrupted-trials.json'
     interruptions=json.loads(interruption_path.read_text()) if interruption_path.exists() else {}
     if interruption_path.exists():ev.append('interrupted-trials.json')

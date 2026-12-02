@@ -1,0 +1,117 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V98-embedded.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007533298 <common_start>:
+fffffff007533298: f2e00101     	movk	x1, #0x8, lsl #48
+fffffff00753329c: f2c00441     	movk	x1, #0x22, lsl #32
+fffffff0075332a0: f2b4a341     	movk	x1, #0xa51a, lsl #16
+fffffff0075332a4: f284a341     	movk	x1, #0x251a
+fffffff0075332a8: d5182041     	msr	TCR_EL1, x1
+fffffff0075332ac: 927fbb20     	and	x0, x25, #0xfffffffffffe
+fffffff0075332b0: aa1e03f3     	mov	x19, x30
+fffffff0075332b4: 9400159f     	bl	0xfffffff007538930 <_set_mmu_ttb>
+fffffff0075332b8: aa1303fe     	mov	x30, x19
+fffffff0075332bc: 91400720     	add	x0, x25, #0x1, lsl #12 ; =0x1000
+fffffff0075332c0: 927fb800     	and	x0, x0, #0xfffffffffffe
+fffffff0075332c4: d5182020     	msr	TTBR1_EL1, x0
+fffffff0075332c8: aa1f03e0     	mov	x0, xzr
+fffffff0075332cc: d2801fe1     	mov	x1, #0xff       ; =255
+fffffff0075332d0: aa010000     	orr	x0, x0, x1
+fffffff0075332d4: d2a01761     	mov	x1, #0xbb0000   ; =12255232
+fffffff0075332d8: aa010000     	orr	x0, x0, x1
+fffffff0075332dc: d2888001     	mov	x1, #0x4400     ; =17408
+fffffff0075332e0: aa010000     	orr	x0, x0, x1
+fffffff0075332e4: d2c01fe1     	mov	x1, #0xff00000000 ; =1095216660480
+fffffff0075332e8: aa010000     	orr	x0, x0, x1
+fffffff0075332ec: d2e18001     	mov	x1, #0xc00000000000000 ; =864691128455135232
+fffffff0075332f0: aa010000     	orr	x0, x0, x1
+fffffff0075332f4: d2800001     	mov	x1, #0x0        ; =0
+fffffff0075332f8: aa010000     	orr	x0, x0, x1
+fffffff0075332fc: d2c08001     	mov	x1, #0x40000000000 ; =4398046511104
+fffffff007533300: aa010000     	orr	x0, x0, x1
+fffffff007533304: d2e00101     	mov	x1, #0x8000000000000 ; =2251799813685248
+fffffff007533308: aa010000     	orr	x0, x0, x1
+fffffff00753330c: d518a200     	msr	MAIR_EL1, x0
+fffffff007533310: d5033fdf     	isb
+fffffff007533314: d508871f     	tlbi	vmalle1
+fffffff007533318: d5033b9f     	dsb	ish
+fffffff00753331c: d508871f     	tlbi	vmalle1
+fffffff007533320: d508751f     	ic	iallu
+fffffff007533324: b40000b5     	cbz	x21, 0xfffffff007533338 <common_start+0xa0>
+fffffff007533328: d0ffe440     	adrp	x0, 0xfffffff0071bd000 <_entropy_analysis_buffer>
+fffffff00753332c: 91070000     	add	x0, x0, #0x1c0
+fffffff007533330: f9400000     	ldr	x0, [x0]
+fffffff007533334: d5182020     	msr	TTBR1_EL1, x0
+fffffff007533338: b0ffffc0     	adrp	x0, 0xfffffff00752c000 <_ExceptionVectorsBase>
+fffffff00753333c: 91000000     	add	x0, x0, #0x0
+fffffff007533340: 8b160000     	add	x0, x0, x22
+fffffff007533344: cb170000     	sub	x0, x0, x23
+fffffff007533348: d518c000     	msr	VBAR_EL1, x0
+fffffff00753334c: b0003b60     	adrp	x0, 0xfffffff007ca0000 <_lowGlo>
+fffffff007533350: 91048000     	add	x0, x0, #0x120
+fffffff007533354: f9402801     	ldr	x1, [x0, #0x50]
+fffffff007533358: b5000381     	cbnz	x1, 0xfffffff0075333c8 <common_start+0x130>
+fffffff00753335c: d53be021     	mrs	x1, CNTPCT_EL0
+fffffff007533360: f2f3c6e3     	movk	x3, #0x9e37, lsl #48
+fffffff007533364: f2cf3723     	movk	x3, #0x79b9, lsl #32
+fffffff007533368: f2afe943     	movk	x3, #0x7f4a, lsl #16
+fffffff00753336c: f28f82a3     	movk	x3, #0x7c15
+fffffff007533370: f2f7eb04     	movk	x4, #0xbf58, lsl #48
+fffffff007533374: f2c8eda4     	movk	x4, #0x476d, lsl #32
+fffffff007533378: f2a39c84     	movk	x4, #0x1ce4, lsl #16
+fffffff00753337c: f29cb724     	movk	x4, #0xe5b9
+fffffff007533380: f2f29a05     	movk	x5, #0x94d0, lsl #48
+fffffff007533384: f2c93765     	movk	x5, #0x49bb, lsl #32
+fffffff007533388: f2a26625     	movk	x5, #0x1331, lsl #16
+fffffff00753338c: f2823d65     	movk	x5, #0x11eb
+fffffff007533390: d2800002     	mov	x2, #0x0        ; =0
+fffffff007533394: 8b030021     	add	x1, x1, x3
+fffffff007533398: ca417826     	eor	x6, x1, x1, lsr #30
+fffffff00753339c: 9b047cc6     	mul	x6, x6, x4
+fffffff0075333a0: ca466cc6     	eor	x6, x6, x6, lsr #27
+fffffff0075333a4: 9b057cc6     	mul	x6, x6, x5
+fffffff0075333a8: ca467cc6     	eor	x6, x6, x6, lsr #31
+fffffff0075333ac: f8227806     	str	x6, [x0, x2, lsl #3]
+fffffff0075333b0: 91000442     	add	x2, x2, #0x1
+fffffff0075333b4: f100285f     	cmp	x2, #0xa
+fffffff0075333b8: 54fffee3     	b.lo	0xfffffff007533394 <common_start+0xfc>
+fffffff0075333bc: d2800022     	mov	x2, #0x1        ; =1
+fffffff0075333c0: f9002802     	str	x2, [x0, #0x50]
+fffffff0075333c4: d5033f9f     	dsb	sy
+fffffff0075333c8: a9400c02     	ldp	x2, x3, [x0]
+fffffff0075333cc: d5182102     	msr	APIAKeyLo_EL1, x2
+fffffff0075333d0: d5182123     	msr	APIAKeyHi_EL1, x3
+fffffff0075333d4: a9410c02     	ldp	x2, x3, [x0, #0x10]
+fffffff0075333d8: d5182142     	msr	APIBKeyLo_EL1, x2
+fffffff0075333dc: d5182163     	msr	APIBKeyHi_EL1, x3
+fffffff0075333e0: a9420c02     	ldp	x2, x3, [x0, #0x20]
+fffffff0075333e4: d5182202     	msr	APDAKeyLo_EL1, x2
+fffffff0075333e8: d5182223     	msr	APDAKeyHi_EL1, x3
+fffffff0075333ec: a9430c02     	ldp	x2, x3, [x0, #0x30]
+fffffff0075333f0: d5182242     	msr	APDBKeyLo_EL1, x2
+fffffff0075333f4: d5182263     	msr	APDBKeyHi_EL1, x3
+fffffff0075333f8: a9440c02     	ldp	x2, x3, [x0, #0x40]
+fffffff0075333fc: d5182302     	msr	APGAKeyLo_EL1, x2
+fffffff007533400: d5182323     	msr	APGAKeyHi_EL1, x3
+fffffff007533404: d5033fdf     	isb
+fffffff007533408: f2e00000     	movk	x0, #0x0, lsl #48
+fffffff00753340c: f2c00000     	movk	x0, #0x0, lsl #32
+fffffff007533410: f2bf8a80     	movk	x0, #0xfc54, lsl #16
+fffffff007533414: f28f27a0     	movk	x0, #0x793d
+fffffff007533418: 17fff852     	b	0xfffffff007531560 <__start+0xd8>
+fffffff00753341c: d5033fdf     	isb
+fffffff007533420: f2e00001     	movk	x1, #0x0, lsl #48
+fffffff007533424: f2c00001     	movk	x1, #0x0, lsl #32
+fffffff007533428: f2bf8a81     	movk	x1, #0xfc54, lsl #16
+fffffff00753342c: f28f27a1     	movk	x1, #0x793d
+fffffff007533430: eb01001f     	cmp	x0, x1
+fffffff007533434: 54000001     	b.ne	0xfffffff007533434 <common_start+0x19c>
+fffffff007533438: 17fff862     	b	0xfffffff0075315c0 <__start+0x138>
+fffffff00753343c: d5181040     	msr	CPACR_EL1, x0
+fffffff007533440: d518d09f     	msr	TPIDR_EL1, xzr
+fffffff007533444: b5000095     	cbnz	x21, 0xfffffff007533454 <common_start+0x1bc>
+fffffff007533448: 8b160280     	add	x0, x20, x22
+fffffff00753344c: cb170000     	sub	x0, x0, x23
+fffffff007533450: d65f03c0     	ret

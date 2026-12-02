@@ -1,0 +1,30 @@
+test_boot_ids (__main__.Gates.test_boot_ids) ... ok
+test_branch_alignment_and_range (__main__.Gates.test_branch_alignment_and_range) ... ok
+test_crlf_exact_device (__main__.Gates.test_crlf_exact_device) ... ok
+test_fat_equal_size_guard (__main__.Gates.test_fat_equal_size_guard) ... ok
+test_independent_mtools_all_files (__main__.Gates.test_independent_mtools_all_files) ... ok
+test_native_path_and_assembly (__main__.Gates.test_native_path_and_assembly) ... ok
+test_no_substring_false_positive (__main__.Gates.test_no_substring_false_positive) ... ok
+test_originals_unchanged (__main__.Gates.test_originals_unchanged) ... ok
+test_pairs_only_one_variable (__main__.Gates.test_pairs_only_one_variable) ... FAIL
+test_plan_default_never_calls_device (__main__.Gates.test_plan_default_never_calls_device) ... ok
+
+======================================================================
+FAIL: test_pairs_only_one_variable (__main__.Gates.test_pairs_only_one_variable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/scripts/test-mmu-controls.py", line 70, in test_pairs_only_one_variable
+    self.assertEqual([i for i,(x,y) in enumerate(zip(a,c)) if x!=y],[b.off(b.CAVE)+12])
+AssertionError: Lists differ: [5428684, 5428685] != [5428684]
+
+First list contains 1 additional elements.
+First extra element 1:
+5428685
+
+- [5428684, 5428685]
++ [5428684]
+
+----------------------------------------------------------------------
+Ran 10 tests in 18.588s
+
+FAILED (failures=1)

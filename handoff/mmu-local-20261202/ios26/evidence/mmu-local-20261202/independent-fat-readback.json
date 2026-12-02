@@ -1,0 +1,18 @@
+{
+  "V99-off-5s": {
+    "all_other_files_unchanged": true,
+    "kernel_readback": "602467c40c2ddbe1e790faa41ad81caa569ca2ce9bd1aea4bd52a232ef01e820"
+  },
+  "V99-on-5s": {
+    "all_other_files_unchanged": true,
+    "kernel_readback": "d24a36845f936bf3316313608d10da21ec8ee940e620242435bfc9fe9d043a30"
+  },
+  "V99-off-15s": {
+    "all_other_files_unchanged": true,
+    "kernel_readback": "0879c47c3cb3ddee2e02f35a2c1e8ddefc9c156e52cca5fbb50bf91eda419e66"
+  },
+  "V99-on-15s": {
+    "all_other_files_unchanged": true,
+    "kernel_readback": "7405187cc5e0516ce369bd8524fc3f64921eec289a7d6616aa0b9779e847c865"
+  }
+}

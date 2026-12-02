@@ -1,0 +1,35 @@
+{
+  "finalized_at": "2026-12-02T23:15:21.436607+08:00",
+  "all_original_images_and_probe_workflows_unchanged": true,
+  "tests": {
+    "tests": 12,
+    "failures": 0,
+    "errors": 0,
+    "passed": true
+  },
+  "new_images_hashed": 4,
+  "new_hardware_boots": 0,
+  "flash_partition_write_or_slot_changes": 0,
+  "git_commit_or_push": false,
+  "deliverable_sha256": {
+    "PROJECT.md": "967a2c7048589b83e32aa16818c7fc79ecace87d11d6f269bb5d5423eac18f30",
+    "PROGRESS.md": "70dc5284a74147778def6f8b1bfa0dabf1544913a9e685b8d5ac299ae7108db3",
+    "evidence/mmu-local-20261202/REVIEW.md": "fcae5bfaefcf39615ad154cef4282d555f53ed0c620d9de37348f1b9177e8e7a",
+    "evidence/mmu-local-20261202/audit.json": "2a551396b4181ccf6abb762615e432b05028b47093ea7d615e7bd8ab62716b2c",
+    "evidence/mmu-local-20261202/host-evidence.json": "4ce6758ae4714c2cc87a94a9c8ca7046e45b9752d061577855dcc26c91ad574a",
+    "evidence/mmu-local-20261202/adt-entry-inputs.json": "5fcb29d17c557eb47872f6ccb4373cfa13ad4fe3f8a2e7c7a18f18656bd7afed",
+    "evidence/mmu-local-20261202/historical-header-ids.json": "4312a4a1afa3ea0f4299434cb89095f801d6dddfc42f9432cb206bd5a2fdf385",
+    "evidence/mmu-local-20261202/independent-fat-readback.json": "78c7d24ff3ff2d4bcc8ae9635a0bd9819a8122477361daadcfd97596fa07ec47",
+    "evidence/mmu-local-20261202/offline-tests.json": "4e260bd831549c0a0dcfff411c06fea4ec81441514d1c00f2c087229bb2b0942",
+    "evidence/mmu-local-20261202/offline-tests.txt": "334f2cb418d9a49b936a70f5e1b193873eb798bbd68ec454b65dfa4c0783f750",
+    "evidence/mmu-local-20261202/controls/manifest.json": "a4af4c1e76452d4c9e7bd2aa9e68764dbfe81f08516a5a29ff30046327df3e97",
+    "scripts/audit-mmu-baseline.py": "33d5c3eb4d50683e598b6f023cba6607b97dc54e949572f0c3d2100aaa9b6892",
+    "scripts/boot-mmu-control.py": "1b82bd71d257e21ced14d4377ce2c10af70207670a641e96fb0807fbe0ac40f2",
+    "scripts/collect-mmu-host-evidence.py": "1a93b9ba5adfa3171671bdf1cfa1fff3ff2f2e8f721d965c89d032bab4d00587",
+    "scripts/finalize-mmu-evidence.py": "c53db7f5b775ccd800e8fe82a4db64810aa1a96e8de107db71dfc85f0396f465",
+    "scripts/inspect-mmu-adt.py": "a5677452e2eddd56ade4d97cbd77203e5f03d9349cf5539fb4d29cd9529c03fb",
+    "scripts/mmu-timer-probe.S": "ee79f08bdde7fcb5c740dc69dd561a4cd5b7319f24c1e5ecb90dc993d3552273",
+    "scripts/prepare-mmu-controls.py": "81aa4baf9023eaad251ce467172ff6edb4e3194cb5b2ab4560347c9593f93ceb",
+    "scripts/test-mmu-controls.py": "c7ce0c822be2d2a6099bd8a43d923953ebfff30b4e885f78bb4417219a5d706d"
+  }
+}

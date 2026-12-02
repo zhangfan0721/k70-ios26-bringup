@@ -1,0 +1,1123 @@
+{
+  "images": {
+    "V87": {
+      "path": "boot-V87.img",
+      "sha256": "13f282ed44ee9e2bed911efb4da8e0d8969c9725ed8b51230674f52e43e950e7",
+      "bytes": 68845568,
+      "kernel_size": 1729602,
+      "ramdisk_size": 67108864,
+      "second_size": 0,
+      "page": 4096,
+      "dt_size_or_header_version": 0,
+      "ramdisk_offset": 1736704,
+      "header_id_hex": "abf8252a1c727000433f023d4ac0401fa7b902e0000000000000000000000000",
+      "fat_at_declared_offset": "eb58904d544f4f343034330002012000",
+      "firmware_sha256": "625d0032ec7aeafc4c58aaad629a6e52113a1f9302ec6b73fe633839d70eb5ea",
+      "fat_candidates": [
+        {
+          "offset": 1736704,
+          "mcopy": {
+            "command": [
+              "mcopy",
+              "-o",
+              "-i",
+              "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V87.fat",
+              "::EFI/UniXNU/Payloads/kernel.macho",
+              "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V87-embedded.macho"
+            ],
+            "exit": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        }
+      ],
+      "actual_fat_offset": 1736704,
+      "embedded_sha256": "f6e9ecba9f7dd991fed0cdca4d1f8e86b6428fcc1159c1d8adb0341a11af604c",
+      "standalone_sha256": "f6e9ecba9f7dd991fed0cdca4d1f8e86b6428fcc1159c1d8adb0341a11af604c",
+      "embedded_matches_standalone": true,
+      "fat_listing": {
+        "command": [
+          "mdir",
+          "-i",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V87.fat",
+          "-/",
+          "::"
+        ],
+        "exit": 0,
+        "stdout": " Volume in drive : is VERMEER    \n Volume Serial Number is 5348-4E47\nDirectory for ::/\n\nEFI          <DIR>     1980-01-01   0:00 \n        1 file                    0 bytes\n\nDirectory for ::/EFI\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nUNIXNU       <DIR>     1980-01-01   0:00  UniXNU\n        3 files                   0 bytes\n\nDirectory for ::/EFI/UniXNU\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nPAYLOADS     <DIR>     1980-01-01   0:00  Payloads\nUNIXNU~1 TOM       470 1980-01-01   0:00  unixnu.toml\n        4 files                 470 bytes\n\nDirectory for ::/EFI/UniXNU/Payloads\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nKERNEL~1 VRO      1152 1980-01-01   0:00  kernel.macho.vroot\nKERNEL~1 MAC  24621192 1980-01-01   0:00  kernel.macho\nKERNEL~1 ADT     14088 1980-01-01   0:00  kernel.macho.adt\n        5 files          24 636 432 bytes\n\nTotal files listed:\n       13 files          24 636 902 bytes\n                         41 419 264 bytes free\n\n",
+        "stderr": ""
+      },
+      "extract": {
+        "command": [
+          "mcopy",
+          "-s",
+          "-o",
+          "-i",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V87.fat",
+          "::*",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V87-fat-files"
+        ],
+        "exit": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "entry_pc": "0xfffffff007531488",
+      "segments": [
+        {
+          "name": "__TEXT",
+          "vm": 18446744005107531776,
+          "size": 1720320,
+          "off": 0,
+          "filesize": 1720320
+        },
+        {
+          "name": "__DATA_CONST",
+          "vm": 18446744005109252096,
+          "size": 1179648,
+          "off": 1720320,
+          "filesize": 1179648
+        },
+        {
+          "name": "__TEXT_EXEC",
+          "vm": 18446744005110431744,
+          "size": 10223616,
+          "off": 2899968,
+          "filesize": 10223616
+        },
+        {
+          "name": "__KLD",
+          "vm": 18446744005120655360,
+          "size": 16384,
+          "off": 13123584,
+          "filesize": 16384
+        },
+        {
+          "name": "__LASTDATA_CONST",
+          "vm": 18446744005120671744,
+          "size": 16384,
+          "off": 13139968,
+          "filesize": 16384
+        },
+        {
+          "name": "__LAST",
+          "vm": 18446744005120688128,
+          "size": 0,
+          "off": 0,
+          "filesize": 0
+        },
+        {
+          "name": "__KLDDATA",
+          "vm": 18446744005120688128,
+          "size": 32768,
+          "off": 13156352,
+          "filesize": 32768
+        },
+        {
+          "name": "__DATA",
+          "vm": 18446744005120720896,
+          "size": 1556480,
+          "off": 13189120,
+          "filesize": 294912
+        },
+        {
+          "name": "__BOOTDATA",
+          "vm": 18446744005122277376,
+          "size": 868352,
+          "off": 13484032,
+          "filesize": 868352
+        },
+        {
+          "name": "__PRELINK_TEXT",
+          "vm": 18446744005057200128,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PRELINK_INFO",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_TEXT_EXEC",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PRELINK_DATA",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_DATA_CONST",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_LLVM_COV",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_LINKEDIT",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__LINKINFO",
+          "vm": 18446744005123145728,
+          "size": 294912,
+          "off": 14352384,
+          "filesize": 294912
+        },
+        {
+          "name": "__LINKEDIT",
+          "vm": 18446744005123440640,
+          "size": 9977856,
+          "off": 14647296,
+          "filesize": 9973896
+        }
+      ],
+      "words": [
+        {
+          "va": "0xfffffff007531488",
+          "word": "0x1400001e",
+          "b_target": "0xfffffff007531500"
+        },
+        {
+          "va": "0xfffffff00753159c",
+          "word": "0xd5181000",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff0075315a0",
+          "word": "0x1400079f",
+          "b_target": "0xfffffff00753341c"
+        },
+        {
+          "va": "0xfffffff007531600",
+          "word": "0xb71b000",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533418",
+          "word": "0x17fff852",
+          "b_target": "0xfffffff007531560"
+        },
+        {
+          "va": "0xfffffff00753341c",
+          "word": "0xd5033fdf",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533430",
+          "word": "0xeb01001f",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533438",
+          "word": "0x17fff862",
+          "b_target": "0xfffffff0075315c0"
+        }
+      ]
+    },
+    "V96": {
+      "path": "boot-V96-halt.img",
+      "sha256": "519c1c55dbf863ff9e00d0b3c0c849283fc125e9b4b69191cfe93a8c64ac7973",
+      "bytes": 68845568,
+      "kernel_size": 1729602,
+      "ramdisk_size": 67108864,
+      "second_size": 0,
+      "page": 4096,
+      "dt_size_or_header_version": 0,
+      "ramdisk_offset": 1736704,
+      "header_id_hex": "abf8252a1c727000433f023d4ac0401fa7b902e0000000000000000000000000",
+      "fat_at_declared_offset": "eb58904d544f4f343034330002012000",
+      "firmware_sha256": "625d0032ec7aeafc4c58aaad629a6e52113a1f9302ec6b73fe633839d70eb5ea",
+      "fat_candidates": [
+        {
+          "offset": 1736704,
+          "mcopy": {
+            "command": [
+              "mcopy",
+              "-o",
+              "-i",
+              "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V96.fat",
+              "::EFI/UniXNU/Payloads/kernel.macho",
+              "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V96-embedded.macho"
+            ],
+            "exit": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        }
+      ],
+      "actual_fat_offset": 1736704,
+      "embedded_sha256": "bc15b1ca31b0c010a0b4c4778fc965535a04599496fc90b773d04b3ea66ba027",
+      "standalone_sha256": "bc15b1ca31b0c010a0b4c4778fc965535a04599496fc90b773d04b3ea66ba027",
+      "embedded_matches_standalone": true,
+      "fat_listing": {
+        "command": [
+          "mdir",
+          "-i",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V96.fat",
+          "-/",
+          "::"
+        ],
+        "exit": 0,
+        "stdout": " Volume in drive : is VERMEER    \n Volume Serial Number is 5348-4E47\nDirectory for ::/\n\nEFI          <DIR>     1980-01-01   0:00 \n        1 file                    0 bytes\n\nDirectory for ::/EFI\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nUNIXNU       <DIR>     1980-01-01   0:00  UniXNU\n        3 files                   0 bytes\n\nDirectory for ::/EFI/UniXNU\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nPAYLOADS     <DIR>     1980-01-01   0:00  Payloads\nUNIXNU~1 TOM       470 1980-01-01   0:00  unixnu.toml\n        4 files                 470 bytes\n\nDirectory for ::/EFI/UniXNU/Payloads\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nKERNEL~1 VRO      1152 1980-01-01   0:00  kernel.macho.vroot\nKERNEL~1 MAC  24621192 2026-12-02  21:50  kernel.macho\nKERNEL~1 ADT     14088 1980-01-01   0:00  kernel.macho.adt\n        5 files          24 636 432 bytes\n\nTotal files listed:\n       13 files          24 636 902 bytes\n                         41 419 264 bytes free\n\n",
+        "stderr": ""
+      },
+      "extract": {
+        "command": [
+          "mcopy",
+          "-s",
+          "-o",
+          "-i",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V96.fat",
+          "::*",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V96-fat-files"
+        ],
+        "exit": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "entry_pc": "0xfffffff007531488",
+      "segments": [
+        {
+          "name": "__TEXT",
+          "vm": 18446744005107531776,
+          "size": 1720320,
+          "off": 0,
+          "filesize": 1720320
+        },
+        {
+          "name": "__DATA_CONST",
+          "vm": 18446744005109252096,
+          "size": 1179648,
+          "off": 1720320,
+          "filesize": 1179648
+        },
+        {
+          "name": "__TEXT_EXEC",
+          "vm": 18446744005110431744,
+          "size": 10223616,
+          "off": 2899968,
+          "filesize": 10223616
+        },
+        {
+          "name": "__KLD",
+          "vm": 18446744005120655360,
+          "size": 16384,
+          "off": 13123584,
+          "filesize": 16384
+        },
+        {
+          "name": "__LASTDATA_CONST",
+          "vm": 18446744005120671744,
+          "size": 16384,
+          "off": 13139968,
+          "filesize": 16384
+        },
+        {
+          "name": "__LAST",
+          "vm": 18446744005120688128,
+          "size": 0,
+          "off": 0,
+          "filesize": 0
+        },
+        {
+          "name": "__KLDDATA",
+          "vm": 18446744005120688128,
+          "size": 32768,
+          "off": 13156352,
+          "filesize": 32768
+        },
+        {
+          "name": "__DATA",
+          "vm": 18446744005120720896,
+          "size": 1556480,
+          "off": 13189120,
+          "filesize": 294912
+        },
+        {
+          "name": "__BOOTDATA",
+          "vm": 18446744005122277376,
+          "size": 868352,
+          "off": 13484032,
+          "filesize": 868352
+        },
+        {
+          "name": "__PRELINK_TEXT",
+          "vm": 18446744005057200128,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PRELINK_INFO",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_TEXT_EXEC",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PRELINK_DATA",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_DATA_CONST",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_LLVM_COV",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_LINKEDIT",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__LINKINFO",
+          "vm": 18446744005123145728,
+          "size": 294912,
+          "off": 14352384,
+          "filesize": 294912
+        },
+        {
+          "name": "__LINKEDIT",
+          "vm": 18446744005123440640,
+          "size": 9977856,
+          "off": 14647296,
+          "filesize": 9973896
+        }
+      ],
+      "words": [
+        {
+          "va": "0xfffffff007531488",
+          "word": "0x1400001e",
+          "b_target": "0xfffffff007531500"
+        },
+        {
+          "va": "0xfffffff00753159c",
+          "word": "0xd503201f",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff0075315a0",
+          "word": "0x14000000",
+          "b_target": "0xfffffff0075315a0"
+        },
+        {
+          "va": "0xfffffff007531600",
+          "word": "0xb71b000",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533418",
+          "word": "0x17fff852",
+          "b_target": "0xfffffff007531560"
+        },
+        {
+          "va": "0xfffffff00753341c",
+          "word": "0xd5033fdf",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533430",
+          "word": "0xeb01001f",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533438",
+          "word": "0x17fff862",
+          "b_target": "0xfffffff0075315c0"
+        }
+      ]
+    },
+    "V97": {
+      "path": "boot-V97-mmuon-halt.img",
+      "sha256": "ec72fb833d86dddc3862e5d32a1b9a924c6e6698f8db5f0276f5159335ae450d",
+      "bytes": 68845568,
+      "kernel_size": 1729602,
+      "ramdisk_size": 67108864,
+      "second_size": 0,
+      "page": 4096,
+      "dt_size_or_header_version": 0,
+      "ramdisk_offset": 1736704,
+      "header_id_hex": "abf8252a1c727000433f023d4ac0401fa7b902e0000000000000000000000000",
+      "fat_at_declared_offset": "eb58904d544f4f343034330002012000",
+      "firmware_sha256": "625d0032ec7aeafc4c58aaad629a6e52113a1f9302ec6b73fe633839d70eb5ea",
+      "fat_candidates": [
+        {
+          "offset": 1736704,
+          "mcopy": {
+            "command": [
+              "mcopy",
+              "-o",
+              "-i",
+              "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V97.fat",
+              "::EFI/UniXNU/Payloads/kernel.macho",
+              "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V97-embedded.macho"
+            ],
+            "exit": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        }
+      ],
+      "actual_fat_offset": 1736704,
+      "embedded_sha256": "d3423161411f67c025f5f2fa72e5e08e75ceb00587d4c532c5333963582ba984",
+      "standalone_sha256": "d3423161411f67c025f5f2fa72e5e08e75ceb00587d4c532c5333963582ba984",
+      "embedded_matches_standalone": true,
+      "fat_listing": {
+        "command": [
+          "mdir",
+          "-i",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V97.fat",
+          "-/",
+          "::"
+        ],
+        "exit": 0,
+        "stdout": " Volume in drive : is VERMEER    \n Volume Serial Number is 5348-4E47\nDirectory for ::/\n\nEFI          <DIR>     1980-01-01   0:00 \n        1 file                    0 bytes\n\nDirectory for ::/EFI\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nUNIXNU       <DIR>     1980-01-01   0:00  UniXNU\n        3 files                   0 bytes\n\nDirectory for ::/EFI/UniXNU\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nPAYLOADS     <DIR>     1980-01-01   0:00  Payloads\nUNIXNU~1 TOM       470 1980-01-01   0:00  unixnu.toml\n        4 files                 470 bytes\n\nDirectory for ::/EFI/UniXNU/Payloads\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nKERNEL~1 VRO      1152 1980-01-01   0:00  kernel.macho.vroot\nKERNEL~1 MAC  24621192 2026-12-02  21:53  kernel.macho\nKERNEL~1 ADT     14088 1980-01-01   0:00  kernel.macho.adt\n        5 files          24 636 432 bytes\n\nTotal files listed:\n       13 files          24 636 902 bytes\n                         41 419 264 bytes free\n\n",
+        "stderr": ""
+      },
+      "extract": {
+        "command": [
+          "mcopy",
+          "-s",
+          "-o",
+          "-i",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V97.fat",
+          "::*",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V97-fat-files"
+        ],
+        "exit": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "entry_pc": "0xfffffff007531488",
+      "segments": [
+        {
+          "name": "__TEXT",
+          "vm": 18446744005107531776,
+          "size": 1720320,
+          "off": 0,
+          "filesize": 1720320
+        },
+        {
+          "name": "__DATA_CONST",
+          "vm": 18446744005109252096,
+          "size": 1179648,
+          "off": 1720320,
+          "filesize": 1179648
+        },
+        {
+          "name": "__TEXT_EXEC",
+          "vm": 18446744005110431744,
+          "size": 10223616,
+          "off": 2899968,
+          "filesize": 10223616
+        },
+        {
+          "name": "__KLD",
+          "vm": 18446744005120655360,
+          "size": 16384,
+          "off": 13123584,
+          "filesize": 16384
+        },
+        {
+          "name": "__LASTDATA_CONST",
+          "vm": 18446744005120671744,
+          "size": 16384,
+          "off": 13139968,
+          "filesize": 16384
+        },
+        {
+          "name": "__LAST",
+          "vm": 18446744005120688128,
+          "size": 0,
+          "off": 0,
+          "filesize": 0
+        },
+        {
+          "name": "__KLDDATA",
+          "vm": 18446744005120688128,
+          "size": 32768,
+          "off": 13156352,
+          "filesize": 32768
+        },
+        {
+          "name": "__DATA",
+          "vm": 18446744005120720896,
+          "size": 1556480,
+          "off": 13189120,
+          "filesize": 294912
+        },
+        {
+          "name": "__BOOTDATA",
+          "vm": 18446744005122277376,
+          "size": 868352,
+          "off": 13484032,
+          "filesize": 868352
+        },
+        {
+          "name": "__PRELINK_TEXT",
+          "vm": 18446744005057200128,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PRELINK_INFO",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_TEXT_EXEC",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PRELINK_DATA",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_DATA_CONST",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_LLVM_COV",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_LINKEDIT",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__LINKINFO",
+          "vm": 18446744005123145728,
+          "size": 294912,
+          "off": 14352384,
+          "filesize": 294912
+        },
+        {
+          "name": "__LINKEDIT",
+          "vm": 18446744005123440640,
+          "size": 9977856,
+          "off": 14647296,
+          "filesize": 9973896
+        }
+      ],
+      "words": [
+        {
+          "va": "0xfffffff007531488",
+          "word": "0x1400001e",
+          "b_target": "0xfffffff007531500"
+        },
+        {
+          "va": "0xfffffff00753159c",
+          "word": "0xd5181000",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff0075315a0",
+          "word": "0x14000000",
+          "b_target": "0xfffffff0075315a0"
+        },
+        {
+          "va": "0xfffffff007531600",
+          "word": "0xb71b000",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533418",
+          "word": "0x17fff852",
+          "b_target": "0xfffffff007531560"
+        },
+        {
+          "va": "0xfffffff00753341c",
+          "word": "0xd5033fdf",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533430",
+          "word": "0xeb01001f",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533438",
+          "word": "0x17fff862",
+          "b_target": "0xfffffff0075315c0"
+        }
+      ]
+    },
+    "V98": {
+      "path": "boot-V98-5s.img",
+      "sha256": "07ba8e9ce3781c0648889702e8a32256ccca999ddf2ec7a5890835b24eb856c0",
+      "bytes": 68845568,
+      "kernel_size": 1729602,
+      "ramdisk_size": 67108864,
+      "second_size": 0,
+      "page": 4096,
+      "dt_size_or_header_version": 0,
+      "ramdisk_offset": 1736704,
+      "header_id_hex": "abf8252a1c727000433f023d4ac0401fa7b902e0000000000000000000000000",
+      "fat_at_declared_offset": "eb58904d544f4f343034330002012000",
+      "firmware_sha256": "625d0032ec7aeafc4c58aaad629a6e52113a1f9302ec6b73fe633839d70eb5ea",
+      "fat_candidates": [
+        {
+          "offset": 1736704,
+          "mcopy": {
+            "command": [
+              "mcopy",
+              "-o",
+              "-i",
+              "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V98.fat",
+              "::EFI/UniXNU/Payloads/kernel.macho",
+              "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V98-embedded.macho"
+            ],
+            "exit": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        }
+      ],
+      "actual_fat_offset": 1736704,
+      "embedded_sha256": "911449c5641ac1259d35c31ec5a385bd81e449be872d2d6ff0dadd6ceb97813b",
+      "standalone_sha256": "911449c5641ac1259d35c31ec5a385bd81e449be872d2d6ff0dadd6ceb97813b",
+      "embedded_matches_standalone": true,
+      "fat_listing": {
+        "command": [
+          "mdir",
+          "-i",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V98.fat",
+          "-/",
+          "::"
+        ],
+        "exit": 0,
+        "stdout": " Volume in drive : is VERMEER    \n Volume Serial Number is 5348-4E47\nDirectory for ::/\n\nEFI          <DIR>     1980-01-01   0:00 \n        1 file                    0 bytes\n\nDirectory for ::/EFI\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nUNIXNU       <DIR>     1980-01-01   0:00  UniXNU\n        3 files                   0 bytes\n\nDirectory for ::/EFI/UniXNU\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nPAYLOADS     <DIR>     1980-01-01   0:00  Payloads\nUNIXNU~1 TOM       470 1980-01-01   0:00  unixnu.toml\n        4 files                 470 bytes\n\nDirectory for ::/EFI/UniXNU/Payloads\n\n.            <DIR>     1980-01-01   0:00 \n..           <DIR>     1980-01-01   0:00 \nKERNEL~1 VRO      1152 1980-01-01   0:00  kernel.macho.vroot\nKERNEL~1 MAC  24621192 2026-12-02  22:11  kernel.macho\nKERNEL~1 ADT     14088 1980-01-01   0:00  kernel.macho.adt\n        5 files          24 636 432 bytes\n\nTotal files listed:\n       13 files          24 636 902 bytes\n                         41 419 264 bytes free\n\n",
+        "stderr": ""
+      },
+      "extract": {
+        "command": [
+          "mcopy",
+          "-s",
+          "-o",
+          "-i",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V98.fat",
+          "::*",
+          "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/V98-fat-files"
+        ],
+        "exit": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "entry_pc": "0xfffffff007531488",
+      "segments": [
+        {
+          "name": "__TEXT",
+          "vm": 18446744005107531776,
+          "size": 1720320,
+          "off": 0,
+          "filesize": 1720320
+        },
+        {
+          "name": "__DATA_CONST",
+          "vm": 18446744005109252096,
+          "size": 1179648,
+          "off": 1720320,
+          "filesize": 1179648
+        },
+        {
+          "name": "__TEXT_EXEC",
+          "vm": 18446744005110431744,
+          "size": 10223616,
+          "off": 2899968,
+          "filesize": 10223616
+        },
+        {
+          "name": "__KLD",
+          "vm": 18446744005120655360,
+          "size": 16384,
+          "off": 13123584,
+          "filesize": 16384
+        },
+        {
+          "name": "__LASTDATA_CONST",
+          "vm": 18446744005120671744,
+          "size": 16384,
+          "off": 13139968,
+          "filesize": 16384
+        },
+        {
+          "name": "__LAST",
+          "vm": 18446744005120688128,
+          "size": 0,
+          "off": 0,
+          "filesize": 0
+        },
+        {
+          "name": "__KLDDATA",
+          "vm": 18446744005120688128,
+          "size": 32768,
+          "off": 13156352,
+          "filesize": 32768
+        },
+        {
+          "name": "__DATA",
+          "vm": 18446744005120720896,
+          "size": 1556480,
+          "off": 13189120,
+          "filesize": 294912
+        },
+        {
+          "name": "__BOOTDATA",
+          "vm": 18446744005122277376,
+          "size": 868352,
+          "off": 13484032,
+          "filesize": 868352
+        },
+        {
+          "name": "__PRELINK_TEXT",
+          "vm": 18446744005057200128,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PRELINK_INFO",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_TEXT_EXEC",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PRELINK_DATA",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_DATA_CONST",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_LLVM_COV",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__PLK_LINKEDIT",
+          "vm": 18446744005123145728,
+          "size": 0,
+          "off": 14352384,
+          "filesize": 0
+        },
+        {
+          "name": "__LINKINFO",
+          "vm": 18446744005123145728,
+          "size": 294912,
+          "off": 14352384,
+          "filesize": 294912
+        },
+        {
+          "name": "__LINKEDIT",
+          "vm": 18446744005123440640,
+          "size": 9977856,
+          "off": 14647296,
+          "filesize": 9973896
+        }
+      ],
+      "words": [
+        {
+          "va": "0xfffffff007531488",
+          "word": "0x1400001e",
+          "b_target": "0xfffffff007531500"
+        },
+        {
+          "va": "0xfffffff00753159c",
+          "word": "0xd5181000",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff0075315a0",
+          "word": "0x1400079f",
+          "b_target": "0xfffffff00753341c"
+        },
+        {
+          "va": "0xfffffff007531600",
+          "word": "0x5b8d800",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533418",
+          "word": "0x17fff852",
+          "b_target": "0xfffffff007531560"
+        },
+        {
+          "va": "0xfffffff00753341c",
+          "word": "0xd5033fdf",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533430",
+          "word": "0xeb01001f",
+          "b_target": null
+        },
+        {
+          "va": "0xfffffff007533438",
+          "word": "0x17fff862",
+          "b_target": "0xfffffff0075315c0"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "patches/patch-xnu-entry-probe.py": {
+      "sha256": "a86936484332d0466c80d4c0088900c96d53ffdae14b5869e2dcd9b4edb4c6a4",
+      "bytes": 28863,
+      "syntax": "PASS"
+    },
+    "UniXNU-vermeer/scripts/patch-xnu-entry-probe.py": {
+      "sha256": "a86936484332d0466c80d4c0088900c96d53ffdae14b5869e2dcd9b4edb4c6a4",
+      "bytes": 28863,
+      "syntax": "PASS"
+    },
+    "ref-board-entry-probe.py": {
+      "sha256": "5e3f6f0b34f731ee87443f4ecff6a7ecfcf5a1f3e5b2b9a646241d1a9f9dd7fc",
+      "bytes": 20577,
+      "syntax": "PASS"
+    },
+    "workflow-payload-V87.yml": {
+      "sha256": "27e6415d48c7ecaa00a009fd820ed4db71f7fdec1c05c1fa1fd5c9a01018fe7f",
+      "bytes": 35618
+    },
+    "workflow-payload-V93.yml": {
+      "sha256": "cf49d43209eccca46d2c782bbb05b600271c27f15943c50f5250538cedad8fd9",
+      "bytes": 37439
+    },
+    "mk-v96.sh": {
+      "sha256": "5eb2ae3eedc8df4e93287f5e19d741b5aaec0bfacfdb78f0508c4df39199895a",
+      "bytes": 1026
+    },
+    "mk-v97.sh": {
+      "sha256": "ef344ef639874a30cc6f8c16c9e7af2ae339d4a479ad1d79bb6a7f1dbe9b882d",
+      "bytes": 953
+    },
+    "mk-v98.sh": {
+      "sha256": "4a4aa72df2237bae1477a62cac4f569062f729d0e8fb1239e67b383c4a2e263d",
+      "bytes": 921
+    }
+  },
+  "git": [
+    {
+      "command": [
+        "git",
+        "-C",
+        "/mnt/d/DeepSeek Harness/XUNiosk70",
+        "status",
+        "--short",
+        "--branch"
+      ],
+      "exit": 128,
+      "stdout": "",
+      "stderr": "fatal: not a git repository (or any parent up to mount point /mnt)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n"
+    },
+    {
+      "command": [
+        "git",
+        "-C",
+        "/mnt/d/DeepSeek Harness/XUNiosk70/ios26",
+        "status",
+        "--short",
+        "--branch"
+      ],
+      "exit": 128,
+      "stdout": "",
+      "stderr": "fatal: not a git repository (or any parent up to mount point /mnt)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n"
+    },
+    {
+      "command": [
+        "git",
+        "-C",
+        "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/UniXNU",
+        "status",
+        "--short",
+        "--branch"
+      ],
+      "exit": 128,
+      "stdout": "",
+      "stderr": "fatal: not a git repository (or any parent up to mount point /mnt)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n"
+    },
+    {
+      "command": [
+        "git",
+        "-C",
+        "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/UniXNU-vermeer",
+        "status",
+        "--short",
+        "--branch"
+      ],
+      "exit": 128,
+      "stdout": "",
+      "stderr": "fatal: not a git repository (or any parent up to mount point /mnt)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n"
+    },
+    {
+      "command": [
+        "git",
+        "-C",
+        "/mnt/d/DeepSeek Harness/XUNiosk70/ios26/uefi-vermeer",
+        "status",
+        "--short",
+        "--branch"
+      ],
+      "exit": 128,
+      "stdout": "",
+      "stderr": "fatal: not a git repository (or any parent up to mount point /mnt)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n"
+    },
+    {
+      "command": [
+        "git",
+        "-C",
+        "/mnt/d/DeepSeek Harness/XUNiosk70/work",
+        "status",
+        "--short",
+        "--branch"
+      ],
+      "exit": 128,
+      "stdout": "",
+      "stderr": "fatal: not a git repository (or any parent up to mount point /mnt)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n"
+    }
+  ],
+  "kernel_diffs_from_V87": {
+    "V96": {
+      "byte_count": 5,
+      "length_delta": 0,
+      "ranges": [
+        [
+          "0x52d59c",
+          "0x52d59f",
+          "001018",
+          "1f2003"
+        ],
+        [
+          "0x52d5a0",
+          "0x52d5a2",
+          "9f07",
+          "0000"
+        ]
+      ]
+    },
+    "V97": {
+      "byte_count": 2,
+      "length_delta": 0,
+      "ranges": [
+        [
+          "0x52d5a0",
+          "0x52d5a2",
+          "9f07",
+          "0000"
+        ]
+      ]
+    },
+    "V98": {
+      "byte_count": 3,
+      "length_delta": 0,
+      "ranges": [
+        [
+          "0x52d601",
+          "0x52d604",
+          "b0710b",
+          "d8b805"
+        ]
+      ]
+    }
+  },
+  "firmware_equal_V87": {
+    "V87": true,
+    "V96": true,
+    "V97": true,
+    "V98": true
+  },
+  "fat_file_diffs_from_V87": {
+    "V96": {
+      "EFI/UniXNU/Payloads/kernel.macho": [
+        "f6e9ecba9f7dd991fed0cdca4d1f8e86b6428fcc1159c1d8adb0341a11af604c",
+        "bc15b1ca31b0c010a0b4c4778fc965535a04599496fc90b773d04b3ea66ba027"
+      ]
+    },
+    "V97": {
+      "EFI/UniXNU/Payloads/kernel.macho": [
+        "f6e9ecba9f7dd991fed0cdca4d1f8e86b6428fcc1159c1d8adb0341a11af604c",
+        "d3423161411f67c025f5f2fa72e5e08e75ceb00587d4c532c5333963582ba984"
+      ]
+    },
+    "V98": {
+      "EFI/UniXNU/Payloads/kernel.macho": [
+        "f6e9ecba9f7dd991fed0cdca4d1f8e86b6428fcc1159c1d8adb0341a11af604c",
+        "911449c5641ac1259d35c31ec5a385bd81e449be872d2d6ff0dadd6ceb97813b"
+      ]
+    }
+  }
+}

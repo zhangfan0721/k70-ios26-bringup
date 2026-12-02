@@ -1,0 +1,27 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V99-on-5s.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007531488 <__start>:
+fffffff0075315c0: d2a00600     	mov	x0, #0x300000   ; =3145728
+fffffff0075315c4: d53be004     	mrs	x4, CNTFRQ_EL0
+fffffff0075315c8: b4000204     	cbz	x4, 0xfffffff007531608 <__start+0x180>
+fffffff0075315cc: d28000a2     	mov	x2, #0x5        ; =5
+fffffff0075315d0: 9b027c82     	mul	x2, x4, x2
+fffffff0075315d4: d5033fdf     	isb
+fffffff0075315d8: d53be023     	mrs	x3, CNTPCT_EL0
+fffffff0075315dc: d5033fdf     	isb
+fffffff0075315e0: d53be021     	mrs	x1, CNTPCT_EL0
+fffffff0075315e4: cb030021     	sub	x1, x1, x3
+fffffff0075315e8: eb02003f     	cmp	x1, x2
+fffffff0075315ec: 54ffff83     	b.lo	0xfffffff0075315dc <__start+0x154>
+fffffff0075315f0: 52800120     	mov	w0, #0x9        ; =9
+fffffff0075315f4: 72b08000     	movk	w0, #0x8400, lsl #16
+fffffff0075315f8: aa1f03e1     	mov	x1, xzr
+fffffff0075315fc: aa1f03e2     	mov	x2, xzr
+fffffff007531600: aa1f03e3     	mov	x3, xzr
+fffffff007531604: d4000003     	smc	#0
+fffffff007531608: d503205f     	wfe
+fffffff00753160c: 17ffffff     	b	0xfffffff007531608 <__start+0x180>
+		...

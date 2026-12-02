@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Independent offline gates, including mtools readback and CRLF regression cases."""
+import contextlib,io,importlib.util,json,struct,subprocess,tempfile,unittest
+from unittest import mock
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'evidence/mmu-local-20261202'
+def load(name,file):
+    s=importlib.util.spec_from_file_location(name,ROOT/'scripts'/file);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+b=load('builder','prepare-mmu-controls.py');r=load('runner','boot-mmu-control.py')
+class Gates(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.man=json.loads((OUT/'controls/manifest.json').read_text());cls.base=(ROOT/'boot-V87.img').read_bytes()
+        pg=struct.unpack_from('<I',cls.base,36)[0];ks=struct.unpack_from('<I',cls.base,8)[0]
+        cls.ro=pg+((ks+pg-1)//pg)*pg;cls.rs=struct.unpack_from('<I',cls.base,16)[0]
+        cls.fat=b.Fat32(cls.base[cls.ro:cls.ro+cls.rs]);cls.k=cls.fat.read('EFI/UniXNU/Payloads/kernel.macho')
+    def test_crlf_exact_device(self):
+        self.assertEqual(r.device_rows(b'List of devices attached\r\n1f35b0a7\tdevice\r\n'),{'1f35b0a7':'device'})
+        self.assertEqual(r.device_rows(b'1f35b0a7 device product:vermeer model:23113RKC6C\r\n')['1f35b0a7'],'device')
+    def test_no_substring_false_positive(self):
+        d=r.device_rows(b'List of devices attached\r\nWRONG_SERIAL device\r\n1f35b0a7 offline\r\n')
+        self.assertNotEqual(d.get('1f35b0a7'),'device')
+        self.assertEqual(r.device_rows(b'1f35b0a7 unauthorized\r\n')['1f35b0a7'],'unauthorized')
+        self.assertNotIn('1f35b0a7',r.device_rows(b'prefix1f35b0a7 device\r\n'))
+    def test_branch_alignment_and_range(self):
+        self.assertEqual(b.branch(b.RETURN,b.ISB),0x1400079f)
+        for src,dst in [(0,3),(0,1<<27)]:
+            with self.assertRaises(AssertionError):b.branch(src,dst)
+    def test_fat_equal_size_guard(self):
+        with self.assertRaises(AssertionError):self.fat.replace_same_size('EFI/UniXNU/Payloads/kernel.macho',b'bad')
+    def test_boot_ids(self):
+        ids={}
+        for n,file in [('V87','boot-V87.img'),('V96','boot-V96-halt.img'),('V97','boot-V97-mmuon-halt.img'),('V98','boot-V98-5s.img')]:
+            image=(ROOT/file).read_bytes();ids[n]={'stored':image[576:608].hex(),'computed':b.boot_id(image).hex(),'valid':image[576:608]==b.boot_id(image)}
+        (OUT/'historical-header-ids.json').write_text(json.dumps(ids,indent=2))
+        self.assertTrue(ids['V87']['valid'])
+        for v in self.man['variants']:
+            image=(ROOT/v['image']).read_bytes();self.assertEqual(image[576:608],b.boot_id(image))
+    def test_independent_mtools_all_files(self):
+        path='EFI/UniXNU/Payloads/kernel.macho';records={}
+        with tempfile.TemporaryDirectory() as t:
+            temp=Path(t);basefat=temp/'base.fat';basefat.write_bytes(self.base[self.ro:self.ro+self.rs])
+            old=temp/'baseline';old.mkdir();subprocess.run(['mcopy','-s','-i',str(basefat),'::*',str(old)],check=True)
+            basefiles={str(p.relative_to(old)):b.sha(p.read_bytes()) for p in old.rglob('*') if p.is_file()}
+            for v in self.man['variants']:
+                image=(ROOT/v['image']).read_bytes();fat=temp/'test.fat';fat.write_bytes(image[self.ro:self.ro+self.rs]);tree=temp/v['name'];tree.mkdir()
+                subprocess.run(['mcopy','-s','-i',str(fat),'::*',str(tree)],check=True)
+                files={str(p.relative_to(tree)):b.sha(p.read_bytes()) for p in tree.rglob('*') if p.is_file()}
+                self.assertEqual(files.keys(),basefiles.keys())
+                changed=[p for p in files if files[p]!=basefiles[p]];self.assertEqual(changed,[path])
+                self.assertEqual(files[path],v['kernel_sha256']);self.assertEqual((tree/path).read_bytes(),(ROOT/v['image']).with_suffix('.macho').read_bytes())
+                records[v['name']]={'all_other_files_unchanged':True,'kernel_readback':files[path]}
+        (OUT/'independent-fat-readback.json').write_text(json.dumps(records,indent=2))
+    def test_native_path_and_assembly(self):
+        for v in self.man['variants']:
+            k=(ROOT/v['image']).with_suffix('.macho').read_bytes()
+            self.assertEqual(b.word(k,b.ISB),0xd5033fdf);self.assertEqual(b.word(k,b.RETURN),b.branch(b.RETURN,b.ISB))
+            self.assertEqual(b.word(k,b.MSR),0xd5181000 if v['mode']=='on' else 0xd503201f)
+            text=(OUT/'controls'/(v['name']+'-disassembly.txt')).read_text()
+            for token in ['CNTFRQ_EL0','CNTPCT_EL0','smc','wfe']:self.assertIn(token,text)
+            for token in ['ldr\t','str\t','[sp','blr','hvc']:self.assertNotIn(token,text)
+            self.assertEqual(b.word(k,b.CAVE+12),0xd2800002|(v['delay_seconds']<<5))
+    def test_pairs_only_one_variable(self):
+        for s in (5,15):
+            a=(OUT/f'controls/V99-off-{s}s.macho').read_bytes();c=(OUT/f'controls/V99-on-{s}s.macho').read_bytes()
+            diffs={i for i,(x,y) in enumerate(zip(a,c)) if x!=y}
+            self.assertTrue(diffs<=set(range(b.off(b.MSR),b.off(b.MSR)+4)))
+        for mode in ('on','off'):
+            a=(OUT/f'controls/V99-{mode}-5s.macho').read_bytes();c=(OUT/f'controls/V99-{mode}-15s.macho').read_bytes()
+            self.assertEqual([i for i,(x,y) in enumerate(zip(a,c)) if x!=y],[b.off(b.CAVE)+12,b.off(b.CAVE)+13])
+    def test_plan_default_never_calls_device(self):
+        p=subprocess.run(['python3',str(ROOT/'scripts/boot-mmu-control.py'),'V99-off-5s','--adb','/nonexistent/adb','--fastboot','/nonexistent/fastboot'],capture_output=True,text=True)
+        self.assertEqual(p.returncode,0,p.stderr);self.assertEqual(json.loads(p.stdout)['mode'],'OFFLINE PLAN ONLY')
+    def test_execute_mock_crlf_and_timing_events(self):
+        v=self.man['variants'][0];image=ROOT/v['image'];calls=[];queries=0
+        def fake_run(cmd,**kwargs):
+            nonlocal queries
+            calls.append(cmd)
+            if cmd[0]=='FAKE_ADB':
+                if 'devices' in cmd:
+                    queries+=1
+                    out=b'List of devices attached\r\n'+(b'1f35b0a7\tdevice\r\n' if queries>=3 else b'')
+                else:out=b'4.00 0.00\r\nfixture-boot-id\r\n'
+            else:out=b'product: vermeer\r\n' if 'product' in cmd else b'current-slot: a\r\n'
+            return subprocess.CompletedProcess(cmd,0,out,b'')
+        process=mock.Mock();process.poll.return_value=0;process.communicate.return_value=(b'OKAY\r\n',b'');process.returncode=0
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(r,'ROOT',Path(t)), mock.patch.object(r,'checked_variant',return_value=(v,image)), mock.patch.object(r.subprocess,'run',side_effect=fake_run), mock.patch.object(r.subprocess,'Popen',return_value=process) as popen, mock.patch.object(r.time,'sleep'), mock.patch('sys.argv',['boot-mmu-control.py',v['name'],'--manifest',str(OUT/'controls/manifest.json'),'--adb','FAKE_ADB','--fastboot','FAKE_FASTBOOT','--execute']), contextlib.redirect_stdout(io.StringIO()):
+            r.main();log=next(Path(t).rglob('*.jsonl'));events=[json.loads(l) for l in log.read_text().splitlines()]
+            self.assertIn('first_adb_online',[e['event'] for e in events]);self.assertIn('android_kernel_start_estimate',[e['event'] for e in events])
+            popen.assert_called_once();self.assertEqual(popen.call_args.args[0][3],'boot')
+            self.assertFalse(any(set(c)&{'flash','erase','set_active','reboot','push'} for c in calls))
+    def test_execute_aborts_if_android_still_online(self):
+        v=self.man['variants'][0]
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(r,'ROOT',Path(t)), mock.patch.object(r,'checked_variant',return_value=(v,ROOT/v['image'])), mock.patch.object(r.subprocess,'run',return_value=subprocess.CompletedProcess([],0,b'1f35b0a7\tdevice\r\n',b'')), mock.patch.object(r.subprocess,'Popen') as popen, mock.patch('sys.argv',['boot-mmu-control.py',v['name'],'--manifest',str(OUT/'controls/manifest.json'),'--execute']), contextlib.redirect_stdout(io.StringIO()):
+            r.main();popen.assert_not_called()
+    def test_originals_unchanged(self):
+        self.assertEqual(b.sha(self.base),b.BASE_SHA);self.assertEqual(b.sha(self.k),b.KERNEL_SHA)
+        audit=json.loads((OUT/'audit.json').read_text())
+        for rel,meta in audit['scripts'].items():self.assertEqual(b.sha((ROOT/rel).read_bytes()),meta['sha256'])
+if __name__=='__main__':
+    suite=unittest.defaultTestLoader.loadTestsFromTestCase(Gates)
+    with (OUT/'offline-tests.txt').open('w') as stream:
+        result=unittest.TextTestRunner(stream=stream,verbosity=2).run(suite)
+    summary={'tests':result.testsRun,'failures':len(result.failures),'errors':len(result.errors),'passed':result.wasSuccessful()}
+    (OUT/'offline-tests.json').write_text(json.dumps(summary,indent=2));print(json.dumps(summary));raise SystemExit(0 if result.wasSuccessful() else 1)

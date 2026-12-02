@@ -1,0 +1,56 @@
+{
+  "adt_sha256": "837d41a050c9aa24db2e6172cd92ec7489db88038dddb90e7e2dd52d0a949741",
+  "bytes": 14088,
+  "nodes": {
+    "/device-tree": {
+      "name": {
+        "hex": "6465766963652d7472656500",
+        "text": "device-tree"
+      },
+      "compatible": {
+        "hex": "5635374150007869616f6d692c7665726d6565720071636f6d2c736d3835353000",
+        "text": "V57AP\u0000xiaomi,vermeer\u0000qcom,sm8550"
+      }
+    },
+    "/device-tree/chosen": {
+      "name": {
+        "hex": "63686f73656e00",
+        "text": "chosen"
+      },
+      "dram-base": {
+        "hex": "0000008000000000",
+        "little_endian_integer": "0x80000000"
+      },
+      "dram-size": {
+        "hex": "0000008000000000",
+        "little_endian_integer": "0x80000000"
+      },
+      "darwinboot-memory-size": {
+        "hex": "0000001000000000",
+        "little_endian_integer": "0x10000000"
+      }
+    },
+    "/device-tree/chosen/memory-map": {
+      "name": {
+        "hex": "6d656d6f72792d6d617000",
+        "text": "memory-map"
+      }
+    },
+    "/device-tree/psci": {
+      "name": {
+        "hex": "7073636900",
+        "text": "psci"
+      },
+      "compatible": {
+        "hex": "61726d2c707363692d312e3000",
+        "text": "arm,psci-1.0"
+      },
+      "method": {
+        "hex": "736d6300",
+        "little_endian_integer": "0x636d73",
+        "text": "smc"
+      }
+    }
+  },
+  "warning": "Payload ADT before DarwinBoot fixups, not runtime boot_args or page-table proof."
+}

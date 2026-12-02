@@ -118,17 +118,17 @@ jobs:
           echo "$DIGEST" > /tmp/kernel.sha256
           ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/"
 
-      - name: Install the V62 staging-free probe (0x...532b8 to 0x...53354)
+      - name: Install the V63 probe after the TTBR1 write
         run: |
           set -euo pipefail
-          PATCH="$GITHUB_WORKSPACE/patches/patch-v62-kernel.py"
+          PATCH="$GITHUB_WORKSPACE/patches/patch-v63-kernel.py"
           test -f "$PATCH"
           # The kernel lands under UniXNU/out after the download step; find kernel.macho.
           KM=$(find . -name kernel.macho -path "*kernel*" 2>/dev/null | head -1)
           test -n "$KM" || { echo "kernel.macho not found"; find . -name "kernel.macho" 2>/dev/null | head; exit 1; }
           echo "kernel: $KM"
           python3 "$PATCH" "$KM"
-          echo "  V62 probe installed"
+          echo "  V63 probe installed"
 
       - name: Download the 23G90 owner policies
         if: inputs.steps == 'payload'
@@ -523,7 +523,7 @@ jobs:
             echo "  kernel unchanged (the V27 marker step did not run?)"
           else
             echo "  kernel patched by the V27 marker step"
-            python3 "$GITHUB_WORKSPACE/patches/verify-v62-kernel-only.py" "$KERNEL_ABS"
+            python3 "$GITHUB_WORKSPACE/patches/verify-v63-kernel-only.py" "$KERNEL_ABS"
           fi
           ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
               --uefi ../uefi-vermeer \
@@ -582,8 +582,8 @@ jobs:
           test -f "$VERIFY" && test -f "$REPORT" && test -f "$IMG"
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
-          # V62 uses a staging-free painter at 0x...532b8 to avoid touching memory.
-          python3 "$GITHUB_WORKSPACE/patches/verify-v62-kernel.py" "$IMG" "$REPORT"
+          # V63 derives from V60 and moves the green stop probe to 0x...532c8.
+          python3 "$GITHUB_WORKSPACE/patches/verify-v63-kernel.py" "$IMG" "$REPORT"
 
       - name: Upload the firmware and any payload
         if: always()

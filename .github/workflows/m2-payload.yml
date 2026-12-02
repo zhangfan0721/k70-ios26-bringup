@@ -173,7 +173,11 @@ jobs:
           # msr SCTLR_EL1 and stops. Stage 3 answers whether the MMU enable completes: it
           # waits 10 s and issues PSCI SYSTEM_RESET. A reboot ~10 s later means the CPU got
           # past the SCTLR write; the frame buffer is unmapped by then, so time is the signal.
-          python3 patches/patch-xnu-entry-probe.py "$KM" --panic-screen --reset-delay 10
+          # Stage 3 costs 0x60 bytes, which pushes the panic screen past PANIC_CAVE_END
+          # (0xa37 at 0x...531620 ends at 0x...532057, past the 0x...532000 vector base).
+          # One diagnostic per run: this one answers whether the MMU enable completes,
+          # so drop --panic-screen. It worked in V85 and can come back later.
+          python3 patches/patch-xnu-entry-probe.py "$KM" --reset-delay 10
           AFTER=$(shasum -a 256 "$KM" | cut -d" " -f1)
           test "$BEFORE" != "$AFTER" || { echo "probe did not change the kernel"; exit 1; }
           echo "  sha256 $BEFORE -> $AFTER"

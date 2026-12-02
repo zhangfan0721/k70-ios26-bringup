@@ -1,0 +1,16 @@
+{
+  "evidence/mmu-local-20261202/trials/20261202T235955-V100-after-arm-vm-init.jsonl": {
+    "reason": "user_pause",
+    "boot_command_accepted": true,
+    "boot_send_wall": "2026-12-02T23:59:56.103810+08:00",
+    "last_observation_wall": "2026-12-03T00:00:01.469951+08:00",
+    "outcome": "Observation interrupted after fastboot Sending/Booting OKAY; no complete return or display outcome captured. The boot itself had already been sent before pause.",
+    "judgment": "INCOMPLETE_NOT_A_FAILURE_OR_SUCCESS"
+  },
+  "evidence/mmu-local-20261202/trials/20261202T235938-V100-after-arm-vm-init-cycle.jsonl": {
+    "reason": "user_pause",
+    "boot_command_accepted": true,
+    "outcome": "Parent cycle log interrupted while collector was observing. Resume USB check later found Android; no reset time or cause is inferred for this old trial.",
+    "judgment": "INCOMPLETE_NOT_A_FAILURE_OR_SUCCESS"
+  }
+}

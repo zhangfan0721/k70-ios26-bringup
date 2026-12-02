@@ -55,6 +55,31 @@
       "raw_timestamp_math_verified": true,
       "query_roundtrip_s": 0.067065634,
       "screen_evidence": "reviewed video: blue and magenta bands, then dark display, then Redmi boot logo"
+    },
+    {
+      "variant": "V100-after-arm-vm-init",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261202T235955-V100-after-arm-vm-init.jsonl",
+      "trial_sha256": "f7f5a45fc8d737db86ab948d5a45b654dcce34dfee6345dc24dd0a28939274b7",
+      "image_sha256": "4c027c6fdd9818585c6f4ff55d46dff93218799ea7e8b7077fbcd2be0552e65d",
+      "fastboot_boot_okay": true,
+      "observation_interrupted": true,
+      "boot_id_changed": null,
+      "raw_timestamp_math_verified": null,
+      "judgment": "INCOMPLETE_NOT_A_FAILURE_OR_SUCCESS"
+    },
+    {
+      "variant": "V100-after-arm-vm-init",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T005929-V100-after-arm-vm-init.jsonl",
+      "trial_sha256": "2ea2bfd2fb6cb9864907c90302721ddcd4410ed33542bfcd42309730ee0a171a",
+      "cycle_log": "evidence/mmu-local-20261202/trials/20261203T005915-V100-after-arm-vm-init-cycle.jsonl",
+      "cycle_sha256": "82793a256192f3c635f1cfa6dbf0e19511640725ab16af9197ce8a3861363759",
+      "image_sha256": "4c027c6fdd9818585c6f4ff55d46dff93218799ea7e8b7077fbcd2be0552e65d",
+      "boot_id_changed": true,
+      "slot_before_after": "a",
+      "fastboot_boot_okay": true,
+      "raw_timestamp_math_verified": true,
+      "query_roundtrip_s": 0.060861303,
+      "screen_evidence": "reviewed video: UniXNU menu handoff, no sustained blue/magenta bands observed, then dark display and Redmi"
     }
   ],
   "all_checks_passed": true,

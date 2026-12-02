@@ -31,7 +31,7 @@ def host_path(p):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s','V100-after-arm-vm-init'])
+    ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s','V100-after-arm-vm-init','V101-before-arm-vm-init'])
     ap.add_argument('--manifest',type=Path)
     ap.add_argument('--execute',action='store_true',help='boot exactly once; device must already be in fastboot')
     ap.add_argument('--adb',default='D:/Desktop/adb-fastboot/adb.exe' if os.name=='nt' else '/mnt/d/Desktop/adb-fastboot/adb.exe')
@@ -39,7 +39,7 @@ def main():
     ap.add_argument('--window',type=int,default=90)
     args=ap.parse_args();assert 30<=args.window<=180
     if args.manifest is None:
-        filename='native-checkpoint-manifest.json' if args.variant=='V100-after-arm-vm-init' else 'manifest.json'
+        filename={'V100-after-arm-vm-init':'native-checkpoint-manifest.json','V101-before-arm-vm-init':'before-vm-init-manifest.json'}.get(args.variant,'manifest.json')
         args.manifest=ROOT/'evidence/mmu-local-20261202/controls'/filename
     v,img=checked_variant(args.manifest,args.variant)
     cmds=[[args.fastboot,'-s',SERIAL,'getvar','product'],[args.fastboot,'-s',SERIAL,'getvar','current-slot'],[args.fastboot,'-s',SERIAL,'boot',host_path(img)]]

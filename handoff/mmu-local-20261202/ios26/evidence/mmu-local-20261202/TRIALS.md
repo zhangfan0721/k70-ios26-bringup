@@ -27,12 +27,20 @@ on-5s 镜像 SHA256 `5051ede44fc3602cf953b34aa16d0b1b4d8967bd2d9624b510eecdd8994
 
 后续按用户要求不再安排多档延迟复测。两段录像均已判读，原 off 正对照未充分验收的边界保留，不把用户调整实验顺序当作证据补齐。
 
-## 下一原生内核检查点已打包（未上机）
+## V100 离线打包记录（12-02 23:53 当时未上机）
 
 V100-after-arm-vm-init 恢复 `0xfffffff007533438` 的原生 `mov x0,#0x300000`，使内核继续经过 CPACR/返回路径进入 `_arm_init`；从符号和真实 BL 解出 `_arm_vm_init` 调用点 `0xfffffff007c04a2c`、callee `0xfffffff007527b64`。只把该 BL 转到已有 cave，cave 第一条 BL 重放原 callee，callee 返回后才进入同一个 5 秒计时器。调用前参数与 SP 保持不变，不新增向量或 framebuffer 访问。
 
 新 boot SHA256 `4c027c6fdd9818585c6f4ff55d46dff93218799ea7e8b7077fbcd2be0552e65d`，kernel SHA256 `3f492ffa182bda8a747f311fe9abcb8a1c9f2bc84f84fedb1f16f7767efab249`。84 字节 cave、三处差分白名单、原生 ISB/入口不变、v0 ID、独立 mtools 全文件回读均通过；采集器 12 项回归及 V100 默认离线预览通过。清单见 [native-checkpoint manifest](<controls/native-checkpoint-manifest.json>)。截至该记录 V100 未启动。
 
 这一轮问的是是否通过真实 `_arm_vm_init` 返回，不是再次测试延迟档位。阴性结果仍不等于精确 fault 定位。
+
+## 12-03 恢复记录与 V101 准备
+
+首次 V100 在 12-02 23:59 已实际 boot OKAY，用户暂停只中断观测；以 [中断旁注](<interrupted-trials.json>) 保留，不计成功/失败。12-03 00:55 用户要求继续后检查无遗留项目采集进程；ADB 服务就绪后再次执行 V100。
+
+恢复后 00:59:29 的同一 V100 boot OKAY，ADB 首见 38.257 秒，uptime 推算 kernel start 20.378 秒，boot ID 更新且 slot 前后 a。视频 SHA256 `e0ce24e14d2d4dec9fd88c666ca430197063edae28873d12d185ce6a1ec8de42`：5.483 秒仍见菜单，6 秒扫描纹理、6.483 秒暗、15 秒 Redmi；1007 帧没有检出持续蓝/品红带，未取得真实 arm_vm_init 返回证据。详见 [录像复核](<VIDEO-REVIEW.md>)。
+
+下一步 V101-before-arm-vm-init，boot SHA256 `744e77c2b752e2506727bb8016f91fdacee091730595315ea134391fd5b78042`，kernel SHA256 `089894361dc4127ed6da4fd1552037f8a3458763c02aa78a8587651651770311`。相对 V100 仅将 cave 首条 BL callee 改 NOP，一个指令字、4 字节，其他执行路径/5 秒计时/入口探针不变。离线差分、ID、独立内核回读、12 项回归与 dry-run 通过；截至 01:10 未上机。[V101 清单](<controls/before-vm-init-manifest.json>)。
 
 完整机器摘要与日志哈希：[trial-summary](<trial-summary.json>)。原始日志保留在本目录 trials 子目录；不以推算值冒充屏幕现象。

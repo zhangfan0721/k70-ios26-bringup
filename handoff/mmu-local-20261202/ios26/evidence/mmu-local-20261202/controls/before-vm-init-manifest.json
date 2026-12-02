@@ -1,0 +1,27 @@
+{
+  "variants": [
+    {
+      "name": "V101-before-arm-vm-init",
+      "mode": "before-native-call",
+      "delay_seconds": 5,
+      "image": "evidence/mmu-local-20261202/controls/V101-before-arm-vm-init.img",
+      "sha256": "744e77c2b752e2506727bb8016f91fdacee091730595315ea134391fd5b78042",
+      "bytes": 68845568,
+      "kernel_sha256": "089894361dc4127ed6da4fd1552037f8a3458763c02aa78a8587651651770311",
+      "baseline_v100_boot_sha256": "4c027c6fdd9818585c6f4ff55d46dff93218799ea7e8b7077fbcd2be0552e65d",
+      "kernel_diff_bytes_from_v100": 4,
+      "sole_instruction_change": {
+        "va": "0xfffffff0075315c0",
+        "from": "BL _arm_vm_init",
+        "to": "NOP"
+      },
+      "checkpoint": "arm_vm_init call site reached; original callee intentionally NOT executed before terminal timer",
+      "native_isb": "0xfffffff00753341c",
+      "native_after_mmu_restored": true,
+      "independent_kernel_readback": true,
+      "header_id_correct": true
+    }
+  ],
+  "device_execution": "NOT RUN",
+  "limits": "Positive reset alone does not establish callee completion; compare actual screen/checkpoint evidence. This probe terminates BEFORE arm_vm_init."
+}

@@ -140,11 +140,15 @@ def kernel_symbols(kernel):
     header also splits into three whitespace-separated fields, so a line counts as a
     symbol only when its first field is all hex digits.
     """
-    # llvm-nm first, then the plain nm, then the Homebrew path the upstream macOS job
-    # hardcodes. On the Linux runner only /usr/bin/llvm-nm and /usr/bin/nm exist; the
-    # Homebrew fallback raised FileNotFoundError and killed the step (RUN 46843825791).
-    nm = (shutil.which('llvm-nm') or shutil.which('nm')
-          or '/opt/homebrew/opt/llvm/bin/llvm-nm')
+    # GNU nm does not understand Mach-O ("file format not recognized", exit 1, empty
+    # stdout), so never fall back to it. Only llvm-nm can list a kernel collection.
+    # The Ubuntu runner puts it at /usr/bin/llvm-nm but also ships versioned names, and
+    # the upstream macOS job hardcodes a Homebrew path.
+    candidates = ['llvm-nm', 'llvm-nm-19', 'llvm-nm-18', 'llvm-nm-17', 'llvm-nm-16',
+                  '/usr/bin/llvm-nm', '/opt/homebrew/opt/llvm/bin/llvm-nm']
+    nm = next((c for c in candidates if shutil.which(c) or os.path.exists(c)), None)
+    if nm is None:
+        raise SystemExit('llvm-nm not found; a Mach-O kernel needs LLVM, not GNU nm')
     table = {}
     for line in subprocess.run([nm, '-n', kernel], capture_output=True, text=True, check=True).stdout.splitlines():
         parts = line.split()

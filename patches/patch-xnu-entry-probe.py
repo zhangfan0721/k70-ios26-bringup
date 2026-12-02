@@ -75,19 +75,19 @@ SOURCES = {
     # If this shows the expected delay, the timer and PSCI call work and the failure
     # is tied to the MMU switch itself.
     # Stage 2 with a post-write marker (PROVE_MMS). The magenta bar is painted BEFORE
-    # the SCTLR write, so it cannot prove the write ran. CAVE_SIZE is 0x60 = 96 bytes;
-    # PAINT alone takes 60, and msr + b take 8, leaving exactly 7 instructions. So
-    # instead of a second PAINT this just recomputes band 3 and stores one doubleword
-    # there, reusing w6 (still magenta from PAINT) as the colour.
+    # the SCTLR write, so neither V87 nor V88 proved the write ran. CAVE_SIZE is 0x60
+    # and PAINT already takes 60 bytes, leaving 28 (7 instructions).
+    #
+    # PAINT leaves x1 exactly at the end of band 2, i.e. the first byte of band 3, so
+    # the marker only has to write there -- no address maths needed. Three instructions:
+    # build green in w6 and store one doubleword. Green is unmistakable next to the
+    # magenta band above it, unlike a second magenta band which would just look wider.
     2: ".text\n.global _start\n_start:\n" + PAINT.format(args='x20', band=2, lo='0x00FF', hi='0xFFFF')
        + ("  msr SCTLR_EL1, x0\n"
-          "  ldr x1, [x20, #0x28]\n"
-          "  ldr x2, [x20, #0x38]\n"
-          "  ldr x3, [x20, #0x48]\n"
-          "  mul x2, x2, x3\n"
-          "  lsr x2, x2, #4\n"
-          "  add x1, x1, x2, lsl #1\n"
-          "  stp w6, w6, [x1]\n"
+          "  movz w6, #0xFF00\n"
+          "  movk w6, #0xFF00, lsl #16\n"   # green
+          "  stp w6, w6, [x1]\n"            # x1 = band 3 start, left there by PAINT
+          "  dsb sy\n"
           if os.environ.get("PROVE_MMS")
           else ("  nop\n" if os.environ.get("NOP_MMS") else "  msr SCTLR_EL1, x0\n"))
        + "  b target\n",

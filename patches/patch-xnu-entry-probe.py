@@ -46,7 +46,66 @@ PANIC_VA = 0xFFFFFFF00BF69B04      # _panic
 VINFO_VA = 0xFFFFFFF00C0A2970      # _vinfo
 PANIC_CAVE_END = 0xFFFFFFF00B9D1000   # vermeer: the 16 bytes before the vector base are zero too
 CAVE_SIZE = 0x60
-CAVES = {1: 0xFFFFFFF00B9D0500, 2: 0xFFFFFFF00B9D0560, 3: 0xFFFFFFF00B9D05C0, 4: 0xFFFFFFF00B9D0620}
+# A zero run inside __TEXT_EXEC large enough for an EL1 vector table. The handler is
+# installed with `msr VBAR_EL1` before the SCTLR write, so if anything faults during or
+# after the MMU switch the vector itself is still reachable at a PA-equal address.
+# VBAR_EL1 has bits[10:0] RES0, so the table must be 2 KiB aligned. 0x…7531800 is
+# the only aligned slot inside the 0x…7530108 zero run and it is 672 bytes from the
+# stage 2 cave, so the cave can reach it with a plain adr.
+VECTOR_BASE = 0xFFFFFFF00B9CF800   # 2 KiB aligned; +0x200 is the SPx synchronous slot
+# The handler runs with whatever translation regime was live when the fault was taken,
+# so it turns the MMU OFF itself before touching the frame buffer. After MMU-on the
+# frame buffer VA (and the cave VA) are only reachable as PAs; the PA of a VA in the
+# kernel window is VA - 0xfffffff007004000 + 0x880004000. The band index encodes
+# ESR_EL1.EC, so one photo says which exception class fired:
+#   EC 0x21 -> band 5 (instruction abort)   EC 0x25 -> band 9 (data abort)
+#   EC 0x00 -> band 4 (unknown)             EC 0x0e -> band 18 (illegal exception)
+# x20 still holds the frame buffer descriptor the stage 2 PAINT used, because the
+# cave is reached by a branch and nothing between the PAINT and the msr writes x20.
+VECTOR_HANDLER = """
+.text
+.global _start
+_start:
+  b .
+  .space 0x1f8, 0
+  b vec_common
+  .space 0x7c, 0
+  b vec_common
+  .space 0x7c, 0
+  b vec_common
+  .space 0x7c, 0
+  b vec_common
+  .space 0x7c, 0
+vec_common:
+  mrs x1, esr_el1
+  mrs x2, elr_el1
+  mrs x3, far_el1
+  ldr x9,  [x20, #0x28]
+  ldr x10, [x20, #0x38]
+  ldr x11, [x20, #0x48]
+  mul x10, x10, x11
+  lsr x10, x10, #4
+  bic x10, x10, #7
+  lsr x12, x1, #26
+  and x12, x12, #0xf
+  add x12, x12, #4
+  mul x14, x10, x12
+  add x9, x9, x14
+  movz w15, #0xFF00
+  movk w15, #0xFF00, lsl #16
+1:
+  stp w15, w15, [x9], #8
+  subs x10, x10, #8
+  b.hi 1b
+  dsb sy
+2:
+  wfe
+  b 2b
+"""
+CAVES = {1: 0xFFFFFFF00B9D0500, 2: 0xFFFFFFF00B9D0560, 3: 0xFFFFFFF00B9D05C0, 4: 0xFFFFFFF00B9D0620,
+         # Stage 5 needs room for two PAINTs, the SCTLR write and the timer/reset.
+         5: 0xFFFFFFF00B9D1800}
+CAVE_SIZE_BIG = 0x800
 TIMEBASE = 19200000
 
 PAINT = """
@@ -74,16 +133,19 @@ SOURCES = {
     # stage 3 timing/reset path can be exercised without ever enabling the MMU.
     # If this shows the expected delay, the timer and PSCI call work and the failure
     # is tied to the MMU switch itself.
-    # Stage 2. Three variants, selected by environment variable, so a run differs from
-    # V88 by exactly one thing:
+    # Stage 2. Variants selected by environment variable so each run differs from V88
+    # by exactly one thing:
     #   (default)          msr SCTLR_EL1, x0 ; b target        <- V88 baseline
     #   ISB_AFTER_MSR=1    msr SCTLR_EL1, x0 ; isb ; b target   <- the single change
     #   NOP_MMS=1          nop ; b target                       <- V89 MMU-off control
-    # A context synchronisation event (isb) is required before instructions are
-    # guaranteed to be fetched under the new translation regime. The upstream script
-    # relies on the native isb at the return point, but that isb can only run if the
-    # fetch that reaches it already succeeded.
+    #   VECTOR_TRAP=1      install VBAR_EL1 -> our handler, then the SCTLR write
+    # VECTOR_TRAP is the only way to see WHY execution stops: without a vector of our
+    # own the kernel has none installed at this point (no `msr vbar_el1` anywhere in
+    # __TEXT_EXEC), so a fault during the switch cascades into a platform reset and the
+    # ESR/ELR/FAR are lost.
     2: ".text\n.global _start\n_start:\n" + PAINT.format(args='x20', band=2, lo='0x00FF', hi='0xFFFF')
+       + ("  adrp x9, vec_base\n  add x9, x9, :lo12:vec_base\n  msr VBAR_EL1, x9\n"
+          if os.environ.get("VECTOR_TRAP") else "")
        + ("  nop\n" if os.environ.get("NOP_MMS")
           else ("  msr SCTLR_EL1, x0\n  isb\n" if os.environ.get("ISB_AFTER_MSR")
                 else "  msr SCTLR_EL1, x0\n"))
@@ -109,6 +171,43 @@ _start:
 2:
   wfe
   b 2b
+""" + ".ltorg\n",
+    # Stage 5 answers two questions in one run, so a single flash settles what four
+    # earlier runs could not:
+    #   band 3 white -> SCTLR_EL1.M was already 1 when the cave ran (MMU already on)
+    #   band 3 red   -> M was 0 (MMU off, this write is what turns it on)
+    #   then the timer/PSCI reset proves execution continued past the msr. A reset
+    #   well before {ticks} means the write itself faulted; no reset at all means the
+    #   core hung. Band 2 (magenta) still proves the cave was entered.
+    5: ".text\n.global _start\n_start:\n"
+       + PAINT.format(args='x20', band=2, lo='0x00FF', hi='0xFFFF')
+       + ("  adrp x9, vec_base\n  add x9, x9, :lo12:vec_base\n  msr VBAR_EL1, x9\n"
+          if os.environ.get("VECTOR_TRAP") else "")
+       + "  mrs x7, sctlr_el1\n  tbz x7, #0, 1f\n"
+       + PAINT.format(args='x20', band=3, lo='0xFFFF', hi='0xFFFF')     # white: M was 1
+       + "  b 2f\n1:\n"
+       + PAINT.format(args='x20', band=3, lo='0x0000', hi='0xFFFF')     # red: M was 0
+       + """2:
+  msr sctlr_el1, x0
+  isb
+  mov x0, #0x300000
+  mrs x1, cntpct_el0
+  ldr x2, ={ticks}
+  add x2, x1, x2
+3:
+  isb
+  mrs x1, cntpct_el0
+  cmp x1, x2
+  b.lo 3b
+  movz w0, #0x0009
+  movk w0, #0x8400, lsl #16
+  mov x1, xzr
+  mov x2, xzr
+  mov x3, xzr
+  smc #0
+4:
+  wfe
+  b 4b
 """ + ".ltorg\n",
     4: """.text
 .global _start
@@ -309,7 +408,7 @@ def rebase(kernel, data):
     _panic and _vinfo come from the symbol table when the kernel has one (the plain source
     kernel does); the retained candidate layout is the unshifted case.
     """
-    global ENTRY_VA, START_FIRST_CPU, MMU_ENABLE_VA, AFTER_MMU_VA, PANIC_VA, VINFO_VA, PANIC_CAVE_END, CAVES
+    global ENTRY_VA, START_FIRST_CPU, MMU_ENABLE_VA, AFTER_MMU_VA, PANIC_VA, VINFO_VA, PANIC_CAVE_END, CAVES, VECTOR_BASE
     delta = unixthread_pc(data) - ENTRY_VA
     if delta:
         ENTRY_VA += delta
@@ -318,6 +417,7 @@ def rebase(kernel, data):
         AFTER_MMU_VA += delta
         PANIC_CAVE_END += delta
         CAVES = {stage: va + delta for stage, va in CAVES.items()}
+        VECTOR_BASE += delta
         PANIC_VA += delta
         VINFO_VA += delta
     names = {name: va for va, name in kernel_symbols(kernel).items()}
@@ -402,6 +502,8 @@ def main():
     parser.add_argument('--reset-before', action='store_true', help='reset at the call site before invoking SYMBOL (requires --reset-after)')
     parser.add_argument('--panic-screen', action='store_true', help='draw panic() messages on the screen')
     parser.add_argument('--no-reset', action='store_true', help='no reset probe at all')
+    parser.add_argument('--stage5', action='store_true',
+                        help='one-run diagnosis: report SCTLR_EL1.M, do the write, then time the reset')
     parser.add_argument('--occurrence', type=int, default=1, help='which call to SYMBOL (1 = first)')
     parser.add_argument('--in', dest='function', default='_arm_init', help='function that makes the call (default _arm_init)')
     args = parser.parse_args()
@@ -418,14 +520,28 @@ def main():
     for va, value in expected.items():
         if word(va) != value:
             raise SystemExit(f'{va:#x} holds {word(va):#010x}, expected {value:#010x}: not the kernel these probes are for')
-    for va in CAVES.values():
-        if any(data[file_offset(va):file_offset(va) + CAVE_SIZE]):
+    for stage, va in CAVES.items():
+        size = CAVE_SIZE_BIG if stage == 5 else CAVE_SIZE
+        if any(data[file_offset(va):file_offset(va) + size]):
             raise SystemExit(f'Padding at {va:#x} is not empty')
 
     # (site, cave stage, symbols the cave is linked with)
+        stage2_symbols = {'target': MMU_ENABLE_VA + 4}
+    if os.environ.get("VECTOR_TRAP"):
+        # The handler lives at VECTOR_BASE; the cave installs it with `adr x9, vec_base`.
+        stage2_symbols['vec_base'] = VECTOR_BASE
     sites = [(ENTRY_VA, 1, {'target': START_FIRST_CPU}),
-             (MMU_ENABLE_VA, 2, {'target': MMU_ENABLE_VA + 4})]
-    if args.no_reset:
+             (MMU_ENABLE_VA, 2, stage2_symbols)]
+    if args.stage5:
+        # Stage 2 already paints the magenta band; stage 5 replaces the plain stage 2
+        # cave at the same site so the site's branch target does not change meaning.
+        stage5_symbols = {'target': MMU_ENABLE_VA + 4}
+        if os.environ.get("VECTOR_TRAP"):
+            stage5_symbols['vec_base'] = VECTOR_BASE
+        sites = [(ENTRY_VA, 1, {'target': START_FIRST_CPU}),
+                 (MMU_ENABLE_VA, 5, stage5_symbols)]
+        description = f'stage 5 SCTLR_EL1.M report + reset after {args.reset_delay} s'
+    elif args.no_reset:
         description = 'no reset probe'
     elif args.reset_after:
         symbols = kernel_symbols(args.kernel)
@@ -440,11 +556,34 @@ def main():
         for site, stage, symbols in sites:
             source = RESET_BEFORE if (stage == 4 and args.reset_before) else SOURCES[stage].format(ticks=TIMEBASE * args.reset_delay)
             code = assemble(source, CAVES[stage], symbols, Path(tmp))
-            if len(code) > CAVE_SIZE:
-                raise SystemExit(f'Stage {stage} code is too large')
+            limit = CAVE_SIZE_BIG if stage == 5 else CAVE_SIZE
+            if len(code) > limit:
+                raise SystemExit(f'Stage {stage} code is too large ({len(code):#x} > {limit:#x})')
             data[file_offset(CAVES[stage]):file_offset(CAVES[stage]) + len(code)] = code
     for site, stage, _ in sites:
         struct.pack_into('<I', data, file_offset(site), branch(site, CAVES[stage]))
+    if os.environ.get("VECTOR_TRAP"):
+        # Assemble the handler at VECTOR_BASE and define vec_base for the stage 2 cave.
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "vec.S"
+            src.write_text(VECTOR_HANDLER)
+            obj = Path(tmp) / "vec.o"
+            elf = Path(tmp) / "vec.elf"
+            binf = Path(tmp) / "vec.bin"
+            subprocess.run([find_tool("clang"), "--target=aarch64-none-elf", "-c", str(src), "-o", str(obj)], check=True)
+            subprocess.run([find_tool("ld.lld"), f"-Ttext={VECTOR_BASE:#x}", "-e", "_start", str(obj), "-o", str(elf)], check=True)
+            subprocess.run([find_tool("llvm-objcopy"), "-O", "binary", str(elf), str(binf)], check=True)
+            blob = binf.read_bytes()
+        # The 16 slots take 0x400 bytes and the handler follows them, so the whole
+        # blob is what must fit the zero run. VECTOR_BASE 0x…7530800 has 0x801 bytes
+        # of zero before the run ends at 0x…7531001.
+        if len(blob) > 0x800:
+            raise SystemExit(f"vector table is {len(blob):#x} bytes, expected <= 0x800")
+        off = file_offset(VECTOR_BASE)
+        if any(data[off:off + len(blob)]):
+            raise SystemExit(f"vector padding at {VECTOR_BASE:#x} is not empty")
+        data[off:off + len(blob)] = blob
+        description += f", vector handler at {VECTOR_BASE:#x} ({len(blob):#x} bytes)"
     if args.panic_screen:
         # Right after the last probe cave in use, so the padding is shared as tightly as possible.
         PANIC_CAVE = max(CAVES[stage] for _, stage, _ in sites) + CAVE_SIZE

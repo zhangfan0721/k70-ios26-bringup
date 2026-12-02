@@ -74,8 +74,23 @@ SOURCES = {
     # stage 3 timing/reset path can be exercised without ever enabling the MMU.
     # If this shows the expected delay, the timer and PSCI call work and the failure
     # is tied to the MMU switch itself.
+    # Stage 2 with a post-write marker (PROVE_MMS). The magenta bar is painted BEFORE
+    # the SCTLR write, so it cannot prove the write ran. CAVE_SIZE is 0x60 = 96 bytes;
+    # PAINT alone takes 60, and msr + b take 8, leaving exactly 7 instructions. So
+    # instead of a second PAINT this just recomputes band 3 and stores one doubleword
+    # there, reusing w6 (still magenta from PAINT) as the colour.
     2: ".text\n.global _start\n_start:\n" + PAINT.format(args='x20', band=2, lo='0x00FF', hi='0xFFFF')
-       + ("  nop\n  b target\n" if os.environ.get("NOP_MMS") else "  msr SCTLR_EL1, x0\n  b target\n"),
+       + ("  msr SCTLR_EL1, x0\n"
+          "  ldr x1, [x20, #0x28]\n"
+          "  ldr x2, [x20, #0x38]\n"
+          "  ldr x3, [x20, #0x48]\n"
+          "  mul x2, x2, x3\n"
+          "  lsr x2, x2, #4\n"
+          "  add x1, x1, x2, lsl #1\n"
+          "  stp w6, w6, [x1]\n"
+          if os.environ.get("PROVE_MMS")
+          else ("  nop\n" if os.environ.get("NOP_MMS") else "  msr SCTLR_EL1, x0\n"))
+       + "  b target\n",
     3: """.text
 .global _start
 _start:

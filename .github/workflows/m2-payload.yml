@@ -118,17 +118,17 @@ jobs:
           echo "$DIGEST" > /tmp/kernel.sha256
           ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/"
 
-      - name: Install the V70 clear-then-band test
+      - name: Install the V72 timed-reset probe
         run: |
           set -euo pipefail
-          PATCH="$GITHUB_WORKSPACE/patches/patch-v70-kernel.py"
+          PATCH="$GITHUB_WORKSPACE/patches/patch-v72-kernel.py"
           test -f "$PATCH"
           # The kernel lands under UniXNU/out after the download step; find kernel.macho.
           KM=$(find . -name kernel.macho -path "*kernel*" 2>/dev/null | head -1)
           test -n "$KM" || { echo "kernel.macho not found"; find . -name "kernel.macho" 2>/dev/null | head; exit 1; }
           echo "kernel: $KM"
           python3 "$PATCH" "$KM"
-          echo "  V70 band installed"
+          echo "  V72 timed reset installed"
 
       - name: Download the 23G90 owner policies
         if: inputs.steps == 'payload'
@@ -433,6 +433,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
+            UniXNU/out
             uefi-vermeer/Build
           # Only the pinned inputs matter: the patches under patches/ are kernel-probe
           # scripts, they do not affect the firmware volume. Including them made a new
@@ -527,7 +528,7 @@ jobs:
             echo "  kernel unchanged (the V27 marker step did not run?)"
           else
             echo "  kernel patched by the V27 marker step"
-            python3 "$GITHUB_WORKSPACE/patches/verify-v70-kernel-only.py" "$KERNEL_ABS"
+            python3 "$GITHUB_WORKSPACE/patches/verify-v72-kernel-only.py" "$KERNEL_ABS"
           fi
           ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
               --uefi ../uefi-vermeer \
@@ -587,7 +588,7 @@ jobs:
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
           # V70 clears the framebuffer then paints one full-width white band (sanity check).
-          python3 "$GITHUB_WORKSPACE/patches/verify-v70-kernel.py" "$IMG" "$REPORT"
+          python3 "$GITHUB_WORKSPACE/patches/verify-v72-kernel.py" "$IMG" "$REPORT"
 
       - name: Upload the firmware and any payload
         if: always()

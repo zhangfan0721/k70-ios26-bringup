@@ -133,25 +133,29 @@ jobs:
           echo "$DIGEST" > /tmp/kernel.sha256
           ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/"
 
-      - name: Install the V72 timed-reset probe
+      - name: Install the official entry probe and panic screen
         run: |
           set -euo pipefail
-          PATCH="$GITHUB_WORKSPACE/patches/patch-v72-kernel.py"
-          test -f "$PATCH"
-          # Patch exactly the copy the payload step will use. A bare `find . -name
-          # kernel.macho` also matches kernel-staging/... (the untouched download) and
-          # sorted first, so the patch landed on a copy nobody built from. RUN 46837998243
-          # failed at "trig: 0xeb0600a5" for exactly this reason.
+          # Use UniXNU's own probe instead of a hand-written cave. It places stage 1
+          # (blue bar, MMU off), stage 2 (magenta bar, just before the MMU comes on) and
+          # the panic screen, and locates the SCTLR site by scanning for the instruction
+          # sequence rather than assuming a fixed offset (our kernel differs by 0xE8).
           KM="UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/kernel.macho"
-          test -f "$KM" || { echo "kernel.macho missing at $KM"; ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/" 2>/dev/null; exit 1; }
-          echo "kernel: $KM"
+          test -f "$KM" || { echo "kernel.macho missing at $KM"; exit 1; }
+          # The panic screen needs Mu-Silicium's frame buffer font; supply it locally so
+          # the script does not have to find a uefi checkout.
+          mkdir -p .probe-uefi/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib
+          cp patches/Font.h patches/FrameBuffer.h \
+             .probe-uefi/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/
+          export UNIXNU_UEFI="$GITHUB_WORKSPACE/.probe-uefi"
+          mkdir -p patches/tools
+          cp patches/xnu-panic-screen.c patches/tools/ 2>/dev/null || true
           BEFORE=$(shasum -a 256 "$KM" | cut -d" " -f1)
-          python3 "$PATCH" "$KM"
+          # --no-reset: no timed reboot yet, so a hang keeps the screen readable.
+          python3 patches/patch-xnu-entry-probe.py "$KM" --panic-screen --no-reset
           AFTER=$(shasum -a 256 "$KM" | cut -d" " -f1)
-          test "$BEFORE" != "$AFTER" || { echo "patch did not change the kernel"; exit 1; }
+          test "$BEFORE" != "$AFTER" || { echo "probe did not change the kernel"; exit 1; }
           echo "  sha256 $BEFORE -> $AFTER"
-          echo "  V72 timed reset installed"
-
       - name: Download the 23G90 owner policies
         if: inputs.steps == 'payload'
         env:

@@ -46,16 +46,20 @@ for name, va in SITES:
     w = word(va)
     assert (w >> 26) == 0x05, "%s at %#x is not a b: %#x" % (name, va, w)
     print("  %-6s %#x -> %#x" % (name, va, bt(w, va)))
-# stage sites: look for branches inside the first 0x1000 of the entry body
+# Stage sites: look for branches inside the entry body that land in one of the probe
+# caves. The caves are not contiguous -- stage 5 lives at 0x...532800, past the
+# panic-screen padding that ends at 0x...532000 -- so match the known cave slots.
+CAVES = (0xfffffff007531500, 0xfffffff007531560, 0xfffffff0075315c0,
+         0xfffffff007531620, 0xfffffff007532800)
 found = 0
 for va in range(START, START + 0x1000, 4):
     w = word(va)
     if (w >> 26) == 0x05:
         tgt = bt(w, va)
-        if 0xfffffff007531500 <= tgt < 0xfffffff007532000:
+        if tgt in CAVES:
             found += 1
             print("  probe branch at %#x -> %#x (cave)" % (va, tgt))
-# stage 1 rides the LC_UNIXTHREAD entry (already printed above); stage 2 replaces the
-# msr SCTLR_EL1 site. So one extra branch into the cave is the expected count here.
+# stage 1 rides the LC_UNIXTHREAD entry (already printed above); stage 2/5 replaces the
+# msr SCTLR_EL1 site. So one extra branch into a cave is the expected count here.
 assert found >= 1, "no probe branch into the cave"
 print("V84 OFFICIAL PROBE OK IN STAGED KERNEL")

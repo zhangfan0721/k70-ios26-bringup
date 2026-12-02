@@ -9,8 +9,9 @@ ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'evidence/mmu-local-20261202';
 ADB='/mnt/d/Desktop/adb-fastboot/adb.exe';FB='/mnt/d/Desktop/adb-fastboot/fastboot.exe'
 s=importlib.util.spec_from_file_location('boot_control',ROOT/'scripts/boot-mmu-control.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s']);args=ap.parse_args()
-    manifest=OUT/'controls/manifest.json';v,img=m.checked_variant(manifest,args.variant)
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s','V100-after-arm-vm-init']);ap.add_argument('--manifest',type=Path);args=ap.parse_args()
+    filename='native-checkpoint-manifest.json' if args.variant=='V100-after-arm-vm-init' else 'manifest.json'
+    manifest=args.manifest or OUT/'controls'/filename;v,img=m.checked_variant(manifest,args.variant)
     stamp=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y%m%dT%H%M%S');log=OUT/'trials'/(stamp+'-'+args.variant+'-cycle.jsonl');log.parent.mkdir(exist_ok=True)
     def emit(event,**kw):
         row={'event':event,'wall':datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(),'mono_ns':time.monotonic_ns(),**kw}
@@ -49,7 +50,7 @@ def main():
     if not ready:emit('cycle_stopped',reason='fastboot vermeer not ready within bounded window');return
     r=call([FB,'-s',SERIAL,'getvar','current-slot'],5);assert r.get('exit')==0
     # Exactly one boot is performed by the previously tested collector; do not retry automatically.
-    cmd=['python3',str(ROOT/'scripts/boot-mmu-control.py'),args.variant,'--execute','--window','90']
+    cmd=['python3',str(ROOT/'scripts/boot-mmu-control.py'),args.variant,'--manifest',str(manifest),'--execute','--window','90']
     emit('collector_start',command=cmd)
     p=subprocess.run(cmd,timeout=115)
     emit('collector_end',exit=p.returncode)

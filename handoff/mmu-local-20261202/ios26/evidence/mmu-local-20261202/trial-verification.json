@@ -54,7 +54,7 @@
       "fastboot_boot_okay": true,
       "raw_timestamp_math_verified": true,
       "query_roundtrip_s": 0.067065634,
-      "screen_evidence": "not captured"
+      "screen_evidence": "reviewed video: blue and magenta bands, then dark display, then Redmi boot logo"
     }
   ],
   "all_checks_passed": true,

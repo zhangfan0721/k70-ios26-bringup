@@ -23,8 +23,16 @@
 
 用户明确要求不再重复延迟档位、直接推进下一步，因此未继续录 off-15 或制作 10 秒变体。23:40:35 启动 V99-on-5s：相对 off-5s 内核只将 NOP 恢复为 `msr SCTLR_EL1,x0`，原生 ISB 和计时器保持不变。
 
-on-5s 镜像 SHA256 `5051ede44fc3602cf953b34aa16d0b1b4d8967bd2d9624b510eecdd89947e2d6`。fastboot Sending/Booting OKAY、exit=0；ADB 首见 39.497 秒，uptime 推算 Android kernel start 23.663 秒，boot ID 改变，slot 前后 a。与最近 off-5s 的 kernel start 估计相差约 -0.045 秒。其屏幕录像尚待用户提交，不用时序接近直接宣称 MMU/ISB 活性已证。
+on-5s 镜像 SHA256 `5051ede44fc3602cf953b34aa16d0b1b4d8967bd2d9624b510eecdd89947e2d6`。fastboot Sending/Booting OKAY、exit=0；ADB 首见 39.497 秒，uptime 推算 Android kernel start 23.663 秒，boot ID 改变，slot 前后 a。与最近 off-5s 的 kernel start 估计相差约 -0.045 秒。其录像已核实：12.862067 秒完整蓝/品红带，17.310344 秒转暗，25 秒帧 Redmi，屏幕条带间隔约 4.448277 秒。仍不用时序接近直接宣称 MMU/ISB 活性已证。
 
-后续按用户要求不再安排多档延迟复测；先判读 on-5s 的实际画面，并离线核对恢复原生路径后的下一个内核检查点。仍保留原 off 正对照未完成验收的证据边界，不把用户调整实验顺序当作证据补齐。
+后续按用户要求不再安排多档延迟复测。两段录像均已判读，原 off 正对照未充分验收的边界保留，不把用户调整实验顺序当作证据补齐。
+
+## 下一原生内核检查点已打包（未上机）
+
+V100-after-arm-vm-init 恢复 `0xfffffff007533438` 的原生 `mov x0,#0x300000`，使内核继续经过 CPACR/返回路径进入 `_arm_init`；从符号和真实 BL 解出 `_arm_vm_init` 调用点 `0xfffffff007c04a2c`、callee `0xfffffff007527b64`。只把该 BL 转到已有 cave，cave 第一条 BL 重放原 callee，callee 返回后才进入同一个 5 秒计时器。调用前参数与 SP 保持不变，不新增向量或 framebuffer 访问。
+
+新 boot SHA256 `4c027c6fdd9818585c6f4ff55d46dff93218799ea7e8b7077fbcd2be0552e65d`，kernel SHA256 `3f492ffa182bda8a747f311fe9abcb8a1c9f2bc84f84fedb1f16f7767efab249`。84 字节 cave、三处差分白名单、原生 ISB/入口不变、v0 ID、独立 mtools 全文件回读均通过；采集器 12 项回归及 V100 默认离线预览通过。清单见 [native-checkpoint manifest](<controls/native-checkpoint-manifest.json>)。截至该记录 V100 未启动。
+
+这一轮问的是是否通过真实 `_arm_vm_init` 返回，不是再次测试延迟档位。阴性结果仍不等于精确 fault 定位。
 
 完整机器摘要与日志哈希：[trial-summary](<trial-summary.json>)。原始日志保留在本目录 trials 子目录；不以推算值冒充屏幕现象。

@@ -10,5 +10,17 @@
     "full_band_onset_to_clear_s": 4.758611,
     "mmu_success_claimed": false,
     "psci_timing_positive_control_established": false
+  },
+  "evidence/mmu-local-20261202/trials/20261202T234035-V99-on-5s.jsonl": {
+    "source_video_sha256": "32eecc8cf28195d5756b478cbda27dfc5d230c3bdfeb516d0006606d3baf6d4e",
+    "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+    "association_basis": "User submitted this second clip after the on-5s boot request; no build ID is encoded in the photographed screen.",
+    "screen_evidence": "reviewed video: blue and magenta bands, then dark display, then Redmi boot logo",
+    "full_bands_first_pts_s": 12.862067,
+    "full_bands_last_pts_s": 17.275856,
+    "display_clear_pts_s": 17.310344,
+    "full_band_onset_to_clear_s": 4.448277,
+    "mmu_success_claimed": false,
+    "psci_timing_positive_control_established": false
   }
 }

@@ -4,6 +4,8 @@ import hashlib,json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'evidence/mmu-local-20261202';SERIAL='1f35b0a7'
 manifest=json.loads((OUT/'controls/manifest.json').read_text());variants={v['name']:v for v in manifest['variants']}
+extra=OUT/'controls/native-checkpoint-manifest.json'
+if extra.exists():variants.update({v['name']:v for v in json.loads(extra.read_text())['variants']})
 summary=json.loads((OUT/'trial-summary.json').read_text());verified=[]
 for trial in summary['trials']:
     path=ROOT/trial['trial_log'];raw=path.read_bytes();assert hashlib.sha256(raw).hexdigest()==trial['log_sha256']

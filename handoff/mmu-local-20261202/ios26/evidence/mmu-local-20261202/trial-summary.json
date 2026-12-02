@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T23:41:40.018344+08:00",
+  "generated_at": "2026-12-02T23:54:26.193518+08:00",
   "trials": [
     {
       "trial_log": "evidence/mmu-local-20261202/trials/20261202T232352-V99-off-5s.jsonl",
@@ -72,14 +72,26 @@
       "delay_seconds": 5,
       "image_sha256": "5051ede44fc3602cf953b34aa16d0b1b4d8967bd2d9624b510eecdd89947e2d6",
       "started_wall": "2026-12-02T23:40:35.699846+08:00",
-      "screen_evidence": "not captured",
+      "screen_evidence": "reviewed video: blue and magenta bands, then dark display, then Redmi boot logo",
       "verdict": "UNJUDGED",
       "fastboot_exit": 0,
       "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.450s]\r\nBooting                                            OKAY [  0.100s]\r\nFinished. Total time: 1.604s\r\n",
       "adb_first_online_elapsed_s": 39.497210915,
       "kernel_start_estimate_elapsed_s": 23.663098276999996,
       "post_boot_id": "925457a1-97e0-42eb-918e-b3e2efbd7a8c",
-      "android_uptime_at_first_query_s": 15.89
+      "android_uptime_at_first_query_s": 15.89,
+      "video_evidence": {
+        "source_video_sha256": "32eecc8cf28195d5756b478cbda27dfc5d230c3bdfeb516d0006606d3baf6d4e",
+        "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+        "association_basis": "User submitted this second clip after the on-5s boot request; no build ID is encoded in the photographed screen.",
+        "screen_evidence": "reviewed video: blue and magenta bands, then dark display, then Redmi boot logo",
+        "full_bands_first_pts_s": 12.862067,
+        "full_bands_last_pts_s": 17.275856,
+        "display_clear_pts_s": 17.310344,
+        "full_band_onset_to_clear_s": 4.448277,
+        "mmu_success_claimed": false,
+        "psci_timing_positive_control_established": false
+      }
     }
   ],
   "pairs": [

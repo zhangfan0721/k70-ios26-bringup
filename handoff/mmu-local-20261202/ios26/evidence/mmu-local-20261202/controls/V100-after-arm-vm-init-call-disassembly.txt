@@ -1,0 +1,15 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V100-after-arm-vm-init.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007c03fbc <_arm_init>:
+fffffff007c04a1c: b9079128     	str	w8, [x9, #0x790]
+fffffff007c04a20: b0ffadc1     	adrp	x1, 0xfffffff0071bd000 <_entropy_analysis_buffer>
+fffffff007c04a24: 910be021     	add	x1, x1, #0x2f8
+fffffff007c04a28: aa1303e0     	mov	x0, x19
+fffffff007c04a2c: 17e4b2e5     	b	0xfffffff0075315c0 <__start+0x138>
+fffffff007c04a30: d0ffad28     	adrp	x8, 0xfffffff0071aa000 <_coalition_task_ledger_template+0x98>
+fffffff007c04a34: 9107a108     	add	x8, x8, #0x1e8
+fffffff007c04a38: b9400108     	ldr	w8, [x8]
+fffffff007c04a3c: 34000048     	cbz	w8, 0xfffffff007c04a44 <_arm_init+0xa88>

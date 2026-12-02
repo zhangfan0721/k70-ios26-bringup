@@ -1,0 +1,456 @@
+{
+  "kernel_sha256": "d24a36845f936bf3316313608d10da21ec8ee940e620242435bfc9fe9d043a30",
+  "function": "_arm_init",
+  "low": "0xfffffff007c03fbc",
+  "high": "0xfffffff007c04d38",
+  "calls": [
+    {
+      "site": "0xfffffff007c0414c",
+      "word": "0x97f843e0",
+      "target": "0xfffffff007a150cc",
+      "symbol": "_OSRuntimeSignStructors"
+    },
+    {
+      "site": "0xfffffff007c04640",
+      "word": "0x97fd2e90",
+      "target": "0xfffffff007b50080",
+      "symbol": "_PE_set_kc_header"
+    },
+    {
+      "site": "0xfffffff007c04678",
+      "word": "0x97e487d5",
+      "target": "0xfffffff0075265cc",
+      "symbol": "_kernel_collection_adjust_mh_addrs"
+    },
+    {
+      "site": "0xfffffff007c04680",
+      "word": "0x97f842a5",
+      "target": "0xfffffff007a15114",
+      "symbol": "_OSRuntimeSignStructorsInFileset"
+    },
+    {
+      "site": "0xfffffff007c04694",
+      "word": "0x97dd8f6c",
+      "target": "0xfffffff007368444",
+      "symbol": "_static_if_init"
+    },
+    {
+      "site": "0xfffffff007c046ac",
+      "word": "0x9401fd99",
+      "target": "0xfffffff007c83d10",
+      "symbol": "_memcpy"
+    },
+    {
+      "site": "0xfffffff007c046c4",
+      "word": "0x97e47b9c",
+      "target": "0xfffffff007523534",
+      "symbol": "_cpu_data_init"
+    },
+    {
+      "site": "0xfffffff007c046c8",
+      "word": "0x97e4d4b9",
+      "target": "0xfffffff0075399ac",
+      "symbol": "_ml_default_rop_pid"
+    },
+    {
+      "site": "0xfffffff007c046d0",
+      "word": "0x97e4d4ba",
+      "target": "0xfffffff0075399b8",
+      "symbol": "_ml_default_jop_pid"
+    },
+    {
+      "site": "0xfffffff007c046e0",
+      "word": "0x97fd32fc",
+      "target": "0xfffffff007b512d0",
+      "symbol": "_PE_init_platform"
+    },
+    {
+      "site": "0xfffffff007c046e4",
+      "word": "0x97e4d4b0",
+      "target": "0xfffffff0075399a4",
+      "symbol": "_configure_timer_apple_regs"
+    },
+    {
+      "site": "0xfffffff007c046e8",
+      "word": "0x97e4ced6",
+      "target": "0xfffffff007538240",
+      "symbol": "_wfe_timeout_configure"
+    },
+    {
+      "site": "0xfffffff007c046ec",
+      "word": "0x97e4cebd",
+      "target": "0xfffffff0075381e0",
+      "symbol": "_wfe_timeout_init"
+    },
+    {
+      "site": "0xfffffff007c046f0",
+      "word": "0x97e4d4a9",
+      "target": "0xfffffff007539994",
+      "symbol": "_configure_misc_apple_boot_args"
+    },
+    {
+      "site": "0xfffffff007c046f8",
+      "word": "0x97e4d4a9",
+      "target": "0xfffffff00753999c",
+      "symbol": "_configure_misc_apple_regs"
+    },
+    {
+      "site": "0xfffffff007c04710",
+      "word": "0x97fd27e5",
+      "target": "0xfffffff007b4e6a4",
+      "symbol": "_SecureDTLookupEntry"
+    },
+    {
+      "site": "0xfffffff007c04730",
+      "word": "0x97fd28d0",
+      "target": "0xfffffff007b4ea70",
+      "symbol": "_SecureDTGetProperty"
+    },
+    {
+      "site": "0xfffffff007c04778",
+      "word": "0x97fd28be",
+      "target": "0xfffffff007b4ea70",
+      "symbol": "_SecureDTGetProperty"
+    },
+    {
+      "site": "0xfffffff007c047b0",
+      "word": "0x97dc5968",
+      "target": "0xfffffff00731ad50",
+      "symbol": "_check_for_failure_injection"
+    },
+    {
+      "site": "0xfffffff007c047d4",
+      "word": "0x97e4c5f3",
+      "target": "0xfffffff007535fa0",
+      "symbol": "_ml_parse_cpu_topology"
+    },
+    {
+      "site": "0xfffffff007c047d8",
+      "word": "0x97e4c944",
+      "target": "0xfffffff007536ce8",
+      "symbol": "_ml_get_boot_cpu_number"
+    },
+    {
+      "site": "0xfffffff007c04874",
+      "word": "0x97ff4b87",
+      "target": "0xfffffff007bd7690",
+      "symbol": "_thread_bootstrap"
+    },
+    {
+      "site": "0xfffffff007c04888",
+      "word": "0x97e4bc37",
+      "target": "0xfffffff007533964",
+      "symbol": "_machine_set_current_thread"
+    },
+    {
+      "site": "0xfffffff007c04890",
+      "word": "0x97e47961",
+      "target": "0xfffffff007522e14",
+      "symbol": "_cpu_bootstrap"
+    },
+    {
+      "site": "0xfffffff007c04894",
+      "word": "0x97e4e56e",
+      "target": "0xfffffff00753de4c",
+      "symbol": "_rtclock_early_init"
+    },
+    {
+      "site": "0xfffffff007c048a0",
+      "word": "0x97f0b722",
+      "target": "0xfffffff007832528",
+      "symbol": "_kernel_debug_string_early"
+    },
+    {
+      "site": "0xfffffff007c048a4",
+      "word": "0x97ff4327",
+      "target": "0xfffffff007bd5540",
+      "symbol": "_kernel_startup_bootstrap"
+    },
+    {
+      "site": "0xfffffff007c048a8",
+      "word": "0x97de2b95",
+      "target": "0xfffffff00738f6fc",
+      "symbol": "_timer_call_init"
+    },
+    {
+      "site": "0xfffffff007c048ac",
+      "word": "0x97e47ab5",
+      "target": "0xfffffff007523380",
+      "symbol": "_cpu_init"
+    },
+    {
+      "site": "0xfffffff007c048b0",
+      "word": "0x97dd1eec",
+      "target": "0xfffffff00734c460",
+      "symbol": "_processor_bootstrap"
+    },
+    {
+      "site": "0xfffffff007c048c4",
+      "word": "0x97fd298b",
+      "target": "0xfffffff007b4eef0",
+      "symbol": "_PE_parse_boot_argn"
+    },
+    {
+      "site": "0xfffffff007c048e8",
+      "word": "0x97fd2c17",
+      "target": "0xfffffff007b4f944",
+      "symbol": "_PE_get_default"
+    },
+    {
+      "site": "0xfffffff007c04910",
+      "word": "0x97fd2978",
+      "target": "0xfffffff007b4eef0",
+      "symbol": "_PE_parse_boot_argn"
+    },
+    {
+      "site": "0xfffffff007c04934",
+      "word": "0x97dc589f",
+      "target": "0xfffffff00731abb0",
+      "symbol": "_kern_feature_override"
+    },
+    {
+      "site": "0xfffffff007c04948",
+      "word": "0x97dc589a",
+      "target": "0xfffffff00731abb0",
+      "symbol": "_kern_feature_override"
+    },
+    {
+      "site": "0xfffffff007c04970",
+      "word": "0x97e4e6c2",
+      "target": "0xfffffff00753e478",
+      "symbol": "_nanoseconds_to_absolutetime"
+    },
+    {
+      "site": "0xfffffff007c04988",
+      "word": "0x97fd295a",
+      "target": "0xfffffff007b4eef0",
+      "symbol": "_PE_parse_boot_argn"
+    },
+    {
+      "site": "0xfffffff007c049a4",
+      "word": "0x97fd2740",
+      "target": "0xfffffff007b4e6a4",
+      "symbol": "_SecureDTLookupEntry"
+    },
+    {
+      "site": "0xfffffff007c049c4",
+      "word": "0x97fd282b",
+      "target": "0xfffffff007b4ea70",
+      "symbol": "_SecureDTGetProperty"
+    },
+    {
+      "site": "0xfffffff007c049e4",
+      "word": "0x97fd2823",
+      "target": "0xfffffff007b4ea70",
+      "symbol": "_SecureDTGetProperty"
+    },
+    {
+      "site": "0xfffffff007c04a2c",
+      "word": "0x97e48c4e",
+      "target": "0xfffffff007527b64",
+      "symbol": "_arm_vm_init"
+    },
+    {
+      "site": "0xfffffff007c04a40",
+      "word": "0x97e4a4f5",
+      "target": "0xfffffff00752de14",
+      "symbol": "_patch_low_glo"
+    },
+    {
+      "site": "0xfffffff007c04a44",
+      "word": "0x97fd2ee4",
+      "target": "0xfffffff007b505d4",
+      "symbol": "_PE_consistent_debug_inherit"
+    },
+    {
+      "site": "0xfffffff007c04a48",
+      "word": "0x97fd35ff",
+      "target": "0xfffffff007b52244",
+      "symbol": "_serial_init"
+    },
+    {
+      "site": "0xfffffff007c04a54",
+      "word": "0x97ff42f2",
+      "target": "0xfffffff007bd561c",
+      "symbol": "_kernel_startup_initialize_upto"
+    },
+    {
+      "site": "0xfffffff007c04a60",
+      "word": "0x97fd35aa",
+      "target": "0xfffffff007b52108",
+      "symbol": "_kprintf"
+    },
+    {
+      "site": "0xfffffff007c04a80",
+      "word": "0x97fd291c",
+      "target": "0xfffffff007b4eef0",
+      "symbol": "_PE_parse_boot_argn"
+    },
+    {
+      "site": "0xfffffff007c04a98",
+      "word": "0x97fd359c",
+      "target": "0xfffffff007b52108",
+      "symbol": "_kprintf"
+    },
+    {
+      "site": "0xfffffff007c04ae8",
+      "word": "0x97fd2902",
+      "target": "0xfffffff007b4eef0",
+      "symbol": "_PE_parse_boot_argn"
+    },
+    {
+      "site": "0xfffffff007c04b0c",
+      "word": "0x97fd357f",
+      "target": "0xfffffff007b52108",
+      "symbol": "_kprintf"
+    },
+    {
+      "site": "0xfffffff007c04b30",
+      "word": "0x97fd3576",
+      "target": "0xfffffff007b52108",
+      "symbol": "_kprintf"
+    },
+    {
+      "site": "0xfffffff007c04b40",
+      "word": "0x97fd365d",
+      "target": "0xfffffff007b524b4",
+      "symbol": "_serial_set_on_demand"
+    },
+    {
+      "site": "0xfffffff007c04b48",
+      "word": "0x97dc581a",
+      "target": "0xfffffff00731abb0",
+      "symbol": "_kern_feature_override"
+    },
+    {
+      "site": "0xfffffff007c04b70",
+      "word": "0x97e3c462",
+      "target": "0xfffffff0074f5cf8",
+      "symbol": "_switch_to_serial_console"
+    },
+    {
+      "site": "0xfffffff007c04b80",
+      "word": "0x97fd32e1",
+      "target": "0xfffffff007b51704",
+      "symbol": "_PE_create_console"
+    },
+    {
+      "site": "0xfffffff007c04b88",
+      "word": "0x97fd2cfd",
+      "target": "0xfffffff007b4ff7c",
+      "symbol": "_PE_init_printf"
+    },
+    {
+      "site": "0xfffffff007c04b90",
+      "word": "0x97e47b8a",
+      "target": "0xfffffff0075239b8",
+      "symbol": "_cpu_machine_idle_init"
+    },
+    {
+      "site": "0xfffffff007c04ba4",
+      "word": "0x97fd31cb",
+      "target": "0xfffffff007b512d0",
+      "symbol": "_PE_init_platform"
+    },
+    {
+      "site": "0xfffffff007c04bac",
+      "word": "0x97fd3730",
+      "target": "0xfffffff007b5286c",
+      "symbol": "_pe_arm_debug_init_early"
+    },
+    {
+      "site": "0xfffffff007c04bc0",
+      "word": "0x97e4c7ec",
+      "target": "0xfffffff007536b70",
+      "symbol": "_ml_map_cpu_pio"
+    },
+    {
+      "site": "0xfffffff007c04bc8",
+      "word": "0x97e47af2",
+      "target": "0xfffffff007523790",
+      "symbol": "_cpu_timebase_init"
+    },
+    {
+      "site": "0xfffffff007c04bcc",
+      "word": "0x97e3bf1b",
+      "target": "0xfffffff0074f4838",
+      "symbol": "_kptimer_curcpu_up"
+    },
+    {
+      "site": "0xfffffff007c04bd0",
+      "word": "0x97fd36a5",
+      "target": "0xfffffff007b52664",
+      "symbol": "_PE_init_cpu"
+    },
+    {
+      "site": "0xfffffff007c04bd4",
+      "word": "0x97fd38ae",
+      "target": "0xfffffff007b52e8c",
+      "symbol": "_apt_msg_init"
+    },
+    {
+      "site": "0xfffffff007c04bd8",
+      "word": "0x97fd38b2",
+      "target": "0xfffffff007b52ea0",
+      "symbol": "_apt_msg_init_cpu"
+    },
+    {
+      "site": "0xfffffff007c04be0",
+      "word": "0x97e4cd71",
+      "target": "0xfffffff0075381a4",
+      "symbol": "_fiq_context_init"
+    },
+    {
+      "site": "0xfffffff007c04be4",
+      "word": "0x97e400c9",
+      "target": "0xfffffff007504f08",
+      "symbol": "_early_random"
+    },
+    {
+      "site": "0xfffffff007c04c00",
+      "word": "0x97e4c35f",
+      "target": "0xfffffff00753597c",
+      "symbol": "_machine_startup"
+    },
+    {
+      "site": "0xfffffff007c04c68",
+      "word": "0x97ff0cf6",
+      "target": "0xfffffff007bc8040",
+      "symbol": "_panic"
+    },
+    {
+      "site": "0xfffffff007c04c90",
+      "word": "0x97ff0cec",
+      "target": "0xfffffff007bc8040",
+      "symbol": "_panic"
+    },
+    {
+      "site": "0xfffffff007c04cb8",
+      "word": "0x97ff0ce2",
+      "target": "0xfffffff007bc8040",
+      "symbol": "_panic"
+    },
+    {
+      "site": "0xfffffff007c04cd4",
+      "word": "0x97ff0cdb",
+      "target": "0xfffffff007bc8040",
+      "symbol": "_panic"
+    },
+    {
+      "site": "0xfffffff007c04cd8",
+      "word": "0x9401b516",
+      "target": "0xfffffff007c72130",
+      "symbol": "___stack_chk_fail"
+    },
+    {
+      "site": "0xfffffff007c04ce8",
+      "word": "0x97e4c84d",
+      "target": "0xfffffff007536e1c",
+      "symbol": "_ml_get_max_cpu_number"
+    }
+  ],
+  "selected_call": "0xfffffff007c04a2c",
+  "selected_callee": "0xfffffff007527b64",
+  "selected_symbol": "_arm_vm_init",
+  "next_experiment": "restore native AFTER_MMU mov; replace this verified BL with B to a BL-callee then existing 5s timer cave; no new delay variants, vectors or framebuffer accesses"
+}

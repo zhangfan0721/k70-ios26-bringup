@@ -41,11 +41,12 @@ def main():
     assert not instructions,'Read downloaded remote AGENTS before publishing; adapt explicit review gate first'
     # Explicit text-only allow-list. No credentials, full device tree, raw dmesg, images or backups.
     rels=['PROJECT.md','PROGRESS.md','patches/patch-xnu-entry-probe.py']
-    rels += ['scripts/'+p for p in ['audit-mmu-baseline.py','prepare-mmu-controls.py','boot-mmu-control.py','mmu-timer-probe.S','test-mmu-controls.py','inspect-mmu-adt.py','run-mmu-trial-cycle.py','summarize-mmu-trials.py','verify-mmu-trials.py','publish-mmu-review.py','analyze-mmu-video.py','refine-mmu-video.py']]
+    rels += ['scripts/'+p for p in ['audit-mmu-baseline.py','prepare-mmu-controls.py','boot-mmu-control.py','mmu-timer-probe.S','test-mmu-controls.py','inspect-mmu-adt.py','run-mmu-trial-cycle.py','summarize-mmu-trials.py','verify-mmu-trials.py','publish-mmu-review.py','analyze-mmu-video.py','refine-mmu-video.py','prepare-mmu-native-checkpoint.py','inspect-mmu-next-checkpoint.py','test-publish-scan.py']]
     ev=['REVIEW.md','audit.json','adt-entry-inputs.json','historical-header-ids.json','independent-fat-readback.json','offline-tests.json','offline-tests.txt','offline-tests-first.txt','final-integrity.json','controls/manifest.json']
     ev += [f'{v}-{part}-disassembly.txt' for v in ['V87','V96','V97','V98'] for part in ['caves','native']]
     ev += [f'controls/V99-{mode}-{sec}s-disassembly.txt' for mode in ['off','on'] for sec in [5,15]]
-    ev += ['TRIALS.md','trial-summary.json','trial-verification.json','VIDEO-REVIEW.md','video-associations.json']
+    ev += ['TRIALS.md','trial-summary.json','trial-verification.json','VIDEO-REVIEW.md','video-associations.json','next-checkpoint.json','arm-init-native-disassembly.txt','publish-scan-tests.json','controls/native-checkpoint-manifest.json']
+    ev += ['controls/V100-after-arm-vm-init-'+kind+'-disassembly.txt' for kind in ['cave','call','mmu']]
     for trial in sorted((OUT/'trials').glob('*.jsonl')):
         events=[json.loads(line) for line in trial.read_text().splitlines() if line.strip()]
         assert events[-1]['event'] in ('trial_end','cycle_end','cycle_stopped'), 'Do not publish an active trial'

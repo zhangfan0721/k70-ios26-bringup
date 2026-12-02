@@ -2,9 +2,12 @@
 """Measure video color-band intervals; save exact boundary frames for visual review.
 Pixel thresholds describe frames only, never CPU execution after a displayed band.
 """
-import json,subprocess
+import argparse,json,subprocess
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];out=ROOT/'evidence/mmu-local-20261202/video/2894bc70ea5127c7'
+ROOT=Path(__file__).resolve().parents[1]
+ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--sha-prefix',default='2894bc70ea5127c7');args=ap.parse_args()
+assert len(args.sha_prefix)==16 and all(c in '0123456789abcdef' for c in args.sha_prefix)
+out=ROOT/'evidence/mmu-local-20261202/video'/args.sha_prefix
 meta=json.loads((out/'metadata.json').read_text());pts=json.loads((out/'frame-pts.json').read_text());src=meta['source']
 p=subprocess.Popen(['ffmpeg','-v','error','-i',src,'-vf','scale=72:128','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=subprocess.PIPE)
 rows=[];size=72*128*3

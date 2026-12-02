@@ -148,6 +148,12 @@ jobs:
           cp patches/Font.h patches/FrameBuffer.h \
              .probe-uefi/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/
           export UNIXNU_UEFI="$GITHUB_WORKSPACE/.probe-uefi"
+          # llvm-nm is mandatory: GNU nm cannot read Mach-O. The full toolchain step
+          # installs clang/llvm but only when the apt cache is cold, so make sure the
+          # binary is really there before the probe script needs it.
+          command -v llvm-nm >/dev/null 2>&1 || sudo apt-get install -y --no-install-recommends llvm
+          command -v llvm-nm >/dev/null 2>&1 || { echo "llvm-nm still missing"; ls /usr/bin/llvm-nm* 2>/dev/null; exit 1; }
+          echo "llvm-nm: $(command -v llvm-nm)"
           mkdir -p patches/tools
           cp patches/xnu-panic-screen.c patches/tools/ 2>/dev/null || true
           BEFORE=$(shasum -a 256 "$KM" | cut -d" " -f1)

@@ -118,17 +118,17 @@ jobs:
           echo "$DIGEST" > /tmp/kernel.sha256
           ls -l "UniXNU/out/vermeer/$PROFILE_DIR/vermeer/kernel/"
 
-      - name: Install the V59 baseline replica of V46
+      - name: Install the V60 probe after the BL
         run: |
           set -euo pipefail
-          PATCH="$GITHUB_WORKSPACE/patches/patch-v59-kernel.py"
+          PATCH="$GITHUB_WORKSPACE/patches/patch-v60-kernel.py"
           test -f "$PATCH"
           # The kernel lands under UniXNU/out after the download step; find kernel.macho.
           KM=$(find . -name kernel.macho -path "*kernel*" 2>/dev/null | head -1)
           test -n "$KM" || { echo "kernel.macho not found"; find . -name "kernel.macho" 2>/dev/null | head; exit 1; }
           echo "kernel: $KM"
           python3 "$PATCH" "$KM"
-          echo "  V59 baseline installed"
+          echo "  V60 probe installed"
 
       - name: Download the 23G90 owner policies
         if: inputs.steps == 'payload'
@@ -224,17 +224,32 @@ jobs:
           python3 "$SCRIPT" "$TARGET"
           grep "DRAM gap 0xE671D000" "$TARGET"
 
+      - name: Cache apt packages and pip wheels
+        uses: actions/cache@v4
+        with:
+          path: |
+            /var/cache/apt/archives
+            ~/.cache/pip
+          key: apt-pip-${{ runner.os }}-24.04-v1
+          restore-keys: |
+            apt-pip-${{ runner.os }}-24.04-
+
+      # apt-get update must run before install even with a warm cache, but a warm
+      # /var/cache/apt/archives lets install skip the downloads.
       - name: Install the EDK II and kernel toolchain
         run: |
           set -euo pipefail
+          echo "::group::apt-get update"
           sudo apt-get update -qq
+          echo "::endgroup::"
+          echo "::group::apt-get install"
           sudo apt-get install -y --no-install-recommends \
             build-essential uuid-dev iasl nasm python3 python3-pip \
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
             acpica-tools device-tree-compiler \
             clang llvm lld mono-complete \
             mtools dosfstools e2fsprogs xxd
-            
+          echo "::endgroup::"
           # payload.py:78 tool('mtools') runs mformat to lay out the payload FAT image, and the
           # firmware helper needs dtc. The macOS job gets these from brew; this job is Linux, so
           # they come from apt. hdiutil has no Linux equivalent and the payload path only needs it
@@ -494,7 +509,7 @@ jobs:
             echo "  kernel unchanged (the V27 marker step did not run?)"
           else
             echo "  kernel patched by the V27 marker step"
-            python3 "$GITHUB_WORKSPACE/patches/verify-v59-kernel-only.py" "$KERNEL_ABS"
+            python3 "$GITHUB_WORKSPACE/patches/verify-v60-kernel-only.py" "$KERNEL_ABS"
           fi
           ./unixnu build payload -D ../UniXNU-vermeer --os "$PROFILE_DIR" \
               --uefi ../uefi-vermeer \
@@ -553,8 +568,8 @@ jobs:
           test -f "$VERIFY" && test -f "$REPORT" && test -f "$IMG"
           python3 "$VERIFY" "$IMG" "$REPORT"
           echo "  FAT image + kernel match payload.json"
-          # V59 re-tests the exact V46 configuration as a baseline.
-          python3 "$GITHUB_WORKSPACE/patches/verify-v59-kernel.py" "$IMG" "$REPORT"
+          # V60 moves probe B after bl _set_mmu_ttb so the call itself is exercised.
+          python3 "$GITHUB_WORKSPACE/patches/verify-v60-kernel.py" "$IMG" "$REPORT"
 
       - name: Upload the firmware and any payload
         if: always()

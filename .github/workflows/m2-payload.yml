@@ -95,6 +95,21 @@ jobs:
           git -C UniXNU-vermeer checkout -q FETCH_HEAD
           test "$(git -C UniXNU-vermeer rev-parse HEAD)" = "$BOARD_PIN" || { echo "board not at pin"; exit 1; }
 
+      - name: Restore the built firmware if the inputs are unchanged
+        id: fwcache
+        uses: actions/cache@v4
+        with:
+          # Never cache UniXNU/out wholesale: it carries kernel.macho, and restoring it
+          # after the probe patch silently reverted the kernel (RUN 46837998243 saw
+          # staged sha 50c7eaf1 = an older build while the patch step had just written
+          # 7b2b7822). Cache only the firmware volume and its build tree.
+          path: |
+            uefi-vermeer/Build
+            UniXNU/out/vermeer/*/vermeer/SILICIUM_UEFI.fd
+          # Only the pinned inputs matter: the patches under patches/ are kernel-probe
+          # scripts, they do not affect the firmware volume. Including them made a new
+          # 231 MB entry on every run and never hit.
+          key: fw-v2-${{ env.UEFI_PIN }}-${{ env.BASECORE_PIN }}-${{ env.BOARD_PIN }}
       - name: Download the kernel from the kernel job
         if: inputs.steps == 'payload'
         env:
@@ -231,17 +246,6 @@ jobs:
           python3 "$SCRIPT" "$TARGET"
           grep "DRAM gap 0xE671D000" "$TARGET"
 
-      - name: Restore the built firmware if the inputs are unchanged
-        id: fwcache
-        uses: actions/cache@v4
-        with:
-          path: |
-            UniXNU/out
-            uefi-vermeer/Build
-          # Only the pinned inputs matter: the patches under patches/ are kernel-probe
-          # scripts, they do not affect the firmware volume. Including them made a new
-          # 231 MB entry on every run and never hit.
-          key: fw-v2-${{ env.UEFI_PIN }}-${{ env.BASECORE_PIN }}-${{ env.BOARD_PIN }}
       - name: Cache apt packages and pip wheels
         uses: actions/cache@v4
         with:

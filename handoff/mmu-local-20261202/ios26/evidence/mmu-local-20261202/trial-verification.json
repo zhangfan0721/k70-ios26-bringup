@@ -1,0 +1,64 @@
+{
+  "verified_trials": [
+    {
+      "variant": "V99-off-5s",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261202T232352-V99-off-5s.jsonl",
+      "trial_sha256": "515b73ac15b875438831130233d3680cf4451eb51ba0a37742cdc4a57f62b992",
+      "cycle_log": "evidence/mmu-local-20261202/trials/20261202T232337-V99-off-5s-cycle.jsonl",
+      "cycle_sha256": "8655fe41114ad8982cedeead2bf8469d7d12bf7b4c5f6d7daee8bd07eefcfbb0",
+      "image_sha256": "f3306c0eee8efaa5ed9c0a3224e7f6db2ce2ec28df98312f9309a578050ba61d",
+      "boot_id_changed": true,
+      "slot_before_after": "a",
+      "fastboot_boot_okay": true,
+      "raw_timestamp_math_verified": true,
+      "query_roundtrip_s": 0.065490685,
+      "screen_evidence": "not captured"
+    },
+    {
+      "variant": "V99-off-15s",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261202T232527-V99-off-15s.jsonl",
+      "trial_sha256": "f8bd60e29709f4b9ccb6865b8b842a5591caa1cb66bd9d3ca8f9d568fd5eb227",
+      "cycle_log": "evidence/mmu-local-20261202/trials/20261202T232511-V99-off-15s-cycle.jsonl",
+      "cycle_sha256": "450e678372b9abf482bf4d9ea1c6efefd06ae0c4177729e8b2e56315f0e6275c",
+      "image_sha256": "17b8016706a6c93102b673f6fa40764d0d4a9d445e4bc5dd3ff91a07f8ef9d27",
+      "boot_id_changed": true,
+      "slot_before_after": "a",
+      "fastboot_boot_okay": true,
+      "raw_timestamp_math_verified": true,
+      "query_roundtrip_s": 0.065281503,
+      "screen_evidence": "not captured"
+    },
+    {
+      "variant": "V99-off-5s",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261202T232912-V99-off-5s.jsonl",
+      "trial_sha256": "c9b8ab9257cc0acd47f7f674ad84231bc44c5eac4f28c378a388a9d1ae81c089",
+      "cycle_log": "evidence/mmu-local-20261202/trials/20261202T232858-V99-off-5s-cycle.jsonl",
+      "cycle_sha256": "9b2a713c7b8b28b8670b9b3d9a59e01d43d99a045aeb06dad506ea23fef81b54",
+      "image_sha256": "f3306c0eee8efaa5ed9c0a3224e7f6db2ce2ec28df98312f9309a578050ba61d",
+      "boot_id_changed": true,
+      "slot_before_after": "a",
+      "fastboot_boot_okay": true,
+      "raw_timestamp_math_verified": true,
+      "query_roundtrip_s": 0.060310422,
+      "screen_evidence": "reviewed video: blue and magenta bands, then dark display, then Redmi boot logo"
+    },
+    {
+      "variant": "V99-on-5s",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261202T234035-V99-on-5s.jsonl",
+      "trial_sha256": "24a8ce28a5480dfc052d60623b0e41115ba5043b3e34401141ad4ac0b94494c1",
+      "cycle_log": "evidence/mmu-local-20261202/trials/20261202T234021-V99-on-5s-cycle.jsonl",
+      "cycle_sha256": "a877ef47908f03976a9cbfc541d603e47a6e9d49808dbb98295087513446ae1a",
+      "image_sha256": "5051ede44fc3602cf953b34aa16d0b1b4d8967bd2d9624b510eecdd89947e2d6",
+      "boot_id_changed": true,
+      "slot_before_after": "a",
+      "fastboot_boot_okay": true,
+      "raw_timestamp_math_verified": true,
+      "query_roundtrip_s": 0.067065634,
+      "screen_evidence": "not captured"
+    }
+  ],
+  "all_checks_passed": true,
+  "device_commands_issued_by_this_verifier": 0,
+  "mmu_or_psci_success_claimed": false,
+  "next_device_action_requires_recording_ready": true
+}

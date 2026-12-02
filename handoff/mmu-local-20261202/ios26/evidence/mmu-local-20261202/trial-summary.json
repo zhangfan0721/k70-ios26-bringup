@@ -1,0 +1,97 @@
+{
+  "generated_at": "2026-12-02T23:41:40.018344+08:00",
+  "trials": [
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261202T232352-V99-off-5s.jsonl",
+      "log_sha256": "515b73ac15b875438831130233d3680cf4451eb51ba0a37742cdc4a57f62b992",
+      "variant": "V99-off-5s",
+      "mode": "off",
+      "delay_seconds": 5,
+      "image_sha256": "f3306c0eee8efaa5ed9c0a3224e7f6db2ce2ec28df98312f9309a578050ba61d",
+      "started_wall": "2026-12-02T23:23:52.441465+08:00",
+      "screen_evidence": "not captured",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.477s]\r\nBooting                                            OKAY [  0.101s]\r\nFinished. Total time: 1.639s\r\n",
+      "adb_first_online_elapsed_s": 41.340543766,
+      "kernel_start_estimate_elapsed_s": 23.688816218999996,
+      "post_boot_id": "0a6e30a1-99f1-4f81-bce6-6f9a16e414b7",
+      "android_uptime_at_first_query_s": 17.71
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261202T232527-V99-off-15s.jsonl",
+      "log_sha256": "f8bd60e29709f4b9ccb6865b8b842a5591caa1cb66bd9d3ca8f9d568fd5eb227",
+      "variant": "V99-off-15s",
+      "mode": "off",
+      "delay_seconds": 15,
+      "image_sha256": "17b8016706a6c93102b673f6fa40764d0d4a9d445e4bc5dd3ff91a07f8ef9d27",
+      "started_wall": "2026-12-02T23:25:27.055358+08:00",
+      "screen_evidence": "not captured",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.441s]\r\nBooting                                            OKAY [  0.100s]\r\nFinished. Total time: 1.598s\r\n",
+      "adb_first_online_elapsed_s": 36.45734209,
+      "kernel_start_estimate_elapsed_s": 20.511815108,
+      "post_boot_id": "45bfc5f6-b4a7-434c-8d67-8c2811893d30",
+      "android_uptime_at_first_query_s": 16.0
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261202T232912-V99-off-5s.jsonl",
+      "log_sha256": "c9b8ab9257cc0acd47f7f674ad84231bc44c5eac4f28c378a388a9d1ae81c089",
+      "variant": "V99-off-5s",
+      "mode": "off",
+      "delay_seconds": 5,
+      "image_sha256": "f3306c0eee8efaa5ed9c0a3224e7f6db2ce2ec28df98312f9309a578050ba61d",
+      "started_wall": "2026-12-02T23:29:12.674966+08:00",
+      "screen_evidence": "reviewed video: blue and magenta bands, then dark display, then Redmi boot logo",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.433s]\r\nBooting                                            OKAY [  0.099s]\r\nFinished. Total time: 1.612s\r\n",
+      "adb_first_online_elapsed_s": 39.847149532,
+      "kernel_start_estimate_elapsed_s": 23.708460665999997,
+      "post_boot_id": "b560041d-affc-469e-9d1e-00f84407d037",
+      "android_uptime_at_first_query_s": 16.19,
+      "video_evidence": {
+        "source_video_sha256": "2894bc70ea5127c786210ab319d92924f9eedc880600318cd0292b875890f558",
+        "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+        "association_basis": "User submitted this clip in response to the third off-5s recording request; no build ID is encoded in the photographed screen.",
+        "screen_evidence": "reviewed video: blue and magenta bands, then dark display, then Redmi boot logo",
+        "full_bands_first_pts_s": 19.896556,
+        "full_bands_last_pts_s": 24.620689,
+        "partial_display_clear_pts_s": 24.655167,
+        "full_band_onset_to_clear_s": 4.758611,
+        "mmu_success_claimed": false,
+        "psci_timing_positive_control_established": false
+      }
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261202T234035-V99-on-5s.jsonl",
+      "log_sha256": "24a8ce28a5480dfc052d60623b0e41115ba5043b3e34401141ad4ac0b94494c1",
+      "variant": "V99-on-5s",
+      "mode": "on",
+      "delay_seconds": 5,
+      "image_sha256": "5051ede44fc3602cf953b34aa16d0b1b4d8967bd2d9624b510eecdd89947e2d6",
+      "started_wall": "2026-12-02T23:40:35.699846+08:00",
+      "screen_evidence": "not captured",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.450s]\r\nBooting                                            OKAY [  0.100s]\r\nFinished. Total time: 1.604s\r\n",
+      "adb_first_online_elapsed_s": 39.497210915,
+      "kernel_start_estimate_elapsed_s": 23.663098276999996,
+      "post_boot_id": "925457a1-97e0-42eb-918e-b3e2efbd7a8c",
+      "android_uptime_at_first_query_s": 15.89
+    }
+  ],
+  "pairs": [
+    {
+      "mode": "off",
+      "short_trial": "evidence/mmu-local-20261202/trials/20261202T232912-V99-off-5s.jsonl",
+      "long_trial": "evidence/mmu-local-20261202/trials/20261202T232527-V99-off-15s.jsonl",
+      "kernel_start_shift_s": -3.1966455579999966,
+      "adb_first_shift_s": -3.3898074420000057,
+      "expected_delay_shift_s": 10,
+      "verdict": "requires visual reset/checkpoint corroboration; no automatic milestone promotion"
+    }
+  ],
+  "evidence_boundary": "Kernel start is uptime-derived host estimate, not direct reset timestamp. ADB timing alone does not prove PSCI/MMU success."
+}

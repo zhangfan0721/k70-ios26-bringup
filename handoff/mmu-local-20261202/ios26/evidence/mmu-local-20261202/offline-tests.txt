@@ -12,6 +12,6 @@ test_pairs_only_one_variable (__main__.Gates.test_pairs_only_one_variable) ... o
 test_plan_default_never_calls_device (__main__.Gates.test_plan_default_never_calls_device) ... ok
 
 ----------------------------------------------------------------------
-Ran 12 tests in 17.233s
+Ran 12 tests in 18.407s
 
 OK

@@ -63,6 +63,9 @@ def main():
     rels.append('scripts/audit-mmu-before-store-path.py')
     ev.append('v106-path-audit.json')
     ev += ['diagnostic-color-tests.json','video/c61edca954fd4b94/diagnostic-color-scan-v2.json']
+    rels += ['scripts/inspect-active-firmware-handoff.py','scripts/compare-handoff-memory-map.py','scripts/prepare-highbank-qualification.py']
+    ev += ['GLOBAL-HANDOFF-REVIEW.md','video/ac2764e12b93cca9/diagnostic-color-scan-v2.json','video/2f4c9875bed67598/diagnostic-color-scan-v2.json']
+    ev += ['global-handoff-20261203/'+x for x in ['active-firmware-report.json','packaged-handoff-selected-disassembly.txt','memory-map-comparison.json','qualify-highbank-live-fdt.patch','highbank-qualification-candidate.json']]
     interruption_path=OUT/'interrupted-trials.json'
     interruptions=json.loads(interruption_path.read_text()) if interruption_path.exists() else {}
     if interruption_path.exists():ev.append('interrupted-trials.json')

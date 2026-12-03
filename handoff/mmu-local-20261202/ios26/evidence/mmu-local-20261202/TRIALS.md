@@ -69,4 +69,12 @@ V105 镜像 SHA256 `5db80ad3c1db8c2313b9c7b0ad06dc7809b9d8933922324e0aa6d0e831a1
 
 V106 以真机正例 V103 为基线，恢复 SUB SP，将见证移至第一条 STP 前，去掉 AT，仅改四个指令字（含两条改色），青带代表到达。镜像 SHA256 `da73cc254b517c86eb7469936c75e173252e85f33ae5007f775ff8a479393b11`，18 项离线检查通过，尚未上机。[差分与后续分支](<V106-BEFORE-STORE.md>)。
 
+## 13:51 V106：未见青带，待原样 V103 同环境正对照
+
+镜像 SHA256 `da73cc254b517c86eb7469936c75e173252e85f33ae5007f775ff8a479393b11` 单次临时启动 Sending/Booting OKAY，启动前只读 slot a，30 秒内未见 ADB。用户视频 281 帧无青带见证：4.833333 秒暗，9.333333 秒 Redmi，重启触发未核实。不将此解释为 SUB SP 已异常。下一轮只复跑原样 V103，成对试验结束后统一同步。[证据与精简流程](<V106-BEFORE-STORE.md>)。
+
+## 14:01 原样 V103 正对照：本轮未复现黄带
+
+同一镜像 SHA256 `979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107` 单次临时启动 Sending/Booting OKAY，30 秒内未见 ADB。用户视频 SHA256 `2f4c9875bed675984d05f2986786e3928ef20ccf05acfcd9cfafab1e61f1ed7a`，434 帧未见黄带。过去积极证据保留，但本轮未证实相同入口路径，不再将问题定在栈序言；转查实际固件与板级内存输入。[全局分析及新发现](<GLOBAL-HANDOFF-REVIEW.md>)。
+
 完整机器摘要与日志哈希：[trial-summary](<trial-summary.json>)。原始日志保留在本目录 trials 子目录；不以推算值冒充屏幕现象。

@@ -1,0 +1,12 @@
+--- a/Platforms/Xiaomi/vermeerPkg/Library/MemoryMapLib/MemoryMapLib.c
++++ b/Platforms/Xiaomi/vermeerPkg/Library/MemoryMapLib/MemoryMapLib.c
+@@ -64,7 +64,8 @@
+   // Second DRAM bank. Values carried over from the sheng (SM8550 tablet) SMEM usable-RAM table;
+   // the low entry is hardware-proven there. The K70 SMEM table is not read yet, so only this
+   // conservative low entry is exposed for first boot - the sheng 5 GiB high entry is dropped.
+-  {"DRAM bank 1 low", 0x880000000, 0x3B300000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
++  // K70 live memory/reg ends this run at 0x8B9D00000; do not span the omitted 2 MiB.
++  {"DRAM bank 1 low", 0x880000000, 0x39D00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv, WRITE_BACK_XN},
+   {"IMEM Base", 0x14680000, 0x0002A000, NoHob, MMAP_IO, INITIALIZED, Conv, NS_DEVICE},
+   {"IMEM Cookie Base", 0x146AA000, 0x00016000, AddDev, MMAP_IO, INITIALIZED, Conv, NS_DEVICE},
+   {"IPC_ROUTER_TOP", 0x00400000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},

@@ -95,5 +95,28 @@
     "write_translation_results_observed": false,
     "reboot_trigger_verified": false,
     "native_sub_sp_proven_in_v105": false
+  },
+  "evidence/mmu-local-20261202/trials/20261203T135113-V106-before-stack-store.jsonl": {
+    "source_video_sha256": "ac2764e12b93cca906658972eed14618f236c8acd86e74c335a2d3a2ebfadd93",
+    "review": "evidence/mmu-local-20261202/V106-BEFORE-STORE.md",
+    "association_basis": "Clip supplied after the single V106 trial; no on-screen build ID.",
+    "screen_evidence": "UniXNU menu, dark at PTS 4.833333, Redmi at PTS 9.333333; no cyan witness observed",
+    "all_frame_scan_count": 281,
+    "cyan_hit_frames": 0,
+    "blue_magenta_hit_frames": 0,
+    "native_sub_sp_proven_in_v106": false,
+    "reboot_trigger_verified": false
+  },
+  "evidence/mmu-local-20261202/trials/20261203T140121-V103-high-va-entry.jsonl": {
+    "source_video_sha256": "2f4c9875bed675984d05f2986786e3928ef20ccf05acfcd9cfafab1e61f1ed7a",
+    "review": "evidence/mmu-local-20261202/GLOBAL-HANDOFF-REVIEW.md",
+    "association_basis": "Clip supplied after unchanged V103 control following V106; no on-screen build ID.",
+    "all_frame_scan_count": 434,
+    "yellow_hit_frames": 0,
+    "blue_magenta_hit_frames": 0,
+    "screen_evidence": "UniXNU menu at PTS 4.833333, dark at PTS 9.666667; no yellow witness observed",
+    "historical_positive_reproduced": false,
+    "native_entry_proven_in_this_trial": false,
+    "reboot_trigger_verified": false
   }
 }

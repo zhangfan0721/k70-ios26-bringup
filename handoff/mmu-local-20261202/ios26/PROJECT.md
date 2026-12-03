@@ -4,7 +4,7 @@
 > 上下文被压缩后，从这里读起就能接上。
 >
 > **建立时间**：2026-11-29 02:30 (Asia/Shanghai)
-> **状态（2026-12-03 13:11，Asia/Shanghai）**：官方第 5 阶段「内核入口」。V102/V103 已确认 MMU 开启和原生 RET 到达高 VA `_arm_init`；V104 未见栈序言完成白带，V105 也未取得红/绿写翻译读数，尚未定位具体指令或栈映射故障。V106 不含 AT 的 SUB SP 后最小可达性对照已构建、18 项离线检查通过、未上机。根因、`arm_vm_init` 与 M2-full 待证。[V106 实现与判读](<evidence/mmu-local-20261202/V106-BEFORE-STORE.md>)。
+> **状态（2026-12-03 15:08，Asia/Shanghai）**：原样 V103 正对照也未复现黄带，暂停栈故障定位结论。全局分析从实际固件确认高内存 Conventional 区间跨过实机 live memory/reg 的 2 MiB 缺口；低地址旧风险区在打包固件中已 Reserved，C/I 旧问题也未残留。高区收紧候选补丁已准备但未应用、未重建或上机，尚未证明本次失败由此造成。根因及 M2-full 待证。[全局分析与证据](<evidence/mmu-local-20261202/GLOBAL-HANDOFF-REVIEW.md>)。
 
 ---
 

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T13:18:40.748579+08:00",
+  "generated_at": "2026-12-03T15:13:31.206065+08:00",
   "trials": [
     {
       "trial_log": "evidence/mmu-local-20261202/trials/20261202T232352-V99-off-5s.jsonl",
@@ -294,6 +294,57 @@
         "write_translation_results_observed": false,
         "reboot_trigger_verified": false,
         "native_sub_sp_proven_in_v105": false
+      }
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T135113-V106-before-stack-store.jsonl",
+      "log_sha256": "a2ef9e0a4c4aea5241a8c1d9ac6ab34729d6e46b2abc2ea57acce80f10a78859",
+      "variant": "V106-before-stack-store",
+      "mode": "before-stack-store-control",
+      "delay_seconds": 0,
+      "image_sha256": "da73cc254b517c86eb7469936c75e173252e85f33ae5007f775ff8a479393b11",
+      "started_wall": "2026-12-03T13:51:13.502022+08:00",
+      "screen_evidence": "UniXNU menu, dark at PTS 4.833333, Redmi at PTS 9.333333; no cyan witness observed",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.468s]\r\nBooting                                            OKAY [  0.099s]\r\nFinished. Total time: 1.637s\r\n",
+      "no_adb_in_window": true,
+      "video_evidence": {
+        "source_video_sha256": "ac2764e12b93cca906658972eed14618f236c8acd86e74c335a2d3a2ebfadd93",
+        "review": "evidence/mmu-local-20261202/V106-BEFORE-STORE.md",
+        "association_basis": "Clip supplied after the single V106 trial; no on-screen build ID.",
+        "screen_evidence": "UniXNU menu, dark at PTS 4.833333, Redmi at PTS 9.333333; no cyan witness observed",
+        "all_frame_scan_count": 281,
+        "cyan_hit_frames": 0,
+        "blue_magenta_hit_frames": 0,
+        "native_sub_sp_proven_in_v106": false,
+        "reboot_trigger_verified": false
+      }
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T140121-V103-high-va-entry.jsonl",
+      "log_sha256": "399be964adfc7d7684ff2c4857ce0010d552a5cfcb427bf72cb7f9496ac9c54a",
+      "variant": "V103-high-va-entry",
+      "mode": "high-va-entry",
+      "delay_seconds": 0,
+      "image_sha256": "979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107",
+      "started_wall": "2026-12-03T14:01:21.665640+08:00",
+      "screen_evidence": "UniXNU menu at PTS 4.833333, dark at PTS 9.666667; no yellow witness observed",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.425s]\r\nBooting                                            OKAY [  0.100s]\r\nFinished. Total time: 1.589s\r\n",
+      "no_adb_in_window": true,
+      "video_evidence": {
+        "source_video_sha256": "2f4c9875bed675984d05f2986786e3928ef20ccf05acfcd9cfafab1e61f1ed7a",
+        "review": "evidence/mmu-local-20261202/GLOBAL-HANDOFF-REVIEW.md",
+        "association_basis": "Clip supplied after unchanged V103 control following V106; no on-screen build ID.",
+        "all_frame_scan_count": 434,
+        "yellow_hit_frames": 0,
+        "blue_magenta_hit_frames": 0,
+        "screen_evidence": "UniXNU menu at PTS 4.833333, dark at PTS 9.666667; no yellow witness observed",
+        "historical_positive_reproduced": false,
+        "native_entry_proven_in_this_trial": false,
+        "reboot_trigger_verified": false
       }
     }
   ],

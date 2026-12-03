@@ -1,0 +1,19 @@
+{
+  "source_patch": "qualify-highbank-live-fdt.patch",
+  "git_apply_check": true,
+  "patch_applied": false,
+  "firmware_rebuilt": false,
+  "device_tested": false,
+  "old_high_bank_bytes": "0x3b300000",
+  "candidate_high_bank_bytes": "0x39d00000",
+  "excluded_gap_bytes": 2097152,
+  "temporarily_unadvertised_valid_tail_bytes": 20971520,
+  "kernel_owned_window_unchanged": {
+    "start": "0x880004000",
+    "size": "0x10000000",
+    "not_covered_by_live_memory_reg": [],
+    "no_map_overlaps": []
+  },
+  "retain_existing_low_gap_reservation": true,
+  "limits": "Conservative input-qualification experiment, not a confirmed boot-cause repair. Keep the existing CI low-gap reservation; do not replace a build tree with the older local source snapshot."
+}

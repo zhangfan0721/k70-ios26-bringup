@@ -1,0 +1,147 @@
+{
+  "live_fdt_sha256": "53611cfeb995e70b88b97a73838c626c62e5981862cca3361cb8d2bbfd2c21aa",
+  "source_sha256": "0767d8ac01dd5e86f67413014dc9106ffbc2543a50b929eec6b068a0a9d2cf60",
+  "packaged_stream_sha256": "54cc4888e77eae31bbc3a206395f5035b7bada95337bb86a59d3ea130727107c",
+  "memory_reg_ranges": [
+    {
+      "start": "0x80000000",
+      "size": "0xe00000",
+      "end_exclusive": "0x80e00000"
+    },
+    {
+      "start": "0x811d0000",
+      "size": "0x56e30000",
+      "end_exclusive": "0xd8000000"
+    },
+    {
+      "start": "0xd8140000",
+      "size": "0x20000",
+      "end_exclusive": "0xd8160000"
+    },
+    {
+      "start": "0xe7cb0000",
+      "size": "0x18350000",
+      "end_exclusive": "0x100000000"
+    },
+    {
+      "start": "0x880000000",
+      "size": "0x39d00000",
+      "end_exclusive": "0x8b9d00000"
+    },
+    {
+      "start": "0x8c0000000",
+      "size": "0xc0000000",
+      "end_exclusive": "0x980000000"
+    },
+    {
+      "start": "0x980000000",
+      "size": "0x180000000",
+      "end_exclusive": "0xb00000000"
+    },
+    {
+      "start": "0x8b9f00000",
+      "size": "0x1e00000",
+      "end_exclusive": "0x8bbd00000"
+    }
+  ],
+  "conventional_claims_outside_live_memory_reg": [
+    {
+      "name": "DRAM gap 0xE671D000",
+      "start": "0xe671d000",
+      "size": "0x190e3000",
+      "end_exclusive": "0xff800000",
+      "not_listed_in_live_memory_reg": [
+        {
+          "start": "0xe671d000",
+          "end_exclusive": "0xe7cb0000",
+          "bytes": 22622208
+        }
+      ],
+      "packaged_base_size_pair_offsets": [
+        "0x24cf94",
+        "0x2a832c",
+        "0x2da024"
+      ],
+      "packaged_descriptor_interpretations": [
+        {
+          "label": "DRAM gap 0xE671D000",
+          "hob_option": 1,
+          "resource_type": 5,
+          "resource_capability": "0x703c07",
+          "efi_memory_type": 0,
+          "arm_memory_attribute": 1
+        },
+        {
+          "label": "DRAM gap 0xE671D000",
+          "hob_option": 1,
+          "resource_type": 5,
+          "resource_capability": "0x703c07",
+          "efi_memory_type": 0,
+          "arm_memory_attribute": 1
+        },
+        {
+          "label": "DRAM gap 0xE671D000",
+          "hob_option": 1,
+          "resource_type": 5,
+          "resource_capability": "0x703c07",
+          "efi_memory_type": 0,
+          "arm_memory_attribute": 1
+        }
+      ],
+      "packaged_conventional_system_memory": false
+    },
+    {
+      "name": "DRAM bank 1 low",
+      "start": "0x880000000",
+      "size": "0x3b300000",
+      "end_exclusive": "0x8bb300000",
+      "not_listed_in_live_memory_reg": [
+        {
+          "start": "0x8b9d00000",
+          "end_exclusive": "0x8b9f00000",
+          "bytes": 2097152
+        }
+      ],
+      "packaged_base_size_pair_offsets": [
+        "0x24cfdc",
+        "0x2a8374",
+        "0x2da06c"
+      ],
+      "packaged_descriptor_interpretations": [
+        {
+          "label": "DRAM bank 1 low",
+          "hob_option": 1,
+          "resource_type": 0,
+          "resource_capability": "0x703c07",
+          "efi_memory_type": 7,
+          "arm_memory_attribute": 1
+        },
+        {
+          "label": "DRAM bank 1 low",
+          "hob_option": 1,
+          "resource_type": 0,
+          "resource_capability": "0x703c07",
+          "efi_memory_type": 7,
+          "arm_memory_attribute": 1
+        },
+        {
+          "label": "DRAM bank 1 low",
+          "hob_option": 1,
+          "resource_type": 0,
+          "resource_capability": "0x703c07",
+          "efi_memory_type": 7,
+          "arm_memory_attribute": 1
+        }
+      ],
+      "packaged_conventional_system_memory": true
+    }
+  ],
+  "current_owned_window": {
+    "start": "0x880004000",
+    "size": "0x10000000",
+    "not_covered_by_live_memory_reg": [],
+    "no_map_overlaps": []
+  },
+  "descriptor_layout": "Name[32], uint64 base/size, uint32 HOB/resource/attributes/EFI-type/ARM-attribute; resource attributes are 32-bit",
+  "limits": "Captured Android FDT is not a UEFI live memory map or SMEM proof. A missing Linux memory/reg range may be reserved/protected, not physically absent. Matching packaged base/size bytes is evidence of a descriptor pair, not runtime allocation. No mismatch is automatically attributed to this boot failure."
+}

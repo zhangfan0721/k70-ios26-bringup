@@ -1,0 +1,49 @@
+{
+  "image_sha256": "979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107",
+  "firmware_sha256": "625d0032ec7aeafc4c58aaad629a6e52113a1f9302ec6b73fe633839d70eb5ea",
+  "streams": [
+    {
+      "tag": "packaged-firmware",
+      "bytes": 1729602,
+      "sha256": "625d0032ec7aeafc4c58aaad629a6e52113a1f9302ec6b73fe633839d70eb5ea",
+      "local_file": "firmware-stream-00.bin",
+      "mz_signatures": 11,
+      "te_signatures": 14,
+      "pe_signatures": 0
+    },
+    {
+      "tag": "packaged-firmware/gzip@0x0",
+      "bytes": 3145920,
+      "sha256": "37ef154c98e14d25b0151f7417dc7ee91277d4ae8d1be8c7036bb052728602a1",
+      "local_file": "firmware-stream-01.bin",
+      "mz_signatures": 11,
+      "te_signatures": 16,
+      "pe_signatures": 0
+    },
+    {
+      "tag": "packaged-firmware/gzip@0x0/lzma@0xc0f0",
+      "bytes": 4632584,
+      "sha256": "54cc4888e77eae31bbc3a206395f5035b7bada95337bb86a59d3ea130727107c",
+      "local_file": "firmware-stream-02.bin",
+      "mz_signatures": 50,
+      "te_signatures": 2,
+      "pe_signatures": 55
+    }
+  ],
+  "active_loader_candidates": [
+    {
+      "sha256": "54f9f0928bfff1427eab8922a9969f5eec5fa239fcf49d2e43cbc12e0c5dfb78",
+      "bytes": 20992,
+      "stream": "packaged-firmware/gzip@0x0/lzma@0xc0f0",
+      "offset": "0x228ea4",
+      "file": "active-darwinboot-54f9f0928bff.efi",
+      "disassembly": "active-darwinboot-54f9f0928bff-disassembly.txt",
+      "contains_validated_text": true,
+      "sctlr_x4_isb_offsets": [
+        "0x3ca0"
+      ]
+    }
+  ],
+  "hardware_commands": 0,
+  "limits": "Packaged artifact analysis; identifying this driver does not prove a runtime call reached it or its post-ExitBootServices path."
+}

@@ -1,0 +1,97 @@
+Packaged driver SHA256 54f9f0928bfff1427eab8922a9969f5eec5fa239fcf49d2e43cbc12e0c5dfb78
+RVAs, not observed runtime PCs.
+    24bc: b1000ebf     	cmn	x21, #0x3
+    24c0: 540004e0     	b.eq	0x255c <.text+0x155c>
+    24c4: f0000008     	adrp	x8, 0x5000
+    24c8: 913f63e0     	add	x0, sp, #0xfd8
+    24cc: d10183a2     	sub	x2, x29, #0x60
+    24d0: f9403d08     	ldr	x8, [x8, #0x78]
+    24d4: d101a3a3     	sub	x3, x29, #0x68
+    24d8: d101c3a4     	sub	x4, x29, #0x70
+    24dc: aa1403e1     	mov	x1, x20
+    24e0: f907eff6     	str	x22, [sp, #0xfd8]
+    24e4: f9401d08     	ldr	x8, [x8, #0x38]
+    24e8: d63f0100     	blr	x8
+    24ec: b6f80060     	tbz	x0, #0x3f, 0x24f8 <.text+0x14f8>
+    24f0: b40003f5     	cbz	x21, 0x256c <.text+0x156c>
+    24f4: 940004e4     	bl	0x3884 <.text+0x2884>
+    24f8: f9400ae8     	ldr	x8, [x23, #0x10]
+    24fc: f85a03a1     	ldur	x1, [x29, #-0x60]
+    2500: f94002e0     	ldr	x0, [x23]
+    2504: f9407508     	ldr	x8, [x8, #0xe8]
+    2508: d63f0100     	blr	x8
+    250c: b7f801e0     	tbnz	x0, #0x3f, 0x2548 <.text+0x1548>
+    2510: f94083e8     	ldr	x8, [sp, #0x100]
+    2514: f9407be9     	ldr	x9, [sp, #0xf0]
+    2518: f94053e2     	ldr	x2, [sp, #0xa0]
+    251c: f94073e4     	ldr	x4, [sp, #0xe0]
+    2520: f94037e0     	ldr	x0, [sp, #0x68]
+    2524: f9405be3     	ldr	x3, [sp, #0xb0]
+    2528: 9b097d05     	mul	x5, x8, x9
+    252c: f947bfe8     	ldr	x8, [sp, #0xf78]
+    2530: f947b7e9     	ldr	x9, [sp, #0xf68]
+    2534: 8b020108     	add	x8, x8, x2
+    2538: cb090101     	sub	x1, x8, x9
+    253c: 940008b8     	bl	0x481c <.text+0x381c>
+    2540: 940004d1     	bl	0x3884 <.text+0x2884>
+    2544: 14000003     	b	0x2550 <.text+0x1550>
+    2548: eb1c001f     	cmp	x0, x28
+    254c: 54000040     	b.eq	0x2554 <.text+0x1554>
+    2550: 940004cd     	bl	0x3884 <.text+0x2884>
+    2554: d10006b5     	sub	x21, x21, #0x1
+    2558: 17ffffd9     	b	0x24bc <.text+0x14bc>
+    4814: d5384240     	mrs	x0, CurrentEL
+    4818: d65f03c0     	ret
+    481c: d5034fdf     	msr	DAIFSet, #0xf
+    4820: aa0403ec     	mov	x12, x4
+    4824: aa0503ed     	mov	x13, x5
+    4828: 8b030045     	add	x5, x2, x3
+    482c: d53b0026     	mrs	x6, CTR_EL0
+    4830: d3504cc6     	ubfx	x6, x6, #16, #4
+    4834: d2800087     	mov	x7, #0x4                // =4
+    4838: 9ac620e6     	lsl	x6, x7, x6
+    483c: d10004c7     	sub	x7, x6, #0x1
+    4840: 8a270044     	bic	x4, x2, x7
+    4844: d5033f9f     	dsb	sy
+    4848: d50b7e24     	dc	civac, x4
+    484c: 8b060084     	add	x4, x4, x6
+    4850: eb05009f     	cmp	x4, x5
+    4854: 54ffffa3     	b.lo	0x4848 <.text+0x3848>
+    4858: d5033f9f     	dsb	sy
+    485c: d508751f     	ic	iallu
+    4860: d5033f9f     	dsb	sy
+    4864: d5033fdf     	isb
+    4868: b400042c     	cbz	x12, 0x48ec <.text+0x38ec>
+    486c: f240099f     	tst	x12, #0x7
+    4870: 540003e1     	b.ne	0x48ec <.text+0x38ec>
+    4874: d342fdae     	lsr	x14, x13, #2
+    4878: 927df1ce     	and	x14, x14, #0xfffffffffffffff8
+    487c: b400038e     	cbz	x14, 0x48ec <.text+0x38ec>
+    4880: ab0e018e     	adds	x14, x12, x14
+    4884: 54000342     	b.hs	0x48ec <.text+0x38ec>
+    4888: d341fdaf     	lsr	x15, x13, #1
+    488c: 927df1ef     	and	x15, x15, #0xfffffffffffffff8
+    4890: ab0f018f     	adds	x15, x12, x15
+    4894: 540002c2     	b.hs	0x48ec <.text+0x38ec>
+    4898: d5381004     	mrs	x4, SCTLR_EL1
+    489c: 927ff884     	and	x4, x4, #0xfffffffffffffffe
+    48a0: d5181004     	msr	SCTLR_EL1, x4
+    48a4: d5033fdf     	isb
+    48a8: b400022c     	cbz	x12, 0x48ec <.text+0x38ec>
+    48ac: f240099f     	tst	x12, #0x7
+    48b0: 540001e1     	b.ne	0x48ec <.text+0x38ec>
+    48b4: 529fffea     	mov	w10, #0xffff            // =65535
+    48b8: 72bfe00a     	movk	w10, #0xff00, lsl #16
+    48bc: aa0c03e9     	mov	x9, x12
+    48c0: 91402190     	add	x16, x12, #0x8, lsl #12 // =0x8000
+    48c4: 2881292a     	stp	w10, w10, [x9], #0x8
+    48c8: eb10013f     	cmp	x9, x16
+    48cc: 54ffffc3     	b.lo	0x48c4 <.text+0x38c4>
+    48d0: d5033f9f     	dsb	sy
+    48d4: d508871f     	tlbi	vmalle1
+    48d8: d5033f9f     	dsb	sy
+    48dc: d5033fdf     	isb
+    48e0: 52801ff1     	mov	w17, #0xff              // =255
+    48e4: 72bffff1     	movk	w17, #0xffff, lsl #16
+    48e8: d61f0020     	br	x1
+    48ec: 14000000     	b	0x48ec <.text+0x38ec>

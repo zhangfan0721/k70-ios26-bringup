@@ -81,4 +81,10 @@ V106 以真机正例 V103 为基线，恢复 SUB SP，将见证移至第一条 S
 
 单次临时启动镜像 SHA256 `93ead53c4c81ba27005ad54c42e854aa3214467a8fbb1c7babb9e7bd13589e7b` Sending/Booting OKAY。用户照片附件 SHA256 `de21f9fab11e5b4a54888b7c0334cbd67ccfb7f2ba3e996d920f2787c50365a5` 可见蓝/品红/黄色宽带，支持本轮原生高 VA 入口/PACIBSP 后的可达性。原生 SUB SP 在此版本被探针分支替代，尚未执行。单次恢复不将内存缺口定为唯一根因。[完整结果与下一方向](<V107-RESULT-AND-DIRECTION.md>)。
 
+## 16:08 V108 与 17:02 V109 校准
+
+V108 录像未见宽青带，后续 Redmi；只读 Android 启动原因是粗粒度 bootloader，不作为故障 PC 或看门狗证据。[V108 完整结果](<V108-RESULT.md>)。
+
+V109-exception-calibration 单次临时启动 Sending/Booting OKAY，用户照片附件 SHA256 `94263f3c6c8bb5c19e44105bee094629cae51310df7f1d3eefec8aba0d22ceb1` 取得 ELR=`0xfffffff007c03fc0`、ESR=`0xf2000109`。与主动 BRK #0x109 精确对应，校准通过；复现版尚未启动，原未知重启原因未定案。[完整读数与外部参考](<V109-CALIBRATION-AND-REFERENCE.md>) · [新AI接续](<../../NEXT-AI-HANDOFF.md>)。
+
 完整机器摘要与日志哈希：[trial-summary](<trial-summary.json>)。原始日志保留在本目录 trials 子目录；不以推算值冒充屏幕现象。

@@ -190,6 +190,18 @@
       "boot_id_changed": null,
       "raw_timestamp_math_verified": null,
       "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
+    },
+    {
+      "variant": "V109-exception-calibration",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T170231-V109-exception-calibration.jsonl",
+      "trial_sha256": "825dbe4efc971ce56dba6100a9eeb16b687f28fec786d68a46cf2cfb16f19404",
+      "image_sha256": "401a140ccf65222fbf456cd74958fa6df2545e6ac005562a9bdb20302c1a448c",
+      "fastboot_boot_okay": true,
+      "no_adb_in_window": true,
+      "expected_screen_halt": true,
+      "boot_id_changed": null,
+      "raw_timestamp_math_verified": null,
+      "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
     }
   ],
   "all_checks_passed": true,

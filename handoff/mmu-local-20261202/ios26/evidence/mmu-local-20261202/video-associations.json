@@ -141,5 +141,22 @@
     "current_android_bootreason_property": "bootloader",
     "reset_trigger_proven": false,
     "native_sub_sp_execution_proven": false
+  },
+  "evidence/mmu-local-20261202/trials/20261203T170231-V109-exception-calibration.jsonl": {
+    "source_photo_sha256": "94263f3c6c8bb5c19e44105bee094629cae51310df7f1d3eefec8aba0d22ceb1",
+    "association_basis": "Photo submitted after the single V109 calibration trial; BRK address and immediate match the injected control.",
+    "review": "evidence/mmu-local-20261202/V109-CALIBRATION-AND-REFERENCE.md",
+    "screen_evidence": "User photo shows blue/magenta/orange bands and ten register rows; ELR FFFFFFF007C03FC0 and ESR 00000000F2000109 match the injected BRK calibration",
+    "calibration_verified": true,
+    "elr_el1": "0xfffffff007c03fc0",
+    "esr_el1": "0xf2000109",
+    "spsr_el1": "0x620003c4",
+    "sctlr_el1": "0xfc54793d",
+    "sp_el0": "0xfffffff007ed8000",
+    "handler_entry_sp": "0xfffffff007ee0000",
+    "current_el_raw": 4,
+    "vector_index": 0,
+    "previous_vbar_el1": "0xfffffff00752c000",
+    "unknown_reboot_cause_proven": false
   }
 }

@@ -1,6 +1,8 @@
 # V109：无栈 EL1 异常捕获，校准与复现两版已打包
 
-2026-12-03 16:51（Asia/Shanghai）。两版固件均与 V107 完全一致，尚未上机；没有新的设备命令。
+构建时间：2026-12-03 16:51（Asia/Shanghai），两版固件均与 V107 完全一致。
+
+**最新实机状态：17:02 校准版已通过，ELR/ESR 与主动 BRK 精确对应；复现版尚未上机。** [完整读数](<V109-CALIBRATION-AND-REFERENCE.md>)。用户已要求整理交接，后续由接手 AI 推进：[接续入口](<../../NEXT-AI-HANDOFF.md>)。
 
 ## 实现及边界
 
@@ -57,4 +59,4 @@ SPSR.M=4（EL1t）时，原故障栈看 06；M=5（EL1h）时结合 07，避免�
 
 [构建器](<../../scripts/prepare-exception-capture.py>) · [窗口调查](<exception-space.json>) · [两版清单](<controls/exception-capture-manifest.json>) · [捕获器源码](<controls/V109-handler.S>) · [安装器源码](<controls/V109-setup.S>) · [正常检查点源码](<controls/V109-probe.S>)
 
-**重要边界：** 安装点以前的故障、EL2/EL3 陷入、被屏蔽的 SError、外部复位以及捕获器自身的映射/显示失败，仍可能没有记录。即使校准通过，复现版无画面也不等于没有发生异常。当前没有任何 V109 真机结果，不据此宣称已有 ELR/ESR 或根因。
+**重要边界：** 安装点以前的故障、EL2/EL3 陷入、被屏蔽的 SError、外部复位以及捕获器自身的映射/显示失败，仍可能没有记录。即使校准通过，复现版无画面也不等于没有发生异常。当前已有主动 BRK 校准的 ELR/ESR 真机结果，尚无复现版的未知故障现场，不据此宣称已找到原重启根因。

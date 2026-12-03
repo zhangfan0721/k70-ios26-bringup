@@ -1,0 +1,80 @@
+{
+  "repository": "qusno1/UniXNU-vermeer",
+  "commit": "2b350fb0ed773978e59f5fceb595ca0edf93648a",
+  "fetched": [
+    {
+      "path": "README.md",
+      "git_blob_sha1": "9e21b99ff5fa79998b6b466d04af689f3d099e17",
+      "bytes": 3825,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/README.md"
+    },
+    {
+      "path": "board.toml",
+      "git_blob_sha1": "ba43556eda146f37ed564aa357c32b7d8c301753",
+      "bytes": 16851,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/board.toml"
+    },
+    {
+      "path": "package/BootReset.c",
+      "git_blob_sha1": "865841fbe90c0c5ce804e731309ddc5b8f218d70",
+      "bytes": 732,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/package/BootReset.c"
+    },
+    {
+      "path": "package/BootWatchdogPolicy.c",
+      "git_blob_sha1": "b88e0e053f2fb893d6fd8baaa2ec5f1a15a91308",
+      "bytes": 708,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/package/BootWatchdogPolicy.c"
+    },
+    {
+      "path": "patches/xnu/series",
+      "git_blob_sha1": "548bd1ec8e5a07fbe82f9bf6240412b22bac0af4",
+      "bytes": 226,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/patches/xnu/series"
+    },
+    {
+      "path": "patches/xnu/vermeer-framebuffer-console.patch",
+      "git_blob_sha1": "28a2d0ac0427c8b06d2e7ad7813d73150c46704d",
+      "bytes": 1055,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/patches/xnu/vermeer-framebuffer-console.patch"
+    },
+    {
+      "path": "patches/xnu/vermeer-kernel-stack-shift.patch",
+      "git_blob_sha1": "966bb191db31da349f46dd39b6c36cb27d6d8b09",
+      "bytes": 1323,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/patches/xnu/vermeer-kernel-stack-shift.patch"
+    },
+    {
+      "path": "porting.toml",
+      "git_blob_sha1": "be12646318d6eb5f227344fb68b46a25459d0bf8",
+      "bytes": 79287,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/porting.toml"
+    },
+    {
+      "path": "reports/2026-11-09-uefi-menu.md",
+      "git_blob_sha1": "03863a54aa90c9402d6d2989e4d67920d231d190",
+      "bytes": 2807,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/reports/2026-11-09-uefi-menu.md"
+    },
+    {
+      "path": "reports/2026-11-10-framebuffer-console-and-apfs.md",
+      "git_blob_sha1": "ce229038842ef7e6bd4b98bae1d4d8dd1da65f6f",
+      "bytes": 5773,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/reports/2026-11-10-framebuffer-console-and-apfs.md"
+    },
+    {
+      "path": "reports/2026-11-10-kernel-to-bsd-init.md",
+      "git_blob_sha1": "5419c007e3d3bade10de0ea181c7792e414b7fb0",
+      "bytes": 5280,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/reports/2026-11-10-kernel-to-bsd-init.md"
+    },
+    {
+      "path": "scripts/patch-xnu-entry-probe.py",
+      "git_blob_sha1": "a80d3eb9a69ac453f981ea19657eb5e41312ffff",
+      "bytes": 20577,
+      "source_url": "https://github.com/qusno1/UniXNU-vermeer/blob/2b350fb0ed773978e59f5fceb595ca0edf93648a/scripts/patch-xnu-entry-probe.py"
+    }
+  ],
+  "errors": [],
+  "downloaded_code_executed": false
+}

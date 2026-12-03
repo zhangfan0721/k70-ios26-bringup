@@ -67,6 +67,8 @@ def main():
     rels += ['scripts/firmware-containers.py','scripts/prepare-mmu-highbank.py','scripts/prepare-mmu-qualified-before-store.py','scripts/inspect-exception-space.py','scripts/prepare-exception-capture.py','scripts/capture-current-boot-reason.py']
     ev += ['V108-RESULT.md','video/d49179e02eee9afc/diagnostic-color-scan-v2.json','bootreason-snapshots/20261203T161955-after-v108.json']
     ev += ['V109-EXCEPTION-CAPTURE.md','exception-space.json','controls/exception-capture-manifest.json','v109-calibration-offline-plan.json','v109-repro-offline-plan.json']
+    rels += ['NEXT-AI-HANDOFF.md','scripts/fetch-qusno1-reference.py']
+    ev += ['V109-CALIBRATION-AND-REFERENCE.md','reference-qusno1/reference-manifest.json']
     ev += ['controls/V109-'+kind+'.S' for kind in ['handler','setup','probe']]
     ev += [f'controls/V109-exception-{mode}-{kind}-disassembly.txt' for mode in ['calibration','repro'] for kind in ['entry','handler','vectors','setup','probe']]
     ev += ['V108-QUALIFIED-BEFORE-STORE.md','controls/qualified-before-store-manifest.json','v108-offline-plan.json']

@@ -83,5 +83,17 @@
     "redmi_visible_pts_s": 14.5,
     "reboot_trigger_verified": false,
     "native_stack_prologue_proven": false
+  },
+  "evidence/mmu-local-20261202/trials/20261203T130133-V105-stack-write-translation.jsonl": {
+    "source_video_sha256": "c61edca954fd4b94e3501503f358eef31ecc82132b18b9e04e6b22a579634e72",
+    "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+    "association_basis": "Clip supplied after the single V105 trial; no on-screen build ID.",
+    "screen_evidence": "UniXNU menu/scanout transition, dark display, later Redmi; no red or green diagnostic marker observed",
+    "all_frame_scan_count": 413,
+    "diagnostic_band_hit_frames": {"blue": 0, "magenta": 0, "green": 0, "red": 0, "white": 0},
+    "redmi_visible_pts_s": 13.733333,
+    "write_translation_results_observed": false,
+    "reboot_trigger_verified": false,
+    "native_sub_sp_proven_in_v105": false
   }
 }

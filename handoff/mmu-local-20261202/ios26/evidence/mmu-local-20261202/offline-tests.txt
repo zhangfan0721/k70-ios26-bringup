@@ -15,8 +15,9 @@ test_readback_adb_absence_is_not_execution_proof (__main__.Gates.test_readback_a
 test_screen_halt_dry_run_and_operator_gate (__main__.Gates.test_screen_halt_dry_run_and_operator_gate) ... ok
 test_v104_preserves_native_stack_and_reuses_v103_witness (__main__.Gates.test_v104_preserves_native_stack_and_reuses_v103_witness) ... ok
 test_v105_queries_actual_sp_before_first_store (__main__.Gates.test_v105_queries_actual_sp_before_first_store) ... ok
+test_v106_minimal_control_after_native_sub_sp (__main__.Gates.test_v106_minimal_control_after_native_sub_sp) ... ok
 
 ----------------------------------------------------------------------
-Ran 17 tests in 28.617s
+Ran 18 tests in 32.398s
 
 OK

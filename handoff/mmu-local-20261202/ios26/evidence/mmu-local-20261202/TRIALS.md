@@ -63,4 +63,10 @@ V102（SHA256 `adc51f22f816b9894cec717d678368d4f6f764820b4bd3b79a56f7a835135ba7`
 
 镜像 SHA256 `27ab1cad06f73e3e70de4ee27bb4ccbeedf831fee7b1d5e82297a4214f4b4c2e` 单次临时启动 OKAY；只读查询 slot a、30 秒内未见 ADB。用户视频 484 帧未见预期白带，画面从 UniXNU 菜单转暗，14.500 秒帧出现 Redmi。重启触发原因未核实，不视为某条 `stp` 已失败的证据。见 [构建与后续诊断](<V104-STACK.md>)。[录像判读](<VIDEO-REVIEW.md>)。
 
+## 13:01 V105：未取得写翻译读数；V106 最小对照待测
+
+V105 镜像 SHA256 `5db80ad3c1db8c2313b9c7b0ad06dc7809b9d8933922324e0aa6d0e831a1d18b` 单次临时启动 Sending/Booting OKAY，启动前只读 slot a，30 秒观察未见 ADB。用户视频 413 帧无红/绿见证，13.733333 秒末帧出现 Redmi；重启原因未核实。V105 没有提供栈写翻译报错证据，V104/V105 阴性也不能直接定位到具体指令。[完整判读](<VIDEO-REVIEW.md>)。
+
+V106 以真机正例 V103 为基线，恢复 SUB SP，将见证移至第一条 STP 前，去掉 AT，仅改四个指令字（含两条改色），青带代表到达。镜像 SHA256 `da73cc254b517c86eb7469936c75e173252e85f33ae5007f775ff8a479393b11`，18 项离线检查通过，尚未上机。[差分与后续分支](<V106-BEFORE-STORE.md>)。
+
 完整机器摘要与日志哈希：[trial-summary](<trial-summary.json>)。原始日志保留在本目录 trials 子目录；不以推算值冒充屏幕现象。

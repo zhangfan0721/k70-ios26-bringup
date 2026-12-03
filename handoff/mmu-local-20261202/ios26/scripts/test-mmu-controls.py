@@ -96,7 +96,7 @@ class Gates(unittest.TestCase):
             r.main();popen.assert_not_called()
     def test_screen_halt_dry_run_and_operator_gate(self):
         collector=str(ROOT/'scripts/boot-mmu-control.py')
-        for variant in ('V102-mmu-readback','V103-high-va-entry','V104-arm-init-stack','V105-stack-write-translation'):
+        for variant in ('V102-mmu-readback','V103-high-va-entry','V104-arm-init-stack','V105-stack-write-translation','V106-before-stack-store'):
             with self.subTest(variant=variant):
                 dry=subprocess.run(['python3',collector,variant,'--adb','/nonexistent/adb','--fastboot','/nonexistent/fastboot'],capture_output=True,text=True)
                 self.assertEqual(dry.returncode,0,dry.stderr)
@@ -163,6 +163,22 @@ class Gates(unittest.TestCase):
         for text in ('mov\tx8, sp','at\ts1e1w, x8','mrs\tx9, PAR_EL1','at\ts1e1w, x8','mrs\tx10, PAR_EL1','br\tx16','msr\tSCTLR_EL1, x7','isb','ldr\tx1, [x20, #0x28]','tst\tx9, #0x1','csel\tw6, w13, w12, eq','stp\tw6, w6'):
             pos=cave.index(text,pos)+len(text)
         self.assertNotIn('[sp',cave)
+    def test_v106_minimal_control_after_native_sub_sp(self):
+        controls=OUT/'controls';name='V106-before-stack-store';entry=0xfffffff007c03fbc
+        v=json.loads((controls/'before-store-manifest.json').read_text())['variants'][0]
+        kernel=(controls/(name+'.macho')).read_bytes();old=(controls/'V103-high-va-entry.macho').read_bytes()
+        self.assertEqual(b.sha(kernel),v['kernel_sha256'])
+        self.assertEqual(len(kernel),len(old))
+        expected={b.off(entry+4),b.off(entry+8),b.off(b.CAVE)+0x64,b.off(b.CAVE)+0x68}
+        self.assertEqual({i & ~3 for i,(x,y) in enumerate(zip(old,kernel)) if x!=y},expected)
+        self.assertEqual(b.word(kernel,entry+4),0xd10343ff)
+        self.assertEqual(b.word(kernel,entry+8),b.branch(entry+8,b.CAVE))
+        self.assertEqual(b.word(kernel,b.CAVE+0x64),0x529fffe6)
+        self.assertEqual(b.word(kernel,b.CAVE+0x68),0x72bfe006)
+        self.assertEqual(b.word(kernel,0xfffffff007533450),0xd65f03c0)
+        cave=(controls/(name+'-cave-disassembly.txt')).read_text()
+        self.assertNotIn('\tat\t',cave);self.assertNotIn('[sp',cave)
+        self.assertNotIn('PAR_EL1',cave)
     def test_readback_adb_absence_is_not_execution_proof(self):
         v=json.loads((OUT/'controls/readback-manifest.json').read_text())['variants'][0]
         fake_run=[subprocess.CompletedProcess([],0,b'',b''),subprocess.CompletedProcess([],0,b'',b'product: vermeer'),subprocess.CompletedProcess([],0,b'',b'current-slot: a'),subprocess.CompletedProcess([],0,b'',b'')]

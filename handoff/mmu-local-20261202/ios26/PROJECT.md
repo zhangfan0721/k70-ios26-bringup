@@ -4,7 +4,7 @@
 > 上下文被压缩后，从这里读起就能接上。
 >
 > **建立时间**：2026-11-29 02:30 (Asia/Shanghai)
-> **状态（2026-12-03 12:47，Asia/Shanghai）**：官方第 5 阶段「内核入口」。V102/V103 已确认 MMU 开启和原生 RET 到达高 VA `_arm_init`；V104 未见栈序言完成白带。V105 首笔 STP 前的实际 SP 两端写翻译诊断已构建、17 项离线检查通过、尚未上机。根因、`arm_vm_init` 与 M2-full 仍待证。[V105 实现与判读](<evidence/mmu-local-20261202/V105-STACK-WRITE.md>)。
+> **状态（2026-12-03 13:11，Asia/Shanghai）**：官方第 5 阶段「内核入口」。V102/V103 已确认 MMU 开启和原生 RET 到达高 VA `_arm_init`；V104 未见栈序言完成白带，V105 也未取得红/绿写翻译读数，尚未定位具体指令或栈映射故障。V106 不含 AT 的 SUB SP 后最小可达性对照已构建、18 项离线检查通过、未上机。根因、`arm_vm_init` 与 M2-full 待证。[V106 实现与判读](<evidence/mmu-local-20261202/V106-BEFORE-STORE.md>)。
 
 ---
 

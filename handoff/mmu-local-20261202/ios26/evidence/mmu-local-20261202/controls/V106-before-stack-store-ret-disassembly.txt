@@ -1,0 +1,13 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V106-before-stack-store.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007533298 <common_start>:
+fffffff007533438: d2a00600     	mov	x0, #0x300000   ; =3145728
+fffffff00753343c: d5181040     	msr	CPACR_EL1, x0
+fffffff007533440: d518d09f     	msr	TPIDR_EL1, xzr
+fffffff007533444: b5000095     	cbnz	x21, 0xfffffff007533454 <common_start+0x1bc>
+fffffff007533448: 8b160280     	add	x0, x20, x22
+fffffff00753344c: cb170000     	sub	x0, x0, x23
+fffffff007533450: d65f03c0     	ret

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T12:16:21.196853+08:00",
+  "generated_at": "2026-12-03T13:18:40.748579+08:00",
   "trials": [
     {
       "trial_log": "evidence/mmu-local-20261202/trials/20261202T232352-V99-off-5s.jsonl",
@@ -262,6 +262,38 @@
         "redmi_visible_pts_s": 14.5,
         "reboot_trigger_verified": false,
         "native_stack_prologue_proven": false
+      }
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T130133-V105-stack-write-translation.jsonl",
+      "log_sha256": "ef785d8095242dae2a44acd47e8228ba408214069264c455a33dae8d8ae8ac2a",
+      "variant": "V105-stack-write-translation",
+      "mode": "stack-write-translation",
+      "delay_seconds": 0,
+      "image_sha256": "5db80ad3c1db8c2313b9c7b0ad06dc7809b9d8933922324e0aa6d0e831a1d18b",
+      "started_wall": "2026-12-03T13:01:33.458101+08:00",
+      "screen_evidence": "UniXNU menu/scanout transition, dark display, later Redmi; no red or green diagnostic marker observed",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.483s]\r\nBooting                                            OKAY [  0.101s]\r\nFinished. Total time: 1.627s\r\n",
+      "no_adb_in_window": true,
+      "video_evidence": {
+        "source_video_sha256": "c61edca954fd4b94e3501503f358eef31ecc82132b18b9e04e6b22a579634e72",
+        "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+        "association_basis": "Clip supplied after the single V105 trial; no on-screen build ID.",
+        "screen_evidence": "UniXNU menu/scanout transition, dark display, later Redmi; no red or green diagnostic marker observed",
+        "all_frame_scan_count": 413,
+        "diagnostic_band_hit_frames": {
+          "blue": 0,
+          "magenta": 0,
+          "green": 0,
+          "red": 0,
+          "white": 0
+        },
+        "redmi_visible_pts_s": 13.733333,
+        "write_translation_results_observed": false,
+        "reboot_trigger_verified": false,
+        "native_sub_sp_proven_in_v105": false
       }
     }
   ],

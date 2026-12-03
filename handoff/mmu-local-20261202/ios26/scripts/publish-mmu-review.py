@@ -57,6 +57,9 @@ def main():
     rels.append('scripts/prepare-mmu-stack-write.py')
     ev += ['V105-STACK-WRITE.md','controls/stack-write-manifest.json']
     ev += [f'controls/V105-stack-write-translation-{kind}-disassembly.txt' for kind in ['cave','entry']]
+    rels += ['scripts/prepare-mmu-before-store.py','scripts/scan-mmu-diagnostic-colors.py']
+    ev += ['V106-BEFORE-STORE.md','controls/before-store-manifest.json','video/c61edca954fd4b94/diagnostic-color-scan.json']
+    ev += [f'controls/V106-before-stack-store-{kind}-disassembly.txt' for kind in ['cave','entry','ret']]
     interruption_path=OUT/'interrupted-trials.json'
     interruptions=json.loads(interruption_path.read_text()) if interruption_path.exists() else {}
     if interruption_path.exists():ev.append('interrupted-trials.json')

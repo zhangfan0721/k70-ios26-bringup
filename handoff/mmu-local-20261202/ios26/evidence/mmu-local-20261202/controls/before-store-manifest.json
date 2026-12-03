@@ -1,0 +1,31 @@
+{
+  "baseline_boot_sha256": "979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107",
+  "baseline_kernel_sha256": "439e7959fe82cdcd095f941b0d527986d81f03f453d4282eb07ddf7a34f98122",
+  "variants": [
+    {
+      "name": "V106-before-stack-store",
+      "mode": "before-stack-store-control",
+      "delay_seconds": 0,
+      "image": "evidence/mmu-local-20261202/controls/V106-before-stack-store.img",
+      "sha256": "da73cc254b517c86eb7469936c75e173252e85f33ae5007f775ff8a479393b11",
+      "kernel_sha256": "22ba94eb71e977169b0acf09aecfd893ad37212bfb9dfeb003695e498dfdb6c7",
+      "bytes": 68845568,
+      "code_bytes": 132,
+      "entry_patch": "0xfffffff007c03fc4",
+      "changed_instruction_vas_from_v103": [
+        "0xfffffff007c03fc0",
+        "0xfffffff007c03fc4",
+        "0xfffffff007531624",
+        "0xfffffff007531628"
+      ],
+      "expected_terminal_behavior": "screen_halt",
+      "observation_window_s": 30,
+      "no_automatic_reset": true,
+      "band3": "cyan after native SUB SP and existing V103 high-PC, PA-equal-alias and M=1 guards; no AT query or real stack store",
+      "independent_fat_all_files_verified": true,
+      "header_id_correct": true
+    }
+  ],
+  "device_execution": "NOT RUN",
+  "limits": "Cyan witnesses SUB SP completed before first native stack store. No cyan does not isolate SUB SP failure; re-establish the entry control. No actual stack write or translation claim."
+}

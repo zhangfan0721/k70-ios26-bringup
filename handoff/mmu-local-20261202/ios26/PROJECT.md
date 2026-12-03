@@ -4,7 +4,7 @@
 > 上下文被压缩后，从这里读起就能接上。
 >
 > **建立时间**：2026-11-29 02:30 (Asia/Shanghai)
-> **状态（2026-12-03 15:27，Asia/Shanghai）**：V107 高内存范围资格化镜像已打包、未上机。仅修改实际固件四份高区长度（包含外层 SEC），XNU、完整 FAT、BootShim 与附加 DTB 保持不变；重复打包及针对性封装检查通过。此输入差异尚未被证实是原失败根因。[V107 产物与验证](<evidence/mmu-local-20261202/V107-HIGHBANK.md>)。
+> **状态（2026-12-03 15:36 真机试验，Asia/Shanghai）**：V107 照片出现蓝/品红/黄带，原生 RET 到高 VA `_arm_init` 并越过 PACIBSP 的见证恢复；尚未执行 SUB SP 或栈存储。高内存修正的因果证据仍需区分于单次恢复。下一步固定 V107 固件验证 SUB SP 后可达性。[结果、分析与接续方向](<evidence/mmu-local-20261202/V107-RESULT-AND-DIRECTION.md>)。
 
 ---
 

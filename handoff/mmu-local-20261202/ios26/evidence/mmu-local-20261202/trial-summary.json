@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T15:13:31.206065+08:00",
+  "generated_at": "2026-12-03T15:44:37.550350+08:00",
   "trials": [
     {
       "trial_log": "evidence/mmu-local-20261202/trials/20261202T232352-V99-off-5s.jsonl",
@@ -345,6 +345,31 @@
         "historical_positive_reproduced": false,
         "native_entry_proven_in_this_trial": false,
         "reboot_trigger_verified": false
+      }
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T153649-V107-highbank-qualified.jsonl",
+      "log_sha256": "df2e35c73a02444a999796f7bee5c0254dab2fcfdcd2bd1b5470ecb7447da4f3",
+      "variant": "V107-highbank-qualified",
+      "mode": "firmware-highbank-qualification",
+      "delay_seconds": 0,
+      "image_sha256": "93ead53c4c81ba27005ad54c42e854aa3214467a8fbb1c7babb9e7bd13589e7b",
+      "started_wall": "2026-12-03T15:36:49.535874+08:00",
+      "screen_evidence": "Thin cyan loader line, broad blue and magenta bands, followed by a broad yellow band",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67228 KB)                      OKAY [  1.438s]\r\nBooting                                            OKAY [  0.100s]\r\nFinished. Total time: 1.600s\r\n",
+      "no_adb_in_window": true,
+      "video_evidence": {
+        "source_photo_sha256": "de21f9fab11e5b4a54888b7c0334cbd67ccfb7f2ba3e996d920f2787c50365a5",
+        "association_basis": "User supplied the photo after the single V107 trial; display has no explicit build ID.",
+        "screen_evidence": "Thin cyan loader line, broad blue and magenta bands, followed by a broad yellow band",
+        "review": "evidence/mmu-local-20261202/V107-RESULT-AND-DIRECTION.md",
+        "native_entry_witness_observed": true,
+        "passed_pacibsp": true,
+        "native_sub_sp_executed": false,
+        "stack_store_executed": false,
+        "memory_gap_causality_proven": false
       }
     }
   ],

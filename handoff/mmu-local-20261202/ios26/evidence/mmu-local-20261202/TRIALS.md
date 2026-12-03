@@ -77,4 +77,8 @@ V106 以真机正例 V103 为基线，恢复 SUB SP，将见证移至第一条 S
 
 同一镜像 SHA256 `979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107` 单次临时启动 Sending/Booting OKAY，30 秒内未见 ADB。用户视频 SHA256 `2f4c9875bed675984d05f2986786e3928ef20ccf05acfcd9cfafab1e61f1ed7a`，434 帧未见黄带。过去积极证据保留，但本轮未证实相同入口路径，不再将问题定在栈序言；转查实际固件与板级内存输入。[全局分析及新发现](<GLOBAL-HANDOFF-REVIEW.md>)。
 
+## 15:36 V107：本轮照片取得黄带见证
+
+单次临时启动镜像 SHA256 `93ead53c4c81ba27005ad54c42e854aa3214467a8fbb1c7babb9e7bd13589e7b` Sending/Booting OKAY。用户照片附件 SHA256 `de21f9fab11e5b4a54888b7c0334cbd67ccfb7f2ba3e996d920f2787c50365a5` 可见蓝/品红/黄色宽带，支持本轮原生高 VA 入口/PACIBSP 后的可达性。原生 SUB SP 在此版本被探针分支替代，尚未执行。单次恢复不将内存缺口定为唯一根因。[完整结果与下一方向](<V107-RESULT-AND-DIRECTION.md>)。
+
 完整机器摘要与日志哈希：[trial-summary](<trial-summary.json>)。原始日志保留在本目录 trials 子目录；不以推算值冒充屏幕现象。

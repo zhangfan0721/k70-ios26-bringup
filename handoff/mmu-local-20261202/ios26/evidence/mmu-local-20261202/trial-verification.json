@@ -166,6 +166,18 @@
       "boot_id_changed": null,
       "raw_timestamp_math_verified": null,
       "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
+    },
+    {
+      "variant": "V107-highbank-qualified",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T153649-V107-highbank-qualified.jsonl",
+      "trial_sha256": "df2e35c73a02444a999796f7bee5c0254dab2fcfdcd2bd1b5470ecb7447da4f3",
+      "image_sha256": "93ead53c4c81ba27005ad54c42e854aa3214467a8fbb1c7babb9e7bd13589e7b",
+      "fastboot_boot_okay": true,
+      "no_adb_in_window": true,
+      "expected_screen_halt": true,
+      "boot_id_changed": null,
+      "raw_timestamp_math_verified": null,
+      "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
     }
   ],
   "all_checks_passed": true,

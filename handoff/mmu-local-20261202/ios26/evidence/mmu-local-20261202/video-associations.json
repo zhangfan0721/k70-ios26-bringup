@@ -118,5 +118,16 @@
     "historical_positive_reproduced": false,
     "native_entry_proven_in_this_trial": false,
     "reboot_trigger_verified": false
+  },
+  "evidence/mmu-local-20261202/trials/20261203T153649-V107-highbank-qualified.jsonl": {
+    "source_photo_sha256": "de21f9fab11e5b4a54888b7c0334cbd67ccfb7f2ba3e996d920f2787c50365a5",
+    "association_basis": "User supplied the photo after the single V107 trial; display has no explicit build ID.",
+    "screen_evidence": "Thin cyan loader line, broad blue and magenta bands, followed by a broad yellow band",
+    "review": "evidence/mmu-local-20261202/V107-RESULT-AND-DIRECTION.md",
+    "native_entry_witness_observed": true,
+    "passed_pacibsp": true,
+    "native_sub_sp_executed": false,
+    "stack_store_executed": false,
+    "memory_gap_causality_proven": false
   }
 }

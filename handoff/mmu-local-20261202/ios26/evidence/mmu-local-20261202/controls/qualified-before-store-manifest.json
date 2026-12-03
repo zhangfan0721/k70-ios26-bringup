@@ -1,0 +1,34 @@
+{
+  "baseline_boot_sha256": "93ead53c4c81ba27005ad54c42e854aa3214467a8fbb1c7babb9e7bd13589e7b",
+  "baseline_kernel_sha256": "439e7959fe82cdcd095f941b0d527986d81f03f453d4282eb07ddf7a34f98122",
+  "reused_kernel": "V106-before-stack-store",
+  "variants": [
+    {
+      "name": "V108-qualified-before-stack-store",
+      "mode": "qualified-before-stack-store",
+      "delay_seconds": 0,
+      "image": "evidence/mmu-local-20261202/controls/V108-qualified-before-stack-store.img",
+      "sha256": "cd2ea7abdb1448453a44064bffcd466210550612f33f7f92689d676f48700890",
+      "kernel_sha256": "22ba94eb71e977169b0acf09aecfd893ad37212bfb9dfeb003695e498dfdb6c7",
+      "bytes": 68841472,
+      "firmware_sha256": "b52d67a41bcc50ad0b33bb62a5157e0f531eee34c6e6a9a1eb5fb2591f57d3c1",
+      "firmware_byte_identical_to_v107": true,
+      "changed_instruction_vas_from_v107": [
+        "0xfffffff007c03fc0",
+        "0xfffffff007c03fc4",
+        "0xfffffff007531624",
+        "0xfffffff007531628"
+      ],
+      "native_sub_sp_preserved": true,
+      "first_native_stp_not_executed": true,
+      "expected_terminal_behavior": "screen_halt",
+      "observation_window_s": 30,
+      "no_automatic_reset": true,
+      "band3": "broad cyan after native SUB SP, before first STP; distinct from thin loader cyan line",
+      "independent_fat_all_files_verified": true,
+      "header_id_correct": true
+    }
+  ],
+  "device_execution": "NOT RUN",
+  "limits": "Cyan witnesses the native SUB SP path before the first stack store. No cyan does not identify a faulting instruction. No translation or real STP success claim."
+}

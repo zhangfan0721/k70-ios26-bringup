@@ -64,7 +64,9 @@ def main():
     ev.append('v106-path-audit.json')
     ev += ['diagnostic-color-tests.json','video/c61edca954fd4b94/diagnostic-color-scan-v2.json']
     rels += ['scripts/inspect-active-firmware-handoff.py','scripts/compare-handoff-memory-map.py','scripts/prepare-highbank-qualification.py']
-    rels += ['scripts/firmware-containers.py','scripts/prepare-mmu-highbank.py']
+    rels += ['scripts/firmware-containers.py','scripts/prepare-mmu-highbank.py','scripts/prepare-mmu-qualified-before-store.py']
+    ev += ['V108-QUALIFIED-BEFORE-STORE.md','controls/qualified-before-store-manifest.json','v108-offline-plan.json']
+    ev += [f'controls/V108-qualified-before-stack-store-{kind}-disassembly.txt' for kind in ['entry','cave']]
     ev += ['V107-HIGHBANK.md','V107-RESULT-AND-DIRECTION.md','controls/highbank-manifest.json','global-handoff-20261203/firmware-container-layout.json','v107-offline-plan.json']
     ev += ['GLOBAL-HANDOFF-REVIEW.md','video/ac2764e12b93cca9/diagnostic-color-scan-v2.json','video/2f4c9875bed67598/diagnostic-color-scan-v2.json']
     ev += ['global-handoff-20261203/'+x for x in ['active-firmware-report.json','packaged-handoff-selected-disassembly.txt','memory-map-comparison.json','qualify-highbank-live-fdt.patch','highbank-qualification-candidate.json']]

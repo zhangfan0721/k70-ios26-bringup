@@ -4,7 +4,7 @@
 > 上下文被压缩后，从这里读起就能接上。
 >
 > **建立时间**：2026-11-29 02:30 (Asia/Shanghai)
-> **状态（2026-12-03 15:36 真机试验，Asia/Shanghai）**：V107 照片出现蓝/品红/黄带，原生 RET 到高 VA `_arm_init` 并越过 PACIBSP 的见证恢复；尚未执行 SUB SP 或栈存储。高内存修正的因果证据仍需区分于单次恢复。下一步固定 V107 固件验证 SUB SP 后可达性。[结果、分析与接续方向](<evidence/mmu-local-20261202/V107-RESULT-AND-DIRECTION.md>)。
+> **状态（2026-12-03 15:58，Asia/Shanghai）**：V107 黄带积极证据保留。V108 已打包、未上机：固件与 V107 逐字节相同，内核只变四个指令字，检查原生 SUB SP 后、首笔 STP 前的宽青带。针对性差分、独立 FAT 回读及离线启动计划已通过，未重复旧套件。[V108 记录](<evidence/mmu-local-20261202/V108-QUALIFIED-BEFORE-STORE.md>)。
 
 ---
 

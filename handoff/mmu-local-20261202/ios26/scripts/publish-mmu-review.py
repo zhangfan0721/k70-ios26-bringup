@@ -62,6 +62,7 @@ def main():
     ev += [f'controls/V106-before-stack-store-{kind}-disassembly.txt' for kind in ['cave','entry','ret']]
     rels.append('scripts/audit-mmu-before-store-path.py')
     ev.append('v106-path-audit.json')
+    ev += ['diagnostic-color-tests.json','video/c61edca954fd4b94/diagnostic-color-scan-v2.json']
     interruption_path=OUT/'interrupted-trials.json'
     interruptions=json.loads(interruption_path.read_text()) if interruption_path.exists() else {}
     if interruption_path.exists():ev.append('interrupted-trials.json')

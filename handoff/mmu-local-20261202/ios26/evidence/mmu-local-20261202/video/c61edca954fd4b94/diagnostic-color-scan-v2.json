@@ -1,0 +1,78 @@
+{
+  "detector_version": 2,
+  "source_sha256": "c61edca954fd4b94e3501503f358eef31ecc82132b18b9e04e6b22a579634e72",
+  "frame_count": 413,
+  "roi": "72x128 computational sample; x12..57 y8..43; >=35/46 qualifying pixels in >=3 consecutive rows",
+  "colors": {
+    "blue": {
+      "hit_frames": 0,
+      "max_consecutive_rows": 0,
+      "first": null,
+      "last": null
+    },
+    "magenta": {
+      "hit_frames": 0,
+      "max_consecutive_rows": 0,
+      "first": null,
+      "last": null
+    },
+    "green": {
+      "hit_frames": 0,
+      "max_consecutive_rows": 0,
+      "first": null,
+      "last": null
+    },
+    "red": {
+      "hit_frames": 0,
+      "max_consecutive_rows": 0,
+      "first": null,
+      "last": null
+    },
+    "white": {
+      "hit_frames": 0,
+      "max_consecutive_rows": 0,
+      "first": null,
+      "last": null
+    },
+    "cyan": {
+      "hit_frames": 0,
+      "max_consecutive_rows": 0,
+      "first": null,
+      "last": null
+    },
+    "yellow": {
+      "hit_frames": 0,
+      "max_consecutive_rows": 0,
+      "first": null,
+      "last": null
+    }
+  },
+  "limits": "Candidate detection only. Inspect native frames and correlate the actual image. Missing bands, reflections or a later reboot do not prove a particular fault.",
+  "review_candidates": [
+    {
+      "file": "diagnostic-v2-00.png",
+      "frame": 195,
+      "pts_seconds": 6.5
+    },
+    {
+      "file": "diagnostic-v2-01.png",
+      "frame": 210,
+      "pts_seconds": 7.0
+    },
+    {
+      "file": "diagnostic-v2-02.png",
+      "frame": 225,
+      "pts_seconds": 7.5
+    },
+    {
+      "file": "diagnostic-v2-03.png",
+      "frame": 240,
+      "pts_seconds": 8.0
+    },
+    {
+      "file": "diagnostic-v2-04.png",
+      "frame": 412,
+      "pts_seconds": 13.733333
+    }
+  ]
+}

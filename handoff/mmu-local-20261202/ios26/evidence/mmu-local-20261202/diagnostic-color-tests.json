@@ -1,0 +1,17 @@
+{
+  "kind": "synthetic classifier checks, not device results",
+  "tests": 10,
+  "passed": true,
+  "cases": [
+    "synthetic_blue_three_broad_rows",
+    "synthetic_magenta_three_broad_rows",
+    "synthetic_green_three_broad_rows",
+    "synthetic_red_three_broad_rows",
+    "synthetic_white_three_broad_rows",
+    "synthetic_cyan_three_broad_rows",
+    "synthetic_yellow_three_broad_rows",
+    "narrow_blue_not_a_band",
+    "two_rows_below_three_row_candidate_threshold",
+    "dark_fixture_no_band"
+  ]
+}

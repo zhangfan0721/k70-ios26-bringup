@@ -4,7 +4,7 @@
 > 上下文被压缩后，从这里读起就能接上。
 >
 > **建立时间**：2026-11-29 02:30 (Asia/Shanghai)
-> **状态（2026-12-03 15:08，Asia/Shanghai）**：原样 V103 正对照也未复现黄带，暂停栈故障定位结论。全局分析从实际固件确认高内存 Conventional 区间跨过实机 live memory/reg 的 2 MiB 缺口；低地址旧风险区在打包固件中已 Reserved，C/I 旧问题也未残留。高区收紧候选补丁已准备但未应用、未重建或上机，尚未证明本次失败由此造成。根因及 M2-full 待证。[全局分析与证据](<evidence/mmu-local-20261202/GLOBAL-HANDOFF-REVIEW.md>)。
+> **状态（2026-12-03 15:27，Asia/Shanghai）**：V107 高内存范围资格化镜像已打包、未上机。仅修改实际固件四份高区长度（包含外层 SEC），XNU、完整 FAT、BootShim 与附加 DTB 保持不变；重复打包及针对性封装检查通过。此输入差异尚未被证实是原失败根因。[V107 产物与验证](<evidence/mmu-local-20261202/V107-HIGHBANK.md>)。
 
 ---
 

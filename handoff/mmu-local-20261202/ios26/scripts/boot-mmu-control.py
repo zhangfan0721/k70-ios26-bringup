@@ -31,7 +31,7 @@ def host_path(p):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s','V100-after-arm-vm-init','V101-before-arm-vm-init','V102-mmu-readback','V103-high-va-entry','V104-arm-init-stack','V105-stack-write-translation','V106-before-stack-store'])
+    ap.add_argument('variant',choices=['V99-off-5s','V99-off-15s','V99-on-5s','V99-on-15s','V100-after-arm-vm-init','V101-before-arm-vm-init','V102-mmu-readback','V103-high-va-entry','V104-arm-init-stack','V105-stack-write-translation','V106-before-stack-store','V107-highbank-qualified'])
     ap.add_argument('--manifest',type=Path)
     ap.add_argument('--execute',action='store_true',help='boot exactly once; device must already be in fastboot')
     ap.add_argument('--adb',default='D:/Desktop/adb-fastboot/adb.exe' if os.name=='nt' else '/mnt/d/Desktop/adb-fastboot/adb.exe')
@@ -40,7 +40,7 @@ def main():
     ap.add_argument('--screen-ready',action='store_true',help='operator is ready to record and manually restart a screen-halt probe')
     args=ap.parse_args()
     if args.manifest is None:
-        filename={'V100-after-arm-vm-init':'native-checkpoint-manifest.json','V101-before-arm-vm-init':'before-vm-init-manifest.json','V102-mmu-readback':'readback-manifest.json','V103-high-va-entry':'high-va-entry-manifest.json','V104-arm-init-stack':'arm-init-stack-manifest.json','V105-stack-write-translation':'stack-write-manifest.json','V106-before-stack-store':'before-store-manifest.json'}.get(args.variant,'manifest.json')
+        filename={'V100-after-arm-vm-init':'native-checkpoint-manifest.json','V101-before-arm-vm-init':'before-vm-init-manifest.json','V102-mmu-readback':'readback-manifest.json','V103-high-va-entry':'high-va-entry-manifest.json','V104-arm-init-stack':'arm-init-stack-manifest.json','V105-stack-write-translation':'stack-write-manifest.json','V106-before-stack-store':'before-store-manifest.json','V107-highbank-qualified':'highbank-manifest.json'}.get(args.variant,'manifest.json')
         args.manifest=ROOT/'evidence/mmu-local-20261202/controls'/filename
     v,img=checked_variant(args.manifest,args.variant)
     expected_halt=v.get('expected_terminal_behavior')=='screen_halt'

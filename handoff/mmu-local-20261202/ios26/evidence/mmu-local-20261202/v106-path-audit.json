@@ -1,0 +1,303 @@
+{
+  "kernel_sha256": "22ba94eb71e977169b0acf09aecfd893ad37212bfb9dfeb003695e498dfdb6c7",
+  "linked_symbols": {
+    "_arm_init": "0xfffffff007c03fbc",
+    "_intstack_top": "0xfffffff007ed8000",
+    "_excepstack_top": "0xfffffff007ee0000"
+  },
+  "independent_macho_segment_parser": true,
+  "tests": 4,
+  "passed": true,
+  "device_commands": 0,
+  "limits": "Bounded instruction model only. Does not prove actual SP, translations, fetch/PAC/BTI permissions, exceptions, display or a device result. Does not determine device execution state.",
+  "cases": [
+    {
+      "high_pc": true,
+      "sctlr_m": 1,
+      "equal_virtual_physical_base_adjustment": "0x0",
+      "outcome": "eligible_to_render_before_first_stack_store",
+      "sp_after_sub": "0xfffffff007ed7f30",
+      "first_store_target": "0xfffffff007ed7fa0",
+      "last_store_target": "0xfffffff007ed7ff8",
+      "first_data_load_pc": "0x880531600",
+      "trace": [
+        {
+          "pc": "0xfffffff007c03fbc",
+          "word": "0xd503237f"
+        },
+        {
+          "pc": "0xfffffff007c03fc0",
+          "word": "0xd10343ff"
+        },
+        {
+          "pc": "0xfffffff007c03fc4",
+          "word": "0x17e4b57f"
+        },
+        {
+          "pc": "0xfffffff0075315c0",
+          "word": "0x10000007"
+        },
+        {
+          "pc": "0xfffffff0075315c4",
+          "word": "0xb6f803c7"
+        },
+        {
+          "pc": "0xfffffff0075315c8",
+          "word": "0x100000b0"
+        },
+        {
+          "pc": "0xfffffff0075315cc",
+          "word": "0xcb160210"
+        },
+        {
+          "pc": "0xfffffff0075315d0",
+          "word": "0x8b170210"
+        },
+        {
+          "pc": "0xfffffff0075315d4",
+          "word": "0xb7f80350"
+        },
+        {
+          "pc": "0xfffffff0075315d8",
+          "word": "0xd61f0200"
+        },
+        {
+          "pc": "0x8805315dc",
+          "word": "0xd50324df"
+        },
+        {
+          "pc": "0x8805315e0",
+          "word": "0x10ffffe7"
+        },
+        {
+          "pc": "0x8805315e4",
+          "word": "0xb7f802c7"
+        },
+        {
+          "pc": "0x8805315e8",
+          "word": "0xd5381007"
+        },
+        {
+          "pc": "0x8805315ec",
+          "word": "0x36000287"
+        },
+        {
+          "pc": "0x8805315f0",
+          "word": "0x927ff8e7"
+        },
+        {
+          "pc": "0x8805315f4",
+          "word": "0xd5033f9f"
+        },
+        {
+          "pc": "0x8805315f8",
+          "word": "0xd5181007"
+        },
+        {
+          "pc": "0x8805315fc",
+          "word": "0xd5033fdf"
+        },
+        {
+          "pc": "0x880531600",
+          "word": "0xf9401681"
+        }
+      ]
+    },
+    {
+      "high_pc": true,
+      "sctlr_m": 1,
+      "equal_virtual_physical_base_adjustment": "0x200000",
+      "outcome": "eligible_to_render_before_first_stack_store",
+      "sp_after_sub": "0xfffffff007ed7f30",
+      "first_store_target": "0xfffffff007ed7fa0",
+      "last_store_target": "0xfffffff007ed7ff8",
+      "first_data_load_pc": "0x880531600",
+      "trace": [
+        {
+          "pc": "0xfffffff007c03fbc",
+          "word": "0xd503237f"
+        },
+        {
+          "pc": "0xfffffff007c03fc0",
+          "word": "0xd10343ff"
+        },
+        {
+          "pc": "0xfffffff007c03fc4",
+          "word": "0x17e4b57f"
+        },
+        {
+          "pc": "0xfffffff0075315c0",
+          "word": "0x10000007"
+        },
+        {
+          "pc": "0xfffffff0075315c4",
+          "word": "0xb6f803c7"
+        },
+        {
+          "pc": "0xfffffff0075315c8",
+          "word": "0x100000b0"
+        },
+        {
+          "pc": "0xfffffff0075315cc",
+          "word": "0xcb160210"
+        },
+        {
+          "pc": "0xfffffff0075315d0",
+          "word": "0x8b170210"
+        },
+        {
+          "pc": "0xfffffff0075315d4",
+          "word": "0xb7f80350"
+        },
+        {
+          "pc": "0xfffffff0075315d8",
+          "word": "0xd61f0200"
+        },
+        {
+          "pc": "0x8805315dc",
+          "word": "0xd50324df"
+        },
+        {
+          "pc": "0x8805315e0",
+          "word": "0x10ffffe7"
+        },
+        {
+          "pc": "0x8805315e4",
+          "word": "0xb7f802c7"
+        },
+        {
+          "pc": "0x8805315e8",
+          "word": "0xd5381007"
+        },
+        {
+          "pc": "0x8805315ec",
+          "word": "0x36000287"
+        },
+        {
+          "pc": "0x8805315f0",
+          "word": "0x927ff8e7"
+        },
+        {
+          "pc": "0x8805315f4",
+          "word": "0xd5033f9f"
+        },
+        {
+          "pc": "0x8805315f8",
+          "word": "0xd5181007"
+        },
+        {
+          "pc": "0x8805315fc",
+          "word": "0xd5033fdf"
+        },
+        {
+          "pc": "0x880531600",
+          "word": "0xf9401681"
+        }
+      ]
+    },
+    {
+      "high_pc": false,
+      "sctlr_m": 1,
+      "equal_virtual_physical_base_adjustment": "0x0",
+      "outcome": "park_before_framebuffer_access",
+      "trace": [
+        {
+          "pc": "0x880c03fbc",
+          "word": "0xd503237f"
+        },
+        {
+          "pc": "0x880c03fc0",
+          "word": "0xd10343ff"
+        },
+        {
+          "pc": "0x880c03fc4",
+          "word": "0x17e4b57f"
+        },
+        {
+          "pc": "0x8805315c0",
+          "word": "0x10000007"
+        },
+        {
+          "pc": "0x8805315c4",
+          "word": "0xb6f803c7"
+        },
+        {
+          "pc": "0x88053163c",
+          "word": "0xd503205f"
+        }
+      ]
+    },
+    {
+      "high_pc": true,
+      "sctlr_m": 0,
+      "equal_virtual_physical_base_adjustment": "0x0",
+      "outcome": "park_before_framebuffer_access",
+      "trace": [
+        {
+          "pc": "0xfffffff007c03fbc",
+          "word": "0xd503237f"
+        },
+        {
+          "pc": "0xfffffff007c03fc0",
+          "word": "0xd10343ff"
+        },
+        {
+          "pc": "0xfffffff007c03fc4",
+          "word": "0x17e4b57f"
+        },
+        {
+          "pc": "0xfffffff0075315c0",
+          "word": "0x10000007"
+        },
+        {
+          "pc": "0xfffffff0075315c4",
+          "word": "0xb6f803c7"
+        },
+        {
+          "pc": "0xfffffff0075315c8",
+          "word": "0x100000b0"
+        },
+        {
+          "pc": "0xfffffff0075315cc",
+          "word": "0xcb160210"
+        },
+        {
+          "pc": "0xfffffff0075315d0",
+          "word": "0x8b170210"
+        },
+        {
+          "pc": "0xfffffff0075315d4",
+          "word": "0xb7f80350"
+        },
+        {
+          "pc": "0xfffffff0075315d8",
+          "word": "0xd61f0200"
+        },
+        {
+          "pc": "0x8805315dc",
+          "word": "0xd50324df"
+        },
+        {
+          "pc": "0x8805315e0",
+          "word": "0x10ffffe7"
+        },
+        {
+          "pc": "0x8805315e4",
+          "word": "0xb7f802c7"
+        },
+        {
+          "pc": "0x8805315e8",
+          "word": "0xd5381007"
+        },
+        {
+          "pc": "0x8805315ec",
+          "word": "0x36000287"
+        },
+        {
+          "pc": "0x88053163c",
+          "word": "0xd503205f"
+        }
+      ]
+    }
+  ]
+}

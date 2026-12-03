@@ -20,6 +20,14 @@ V103 有高地址入口黄带；V104 没有栈序言完成白带；V105 没有�
 
 [构建脚本](<../../scripts/prepare-mmu-before-store.py>) · [清单](<controls/before-store-manifest.json>) · [入口](<controls/V106-before-stack-store-entry-disassembly.txt>) · [见证槽](<controls/V106-before-stack-store-cave-disassembly.txt>) · [原生 RET](<controls/V106-before-stack-store-ret-disassembly.txt>) · [离线日志](<offline-tests.txt>)
 
+## 追加：独立机器码路径核验
+
+使用单独的 Mach-O 段解析与受限指令解释器，不复用构建器的地址转换逻辑，核对了 V106 的原生 SUB SP、条件分支、高低地址切换，以及首次显式数据加载发生在清 M 并执行 ISB 之后。4 组离线模型情形通过：正常高地址/M=1、虚拟与物理基址共同偏移 2 MiB、低地址入口、高地址但 M=0。后两种停在绘图之前，前两种到达绘图资格点。
+
+LLVM 符号表独立读出 `_intstack_top=0xfffffff007ed8000` 与 `_excepstack_top=0xfffffff007ee0000`。按链接地址作为模型输入，SUB 后 SP 为 `0xfffffff007ed7f30`，首个写目标 `0xfffffff007ed7fa0`，最后一个 8 字节写目标 `0xfffffff007ed7ff8`。这些是静态推导，不是设备读回；模型不模拟页表、真实取指、PAC/BTI 验证、异常或显示行为，也不代替真机试验。
+
+[独立审计源码](<../../scripts/audit-mmu-before-store-path.py>) · [四组模型轨迹](<v106-path-audit.json>)
+
 ## 真机判读与下一分支
 
 - **一条青带**：本轮已执行原生 SUB SP 并到达首笔 STP 之前。V105 的查询路径另查，下一次可在保留第一条真实 STP 后观测；仍不宣称 AT 或真实存储已通过。

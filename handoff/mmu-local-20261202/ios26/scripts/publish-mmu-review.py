@@ -54,6 +54,9 @@ def main():
     ev += [f'controls/V103-high-va-entry-{kind}-disassembly.txt' for kind in ['cave','ret','entry']]
     ev += ['V104-STACK.md','controls/arm-init-stack-manifest.json']
     ev += [f'controls/V104-arm-init-stack-{kind}-disassembly.txt' for kind in ['cave','ret','entry']]
+    rels.append('scripts/prepare-mmu-stack-write.py')
+    ev += ['V105-STACK-WRITE.md','controls/stack-write-manifest.json']
+    ev += [f'controls/V105-stack-write-translation-{kind}-disassembly.txt' for kind in ['cave','entry']]
     interruption_path=OUT/'interrupted-trials.json'
     interruptions=json.loads(interruption_path.read_text()) if interruption_path.exists() else {}
     if interruption_path.exists():ev.append('interrupted-trials.json')

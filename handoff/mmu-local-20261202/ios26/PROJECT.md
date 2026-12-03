@@ -4,7 +4,7 @@
 > 上下文被压缩后，从这里读起就能接上。
 >
 > **建立时间**：2026-11-29 02:30 (Asia/Shanghai)
-> **状态（2026-12-03 12:02 真机试验，Asia/Shanghai）**：官方第 5 阶段「内核入口」。V102 确认原生 ISB 后 `M=1`；V103 黄带确认原生 `RET` 到达高 VA `_arm_init` 并越过 `PACIBSP`。V104 恢复原生栈序言，但录像未见序言完成白带，尚未定位具体指令。下一步拟区分首条原生栈写入之前的可达性及栈写翻译。`arm_vm_init` 和 M2-full 仍待证。[真机证据](<evidence/mmu-local-20261202/VIDEO-REVIEW.md>)。
+> **状态（2026-12-03 12:47，Asia/Shanghai）**：官方第 5 阶段「内核入口」。V102/V103 已确认 MMU 开启和原生 RET 到达高 VA `_arm_init`；V104 未见栈序言完成白带。V105 首笔 STP 前的实际 SP 两端写翻译诊断已构建、17 项离线检查通过、尚未上机。根因、`arm_vm_init` 与 M2-full 仍待证。[V105 实现与判读](<evidence/mmu-local-20261202/V105-STACK-WRITE.md>)。
 
 ---
 

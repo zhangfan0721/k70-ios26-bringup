@@ -96,7 +96,7 @@ class Gates(unittest.TestCase):
             r.main();popen.assert_not_called()
     def test_screen_halt_dry_run_and_operator_gate(self):
         collector=str(ROOT/'scripts/boot-mmu-control.py')
-        for variant in ('V102-mmu-readback','V103-high-va-entry','V104-arm-init-stack'):
+        for variant in ('V102-mmu-readback','V103-high-va-entry','V104-arm-init-stack','V105-stack-write-translation'):
             with self.subTest(variant=variant):
                 dry=subprocess.run(['python3',collector,variant,'--adb','/nonexistent/adb','--fastboot','/nonexistent/fastboot'],capture_output=True,text=True)
                 self.assertEqual(dry.returncode,0,dry.stderr)
@@ -139,6 +139,30 @@ class Gates(unittest.TestCase):
         expected={b.off(start+4),b.off(patch),b.off(b.CAVE)+0x64}
         self.assertEqual({i & ~3 for i,(x,y) in enumerate(zip(previous,kernel)) if x!=y},expected)
         self.assertEqual(b.word(kernel,b.CAVE+0x64),0x529fffe6)
+    def test_v105_queries_actual_sp_before_first_store(self):
+        controls=OUT/'controls';name='V105-stack-write-translation'
+        v=json.loads((controls/'stack-write-manifest.json').read_text())['variants'][0]
+        kernel=(controls/(name+'.macho')).read_bytes();entry=0xfffffff007c03fbc
+        self.assertEqual(b.sha(kernel),v['kernel_sha256'])
+        self.assertEqual(b.word(kernel,entry),0xd503237f)
+        self.assertEqual(b.word(kernel,entry+4),0xd10343ff)
+        self.assertEqual(b.word(kernel,entry+8),b.branch(entry+8,b.CAVE))
+        self.assertEqual(b.word(kernel,0xfffffff007533450),0xd65f03c0)
+        self.assertEqual(b.word(kernel,b.CAVE+8),0x910003e8)
+        self.assertEqual(b.word(kernel,b.CAVE+12),0x9101c108)
+        self.assertEqual(b.word(kernel,b.CAVE+16),0xd5087828)
+        self.assertEqual(b.word(kernel,b.CAVE+28),0x91016108)
+        self.assertEqual(b.word(kernel,b.CAVE+32),0xd5087828)
+        self.assertEqual(b.word(kernel,b.CAVE+36),0xd5033fdf)
+        csel=b.word(kernel,b.CAVE+0xa0)
+        self.assertEqual(((csel>>12)&15,(csel>>5)&31,(csel>>16)&31,csel&31),(0,13,12,6))
+        for first_f in (0,1):
+            for last_f in (0,1):
+                self.assertEqual(((first_f|last_f)&1)==0,first_f==0 and last_f==0)
+        cave=(controls/(name+'-cave-disassembly.txt')).read_text();pos=0
+        for text in ('mov\tx8, sp','at\ts1e1w, x8','mrs\tx9, PAR_EL1','at\ts1e1w, x8','mrs\tx10, PAR_EL1','br\tx16','msr\tSCTLR_EL1, x7','isb','ldr\tx1, [x20, #0x28]','tst\tx9, #0x1','csel\tw6, w13, w12, eq','stp\tw6, w6'):
+            pos=cave.index(text,pos)+len(text)
+        self.assertNotIn('[sp',cave)
     def test_readback_adb_absence_is_not_execution_proof(self):
         v=json.loads((OUT/'controls/readback-manifest.json').read_text())['variants'][0]
         fake_run=[subprocess.CompletedProcess([],0,b'',b''),subprocess.CompletedProcess([],0,b'',b'product: vermeer'),subprocess.CompletedProcess([],0,b'',b'current-slot: a'),subprocess.CompletedProcess([],0,b'',b'')]

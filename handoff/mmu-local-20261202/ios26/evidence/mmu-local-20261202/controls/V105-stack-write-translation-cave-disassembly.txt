@@ -1,0 +1,54 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V105-stack-write-translation.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007531488 <__start>:
+fffffff0075315c0: 10000007     	adr	x7, 0xfffffff0075315c0 <__start+0x138>
+fffffff0075315c4: b6f80587     	tbz	x7, #0x3f, 0xfffffff007531674 <__start+0x1ec>
+fffffff0075315c8: 910003e8     	mov	x8, sp
+fffffff0075315cc: 9101c108     	add	x8, x8, #0x70
+fffffff0075315d0: d5087828     	at	s1e1w, x8
+fffffff0075315d4: d5033fdf     	isb
+fffffff0075315d8: d5387409     	mrs	x9, PAR_EL1
+fffffff0075315dc: 91016108     	add	x8, x8, #0x58
+fffffff0075315e0: d5087828     	at	s1e1w, x8
+fffffff0075315e4: d5033fdf     	isb
+fffffff0075315e8: d538740a     	mrs	x10, PAR_EL1
+fffffff0075315ec: 100000b0     	adr	x16, 0xfffffff007531600 <__start+0x178>
+fffffff0075315f0: cb160210     	sub	x16, x16, x22
+fffffff0075315f4: 8b170210     	add	x16, x16, x23
+fffffff0075315f8: b7f803f0     	tbnz	x16, #0x3f, 0xfffffff007531674 <__start+0x1ec>
+fffffff0075315fc: d61f0200     	br	x16
+fffffff007531600: d50324df     	bti	jc
+fffffff007531604: 10ffffe7     	adr	x7, 0xfffffff007531600 <__start+0x178>
+fffffff007531608: b7f80367     	tbnz	x7, #0x3f, 0xfffffff007531674 <__start+0x1ec>
+fffffff00753160c: d5381007     	mrs	x7, SCTLR_EL1
+fffffff007531610: 36000327     	tbz	w7, #0x0, 0xfffffff007531674 <__start+0x1ec>
+fffffff007531614: 927ff8e7     	and	x7, x7, #0xfffffffffffffffe
+fffffff007531618: d5033f9f     	dsb	sy
+fffffff00753161c: d5181007     	msr	SCTLR_EL1, x7
+fffffff007531620: d5033fdf     	isb
+fffffff007531624: aa0a0129     	orr	x9, x9, x10
+fffffff007531628: 5280000c     	mov	w12, #0x0       ; =0
+fffffff00753162c: 72bfffec     	movk	w12, #0xffff, lsl #16
+fffffff007531630: 529fe00d     	mov	w13, #0xff00    ; =65280
+fffffff007531634: 72bfe00d     	movk	w13, #0xff00, lsl #16
+fffffff007531638: f9401681     	ldr	x1, [x20, #0x28]
+fffffff00753163c: f9401e82     	ldr	x2, [x20, #0x38]
+fffffff007531640: f9402683     	ldr	x3, [x20, #0x48]
+fffffff007531644: 9b037c42     	mul	x2, x2, x3
+fffffff007531648: d344fc42     	lsr	x2, x2, #4
+fffffff00753164c: 927df042     	and	x2, x2, #0xfffffffffffffff8
+fffffff007531650: d2800064     	mov	x4, #0x3        ; =3
+fffffff007531654: 9b047c45     	mul	x5, x2, x4
+fffffff007531658: 8b050021     	add	x1, x1, x5
+fffffff00753165c: f240013f     	tst	x9, #0x1
+fffffff007531660: 1a8c01a6     	csel	w6, w13, w12, eq
+fffffff007531664: 28811826     	stp	w6, w6, [x1], #0x8
+fffffff007531668: f1002042     	subs	x2, x2, #0x8
+fffffff00753166c: 54ffffc8     	b.hi	0xfffffff007531664 <__start+0x1dc>
+fffffff007531670: d5033f9f     	dsb	sy
+fffffff007531674: d503205f     	wfe
+fffffff007531678: 17ffffff     	b	0xfffffff007531674 <__start+0x1ec>
+fffffff00753167c: 00000000     	udf	#0x0

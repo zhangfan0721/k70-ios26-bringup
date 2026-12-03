@@ -1,0 +1,26 @@
+{
+  "baseline_boot_sha256": "979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107",
+  "baseline_kernel_sha256": "439e7959fe82cdcd095f941b0d527986d81f03f453d4282eb07ddf7a34f98122",
+  "variants": [
+    {
+      "name": "V105-stack-write-translation",
+      "mode": "stack-write-translation",
+      "delay_seconds": 0,
+      "image": "evidence/mmu-local-20261202/controls/V105-stack-write-translation.img",
+      "sha256": "5db80ad3c1db8c2313b9c7b0ad06dc7809b9d8933922324e0aa6d0e831a1d18b",
+      "kernel_sha256": "32c85f60994a00ddb52c2101c20f84059f7ac439d8840d5a10baed6604394066",
+      "bytes": 68845568,
+      "code_bytes": 188,
+      "entry_patch": "0xfffffff007c03fc4",
+      "stack_addresses": "current SP+0x70 and SP+0xc8 after native sub sp,sp,#0xd0",
+      "expected_terminal_behavior": "screen_halt",
+      "observation_window_s": 30,
+      "no_automatic_reset": true,
+      "band3": "green if both AT S1E1W PAR.F bits zero; red if either is one",
+      "independent_fat_all_files_verified": true,
+      "header_id_correct": true
+    }
+  ],
+  "device_execution": "NOT RUN",
+  "limits": "Witness before first real stack store. AT does not prove actual STP success, alignment or whole-range mapping. Red does not identify which endpoint failed. No band is inconclusive."
+}

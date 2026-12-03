@@ -1,0 +1,17 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V105-stack-write-translation.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007c03fbc <_arm_init>:
+fffffff007c03fbc: d503237f     	pacibsp
+fffffff007c03fc0: d10343ff     	sub	sp, sp, #0xd0
+fffffff007c03fc4: 17e4b57f     	b	0xfffffff0075315c0 <__start+0x138>
+fffffff007c03fc8: a90867fa     	stp	x26, x25, [sp, #0x80]
+fffffff007c03fcc: a9095ff8     	stp	x24, x23, [sp, #0x90]
+fffffff007c03fd0: a90a57f6     	stp	x22, x21, [sp, #0xa0]
+fffffff007c03fd4: a90b4ff4     	stp	x20, x19, [sp, #0xb0]
+fffffff007c03fd8: a90c7bfd     	stp	x29, x30, [sp, #0xc0]
+fffffff007c03fdc: 910303fd     	add	x29, sp, #0xc0
+fffffff007c03fe0: aa0003f3     	mov	x19, x0
+fffffff007c03fe4: b0000ca8     	adrp	x8, 0xfffffff007d98000 <_sk_netif_direct+0x38>

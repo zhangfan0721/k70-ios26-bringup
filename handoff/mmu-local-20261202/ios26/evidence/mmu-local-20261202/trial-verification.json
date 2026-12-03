@@ -106,6 +106,30 @@
       "boot_id_changed": null,
       "raw_timestamp_math_verified": null,
       "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
+    },
+    {
+      "variant": "V103-high-va-entry",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T023530-V103-high-va-entry.jsonl",
+      "trial_sha256": "71166dd9876d9ebede2d467365543d42ec7057be54a1acf3c63d103c62def116",
+      "image_sha256": "979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107",
+      "fastboot_boot_okay": true,
+      "no_adb_in_window": true,
+      "expected_screen_halt": true,
+      "boot_id_changed": null,
+      "raw_timestamp_math_verified": null,
+      "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
+    },
+    {
+      "variant": "V104-arm-init-stack",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T120259-V104-arm-init-stack.jsonl",
+      "trial_sha256": "ee95541dcdf0b8fbe92e6d45ccb69d57b5131ad640dc2f6827a2cc199320bde7",
+      "image_sha256": "27ab1cad06f73e3e70de4ee27bb4ccbeedf831fee7b1d5e82297a4214f4b4c2e",
+      "fastboot_boot_okay": true,
+      "no_adb_in_window": true,
+      "expected_screen_halt": true,
+      "boot_id_changed": null,
+      "raw_timestamp_math_verified": null,
+      "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
     }
   ],
   "all_checks_passed": true,

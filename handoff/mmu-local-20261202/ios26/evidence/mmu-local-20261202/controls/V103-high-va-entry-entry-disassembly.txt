@@ -1,0 +1,9 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V103-high-va-entry.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007c03fbc <_arm_init>:
+fffffff007c03fbc: d503237f     	pacibsp
+fffffff007c03fc0: 17e4b580     	b	0xfffffff0075315c0 <__start+0x138>
+fffffff007c03fc4: a9076ffc     	stp	x28, x27, [sp, #0x70]

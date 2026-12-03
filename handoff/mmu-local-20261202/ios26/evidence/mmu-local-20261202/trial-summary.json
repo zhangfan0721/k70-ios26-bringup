@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T02:17:17.754497+08:00",
+  "generated_at": "2026-12-03T12:16:21.196853+08:00",
   "trials": [
     {
       "trial_log": "evidence/mmu-local-20261202/trials/20261202T232352-V99-off-5s.jsonl",
@@ -212,6 +212,56 @@
         "at_s1e1r_x30_par_f": 0,
         "high_va_instruction_fetch_or_ret_proven": false,
         "arm_vm_init_proven": false
+      }
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T023530-V103-high-va-entry.jsonl",
+      "log_sha256": "71166dd9876d9ebede2d467365543d42ec7057be54a1acf3c63d103c62def116",
+      "variant": "V103-high-va-entry",
+      "mode": "high-va-entry",
+      "delay_seconds": 0,
+      "image_sha256": "979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107",
+      "started_wall": "2026-12-03T02:35:30.153961+08:00",
+      "screen_evidence": "Blue and magenta followed by a single full-width yellow band immediately below magenta",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.432s]\r\nBooting                                            OKAY [  0.099s]\r\nFinished. Total time: 1.597s\r\n",
+      "no_adb_in_window": true,
+      "video_evidence": {
+        "session_photo_sha256": "4fa80ea80bc6928dbef6317845359f728206d0e36a5ae5083cf48f6af81dba58",
+        "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+        "association_basis": "Photo supplied after the single V103 trial; yellow is unique to the reviewed V103 terminal witness, and the display does not encode a build ID.",
+        "screen_evidence": "Blue and magenta followed by a single full-width yellow band immediately below magenta",
+        "native_ret_to_arm_init_high_va_proven": true,
+        "passed_pacibsp_instruction": true,
+        "stack_prologue_executed_in_v103": false,
+        "arm_vm_init_proven": false
+      }
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T120259-V104-arm-init-stack.jsonl",
+      "log_sha256": "ee95541dcdf0b8fbe92e6d45ccb69d57b5131ad640dc2f6827a2cc199320bde7",
+      "variant": "V104-arm-init-stack",
+      "mode": "arm-init-stack",
+      "delay_seconds": 0,
+      "image_sha256": "27ab1cad06f73e3e70de4ee27bb4ccbeedf831fee7b1d5e82297a4214f4b4c2e",
+      "started_wall": "2026-12-03T12:02:59.487606+08:00",
+      "screen_evidence": "UniXNU menu, then display dark and later Redmi logo; no V104 white witness observed",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67232 KB)                      OKAY [  1.432s]\r\nBooting                                            OKAY [  0.104s]\r\nFinished. Total time: 1.589s\r\n",
+      "no_adb_in_window": true,
+      "video_evidence": {
+        "source_video_sha256": "c65e1a63b778224ac26ffdc2fca2bf4e0d2aafd968f95b8e7536c75a18984722",
+        "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+        "association_basis": "User submitted this clip following the single V104 trial; no on-screen build ID.",
+        "screen_evidence": "UniXNU menu, then display dark and later Redmi logo; no V104 white witness observed",
+        "all_frame_scan_count": 484,
+        "blue_magenta_hit_frames": 0,
+        "broad_white_marker_hit_frames": 0,
+        "redmi_visible_pts_s": 14.5,
+        "reboot_trigger_verified": false,
+        "native_stack_prologue_proven": false
       }
     }
   ],

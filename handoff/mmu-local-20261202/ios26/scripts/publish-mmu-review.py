@@ -49,6 +49,11 @@ def main():
     rels.append('scripts/prepare-mmu-readback.py')
     ev += ['controls/V100-after-arm-vm-init-'+kind+'-disassembly.txt' for kind in ['cave','call','mmu']]
     ev += ['NEXT-MMU-READBACK.md','controls/readback-manifest.json','controls/V102-mmu-readback-disassembly.txt']
+    rels.append('scripts/prepare-mmu-high-va-entry.py')
+    ev += ['NEXT-HIGH-VA-ENTRY.md','controls/high-va-entry-manifest.json']
+    ev += [f'controls/V103-high-va-entry-{kind}-disassembly.txt' for kind in ['cave','ret','entry']]
+    ev += ['V104-STACK.md','controls/arm-init-stack-manifest.json']
+    ev += [f'controls/V104-arm-init-stack-{kind}-disassembly.txt' for kind in ['cave','ret','entry']]
     interruption_path=OUT/'interrupted-trials.json'
     interruptions=json.loads(interruption_path.read_text()) if interruption_path.exists() else {}
     if interruption_path.exists():ev.append('interrupted-trials.json')

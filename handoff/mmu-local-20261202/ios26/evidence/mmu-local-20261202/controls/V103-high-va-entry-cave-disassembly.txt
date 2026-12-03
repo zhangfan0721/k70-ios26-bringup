@@ -1,0 +1,40 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V103-high-va-entry.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007531488 <__start>:
+fffffff0075315c0: 10000007     	adr	x7, 0xfffffff0075315c0 <__start+0x138>
+fffffff0075315c4: b6f803c7     	tbz	x7, #0x3f, 0xfffffff00753163c <__start+0x1b4>
+fffffff0075315c8: 100000b0     	adr	x16, 0xfffffff0075315dc <__start+0x154>
+fffffff0075315cc: cb160210     	sub	x16, x16, x22
+fffffff0075315d0: 8b170210     	add	x16, x16, x23
+fffffff0075315d4: b7f80350     	tbnz	x16, #0x3f, 0xfffffff00753163c <__start+0x1b4>
+fffffff0075315d8: d61f0200     	br	x16
+fffffff0075315dc: d50324df     	bti	jc
+fffffff0075315e0: 10ffffe7     	adr	x7, 0xfffffff0075315dc <__start+0x154>
+fffffff0075315e4: b7f802c7     	tbnz	x7, #0x3f, 0xfffffff00753163c <__start+0x1b4>
+fffffff0075315e8: d5381007     	mrs	x7, SCTLR_EL1
+fffffff0075315ec: 36000287     	tbz	w7, #0x0, 0xfffffff00753163c <__start+0x1b4>
+fffffff0075315f0: 927ff8e7     	and	x7, x7, #0xfffffffffffffffe
+fffffff0075315f4: d5033f9f     	dsb	sy
+fffffff0075315f8: d5181007     	msr	SCTLR_EL1, x7
+fffffff0075315fc: d5033fdf     	isb
+fffffff007531600: f9401681     	ldr	x1, [x20, #0x28]
+fffffff007531604: f9401e82     	ldr	x2, [x20, #0x38]
+fffffff007531608: f9402683     	ldr	x3, [x20, #0x48]
+fffffff00753160c: 9b037c42     	mul	x2, x2, x3
+fffffff007531610: d344fc42     	lsr	x2, x2, #4
+fffffff007531614: 927df042     	and	x2, x2, #0xfffffffffffffff8
+fffffff007531618: d2800064     	mov	x4, #0x3        ; =3
+fffffff00753161c: 9b047c45     	mul	x5, x2, x4
+fffffff007531620: 8b050021     	add	x1, x1, x5
+fffffff007531624: 529fe006     	mov	w6, #0xff00     ; =65280
+fffffff007531628: 72bfffe6     	movk	w6, #0xffff, lsl #16
+fffffff00753162c: 28811826     	stp	w6, w6, [x1], #0x8
+fffffff007531630: f1002042     	subs	x2, x2, #0x8
+fffffff007531634: 54ffffc8     	b.hi	0xfffffff00753162c <__start+0x1a4>
+fffffff007531638: d5033f9f     	dsb	sy
+fffffff00753163c: d503205f     	wfe
+fffffff007531640: 17ffffff     	b	0xfffffff00753163c <__start+0x1b4>
+		...

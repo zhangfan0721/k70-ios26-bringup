@@ -94,17 +94,51 @@ class Gates(unittest.TestCase):
         v=self.man['variants'][0]
         with tempfile.TemporaryDirectory() as t, mock.patch.object(r,'ROOT',Path(t)), mock.patch.object(r,'checked_variant',return_value=(v,ROOT/v['image'])), mock.patch.object(r.subprocess,'run',return_value=subprocess.CompletedProcess([],0,b'1f35b0a7\tdevice\r\n',b'')), mock.patch.object(r.subprocess,'Popen') as popen, mock.patch('sys.argv',['boot-mmu-control.py',v['name'],'--manifest',str(OUT/'controls/manifest.json'),'--execute']), contextlib.redirect_stdout(io.StringIO()):
             r.main();popen.assert_not_called()
-    def test_readback_dry_run_and_operator_gate(self):
-        collector=str(ROOT/'scripts/boot-mmu-control.py');variant='V102-mmu-readback'
-        dry=subprocess.run(['python3',collector,variant,'--adb','/nonexistent/adb','--fastboot','/nonexistent/fastboot'],capture_output=True,text=True)
-        self.assertEqual(dry.returncode,0,dry.stderr)
-        plan=json.loads(dry.stdout);self.assertEqual(plan['mode'],'OFFLINE PLAN ONLY')
-        self.assertEqual(plan['variant']['expected_terminal_behavior'],'screen_halt')
-        for tool,extra in [(collector,['--execute']),(str(ROOT/'scripts/run-mmu-trial-cycle.py'),[])]:
-            p=subprocess.run(['python3',tool,variant,*extra],capture_output=True,text=True)
-            self.assertEqual(p.returncode,2,p.stderr)
-            self.assertIn('requires --screen-ready',p.stderr)
-            self.assertFalse(p.stdout)
+    def test_screen_halt_dry_run_and_operator_gate(self):
+        collector=str(ROOT/'scripts/boot-mmu-control.py')
+        for variant in ('V102-mmu-readback','V103-high-va-entry','V104-arm-init-stack'):
+            with self.subTest(variant=variant):
+                dry=subprocess.run(['python3',collector,variant,'--adb','/nonexistent/adb','--fastboot','/nonexistent/fastboot'],capture_output=True,text=True)
+                self.assertEqual(dry.returncode,0,dry.stderr)
+                plan=json.loads(dry.stdout);self.assertEqual(plan['mode'],'OFFLINE PLAN ONLY')
+                self.assertEqual(plan['variant']['expected_terminal_behavior'],'screen_halt')
+                for tool,extra in [(collector,['--execute']),(str(ROOT/'scripts/run-mmu-trial-cycle.py'),[])]:
+                    p=subprocess.run(['python3',tool,variant,*extra],capture_output=True,text=True)
+                    self.assertEqual(p.returncode,2,p.stderr)
+                    self.assertIn('requires --screen-ready',p.stderr)
+                    self.assertFalse(p.stdout)
+    def test_high_va_entry_witness_order(self):
+        name='V103-high-va-entry';controls=OUT/'controls'
+        v=json.loads((controls/'high-va-entry-manifest.json').read_text())['variants'][0]
+        kernel=(controls/(name+'.macho')).read_bytes()
+        self.assertEqual(b.sha(kernel),v['kernel_sha256'])
+        self.assertEqual(b.word(kernel,0xfffffff007533450),0xd65f03c0)
+        self.assertEqual(b.word(kernel,0xfffffff007c03fbc),0xd503237f)
+        self.assertEqual(b.word(kernel,0xfffffff007c03fc0),b.branch(0xfffffff007c03fc0,b.CAVE))
+        self.assertEqual(b.word(kernel,b.AFTER),0xd2a00600)
+        cave=(controls/(name+'-cave-disassembly.txt')).read_text()
+        seq=['tbz\tx7, #0x3f','sub\tx16, x16, x22','add\tx16, x16, x23','br\tx16','bti\tjc','tbnz\tx7, #0x3f','mrs\tx7, SCTLR_EL1','tbz\tw7, #0x0','msr\tSCTLR_EL1, x7','isb','ldr\tx1, [x20, #0x28]','stp\tw6, w6','wfe']
+        pos=0
+        for insn in seq:pos=cave.index(insn,pos)+len(insn)
+        self.assertNotIn('[sp',cave)
+        self.assertNotIn('\tsmc\t',cave)
+    def test_v104_preserves_native_stack_and_reuses_v103_witness(self):
+        controls=OUT/'controls';name='V104-arm-init-stack'
+        manifest=json.loads((controls/'arm-init-stack-manifest.json').read_text())
+        v=manifest['variants'][0]
+        kernel=(controls/(name+'.macho')).read_bytes()
+        previous=(controls/'V103-high-va-entry.macho').read_bytes()
+        self.assertEqual(b.sha(kernel),v['kernel_sha256'])
+        self.assertEqual(v['entry_patch'],'0xfffffff007c03fe0')
+        self.assertEqual(len(kernel),len(previous))
+        start=0xfffffff007c03fbc;patch=start+0x24
+        words=(0xd503237f,0xd10343ff,0xa9076ffc,0xa90867fa,0xa9095ff8,0xa90a57f6,0xa90b4ff4,0xa90c7bfd,0x910303fd)
+        self.assertEqual(tuple(b.word(kernel,start+4*i) for i in range(len(words))),words)
+        self.assertEqual(b.word(kernel,patch),b.branch(patch,b.CAVE))
+        self.assertEqual(b.word(kernel,0xfffffff007c03fec),0xf9400108)
+        expected={b.off(start+4),b.off(patch),b.off(b.CAVE)+0x64}
+        self.assertEqual({i & ~3 for i,(x,y) in enumerate(zip(previous,kernel)) if x!=y},expected)
+        self.assertEqual(b.word(kernel,b.CAVE+0x64),0x529fffe6)
     def test_readback_adb_absence_is_not_execution_proof(self):
         v=json.loads((OUT/'controls/readback-manifest.json').read_text())['variants'][0]
         fake_run=[subprocess.CompletedProcess([],0,b'',b''),subprocess.CompletedProcess([],0,b'',b'product: vermeer'),subprocess.CompletedProcess([],0,b'',b'current-slot: a'),subprocess.CompletedProcess([],0,b'',b'')]

@@ -55,4 +55,12 @@ V101 临时启动 fastboot OKAY，ADB 首见 38.281 秒，uptime 推算 Android 
 
 V102（SHA256 `adc51f22f816b9894cec717d678368d4f6f764820b4bd3b79a56f7a835135ba7`）单次临时启动获 fastboot OKAY；启动前 slot a 为只读查询，主机 30 秒内未见 ADB，未执行分区或 slot 变更。供图及视频第 290 帧均见蓝、品红之后双倍高度的绿色。两个绿色条带分别确认原生 ISB 后 `SCTLR_EL1.M=1` 和实际 x30 高地址读翻译 `PAR_EL1.F=0`；显示前探针主动清 M。见[帧测量与哈希](<VIDEO-REVIEW.md>)。高 VA 取指和原生 RET 到达仍未证实，也未记录本轮手动重启后的结果。
 
+## 02:35 V103：高地址 `_arm_init` 入口已证实
+
+镜像 SHA256 `979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107` 单次临时启动 OKAY；只读查询 slot a、30 秒内未见 ADB。用户照片证实蓝、品红后出现 V103 专用黄带：原生 RET 已跳到高地址 `_arm_init`，越过 `PACIBSP`，在原生栈序言前有意终止。照片哈希见[画面判读](<VIDEO-REVIEW.md>)。
+
+## 12:02 V104：未取得原生栈序言通过的见证
+
+镜像 SHA256 `27ab1cad06f73e3e70de4ee27bb4ccbeedf831fee7b1d5e82297a4214f4b4c2e` 单次临时启动 OKAY；只读查询 slot a、30 秒内未见 ADB。用户视频 484 帧未见预期白带，画面从 UniXNU 菜单转暗，14.500 秒帧出现 Redmi。重启触发原因未核实，不视为某条 `stp` 已失败的证据。见 [构建与后续诊断](<V104-STACK.md>)。[录像判读](<VIDEO-REVIEW.md>)。
+
 完整机器摘要与日志哈希：[trial-summary](<trial-summary.json>)。原始日志保留在本目录 trials 子目录；不以推算值冒充屏幕现象。

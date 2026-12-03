@@ -4,6 +4,7 @@ test_crlf_exact_device (__main__.Gates.test_crlf_exact_device) ... ok
 test_execute_aborts_if_android_still_online (__main__.Gates.test_execute_aborts_if_android_still_online) ... ok
 test_execute_mock_crlf_and_timing_events (__main__.Gates.test_execute_mock_crlf_and_timing_events) ... ok
 test_fat_equal_size_guard (__main__.Gates.test_fat_equal_size_guard) ... ok
+test_high_va_entry_witness_order (__main__.Gates.test_high_va_entry_witness_order) ... ok
 test_independent_mtools_all_files (__main__.Gates.test_independent_mtools_all_files) ... ok
 test_native_path_and_assembly (__main__.Gates.test_native_path_and_assembly) ... ok
 test_no_substring_false_positive (__main__.Gates.test_no_substring_false_positive) ... ok
@@ -11,9 +12,10 @@ test_originals_unchanged (__main__.Gates.test_originals_unchanged) ... ok
 test_pairs_only_one_variable (__main__.Gates.test_pairs_only_one_variable) ... ok
 test_plan_default_never_calls_device (__main__.Gates.test_plan_default_never_calls_device) ... ok
 test_readback_adb_absence_is_not_execution_proof (__main__.Gates.test_readback_adb_absence_is_not_execution_proof) ... ok
-test_readback_dry_run_and_operator_gate (__main__.Gates.test_readback_dry_run_and_operator_gate) ... ok
+test_screen_halt_dry_run_and_operator_gate (__main__.Gates.test_screen_halt_dry_run_and_operator_gate) ... ok
+test_v104_preserves_native_stack_and_reuses_v103_witness (__main__.Gates.test_v104_preserves_native_stack_and_reuses_v103_witness) ... ok
 
 ----------------------------------------------------------------------
-Ran 14 tests in 22.830s
+Ran 16 tests in 27.163s
 
 OK

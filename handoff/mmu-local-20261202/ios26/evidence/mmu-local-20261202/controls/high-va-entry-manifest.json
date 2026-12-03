@@ -1,0 +1,29 @@
+{
+  "baseline_boot_sha256": "5051ede44fc3602cf953b34aa16d0b1b4d8967bd2d9624b510eecdd89947e2d6",
+  "baseline_kernel_sha256": "d24a36845f936bf3316313608d10da21ec8ee940e620242435bfc9fe9d043a30",
+  "variants": [
+    {
+      "name": "V103-high-va-entry",
+      "mode": "high-va-entry",
+      "delay_seconds": 0,
+      "image": "evidence/mmu-local-20261202/controls/V103-high-va-entry.img",
+      "sha256": "979d2dba942c83a9b3ed68a633dd88b7218f37c9b38188da57eea11cd4a34107",
+      "kernel_sha256": "439e7959fe82cdcd095f941b0d527986d81f03f453d4282eb07ddf7a34f98122",
+      "bytes": 68845568,
+      "code_bytes": 132,
+      "native_isb": "0xfffffff00753341c",
+      "native_ret": "0xfffffff007533450",
+      "ret_target": "0xfffffff007c03fbc",
+      "entry_patch": "0xfffffff007c03fc0",
+      "kernel_diff_bytes_from_v99_on5": 133,
+      "expected_terminal_behavior": "screen_halt",
+      "observation_window_s": 30,
+      "no_automatic_reset": true,
+      "band3": "yellow after native RET target/PACIBSP and high-PC, PA-equal-alias, and M=1 checks",
+      "independent_fat_all_files_verified": true,
+      "header_id_correct": true
+    }
+  ],
+  "device_execution": "NOT RUN",
+  "limits": "Yellow confirms the instrumented high-VA target path only; it stops before the stack prologue. No yellow does not isolate a fault."
+}

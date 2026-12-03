@@ -61,5 +61,27 @@
     "at_s1e1r_x30_par_f": 0,
     "high_va_instruction_fetch_or_ret_proven": false,
     "arm_vm_init_proven": false
+  },
+  "evidence/mmu-local-20261202/trials/20261203T023530-V103-high-va-entry.jsonl": {
+    "session_photo_sha256": "4fa80ea80bc6928dbef6317845359f728206d0e36a5ae5083cf48f6af81dba58",
+    "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+    "association_basis": "Photo supplied after the single V103 trial; yellow is unique to the reviewed V103 terminal witness, and the display does not encode a build ID.",
+    "screen_evidence": "Blue and magenta followed by a single full-width yellow band immediately below magenta",
+    "native_ret_to_arm_init_high_va_proven": true,
+    "passed_pacibsp_instruction": true,
+    "stack_prologue_executed_in_v103": false,
+    "arm_vm_init_proven": false
+  },
+  "evidence/mmu-local-20261202/trials/20261203T120259-V104-arm-init-stack.jsonl": {
+    "source_video_sha256": "c65e1a63b778224ac26ffdc2fca2bf4e0d2aafd968f95b8e7536c75a18984722",
+    "review": "evidence/mmu-local-20261202/VIDEO-REVIEW.md",
+    "association_basis": "User submitted this clip following the single V104 trial; no on-screen build ID.",
+    "screen_evidence": "UniXNU menu, then display dark and later Redmi logo; no V104 white witness observed",
+    "all_frame_scan_count": 484,
+    "blue_magenta_hit_frames": 0,
+    "broad_white_marker_hit_frames": 0,
+    "redmi_visible_pts_s": 14.5,
+    "reboot_trigger_verified": false,
+    "native_stack_prologue_proven": false
   }
 }

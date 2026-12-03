@@ -4,7 +4,7 @@
 > 上下文被压缩后，从这里读起就能接上。
 >
 > **建立时间**：2026-11-29 02:30 (Asia/Shanghai)
-> **状态（2026-12-03 02:09 更新，Asia/Shanghai）**：官方第 5 阶段「内核入口」。V102 真机照片及视频确认两条新绿色诊断带：原生 ISB 后 `SCTLR_EL1.M=1`，实际 x30 高 VA 的 `AT S1E1R` 查询返回 `PAR_EL1.F=0`。这证明此次启动开启 MMU 并在 ISB 后继续执行，且该地址的 EL1 读翻译未报错；高 VA 实际取指、`RET` 到达 `_arm_init`、`arm_vm_init` 及 M2-full 仍待证。[录像判读](<evidence/mmu-local-20261202/VIDEO-REVIEW.md>)。
+> **状态（2026-12-03 12:02 真机试验，Asia/Shanghai）**：官方第 5 阶段「内核入口」。V102 确认原生 ISB 后 `M=1`；V103 黄带确认原生 `RET` 到达高 VA `_arm_init` 并越过 `PACIBSP`。V104 恢复原生栈序言，但录像未见序言完成白带，尚未定位具体指令。下一步拟区分首条原生栈写入之前的可达性及栈写翻译。`arm_vm_init` 和 M2-full 仍待证。[真机证据](<evidence/mmu-local-20261202/VIDEO-REVIEW.md>)。
 
 ---
 
@@ -319,7 +319,7 @@ c) `DarwinEnter` 关 MMU 后 PC 仍在虚拟地址上取指，fault 后落到 pa
 现在：官方第 5 阶段「内核入口」，M2-full 未完成。
 待证：MSR SCTLR_EL1 → 原生 ISB 后的活性、bootstrap 映射和平台专家等阶段 5 验收。
 已测：V99 off-5/off-15/off-5/on-5 四轮；off-5 录像见约 4.76 秒条带保持。
-接续：V100/V101 调用前/后试验及录像已核对；下一步为 MMU M 位与高 VA 翻译的直接状态观测，尚未构建，不再重复延迟档位。
+接续：V102 已证实原生 ISB 后 M=1，V103 已证实原生 RET 到达高 VA `_arm_init`；下一轮验证原生栈序言，不再复测延迟档位。
 后续：阶段 6 存储与根卷、阶段 7 用户态，均未在本轮推进。
 ```
 
@@ -1364,7 +1364,5 @@ for va in range(START_FIRST_CPU, START_FIRST_CPU + 0x1000, 4):
 
 ## 9. 一句话状态
 
-> **2026-12-02 23:10：官方阶段 5「内核入口」，M2-full 待证。** stage1/2 到达 SCTLR 前已有证据，静态色带不证明 MSR/ISB 后活性。
-> V87/V96/V97/V98 已按实际镜像回读、哈希和反汇编复核；旧 ADB CRLF 时间线待重测。运行中 FDT 声明 19.2 MHz、PSCI SMC，尚非 CNTFRQ 寄存器或 PSCI 实测。
-> V99 off/on × 5/15 秒最小对照与精确序列号采集器已准备，12 项离线测试通过；未真机启动、未推送、未写分区或修改 slot。详见 [审查与执行顺序](<evidence/mmu-local-20261202/REVIEW.md>)、[镜像清单](<evidence/mmu-local-20261202/controls/manifest.json>)。
-> 先 off-5/off-15 校准，再 on-5/on-15。积极证据需要实际复位时刻随延迟平移；ADB 上线单独记，阴性结果不直接定位 fault。
+> **2026-12-03 02:36：V103 已证实原生 RET 实际取指到达高地址 `_arm_init`，并越过 `PACIBSP`。** V102 已独立证实原生 ISB 后 MMU 已开、目标地址读翻译通过。
+> V103 在原生栈序言前有意停屏；下一步验证栈序言。`arm_vm_init`、故障根因及 M2-full 仍待证。见 [真机证据](<evidence/mmu-local-20261202/VIDEO-REVIEW.md>) 和 [下一检查点](<evidence/mmu-local-20261202/NEXT-HIGH-VA-ENTRY.md>)。

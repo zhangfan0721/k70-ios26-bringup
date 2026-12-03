@@ -1,0 +1,30 @@
+{
+  "baseline_boot_sha256": "5051ede44fc3602cf953b34aa16d0b1b4d8967bd2d9624b510eecdd89947e2d6",
+  "baseline_kernel_sha256": "d24a36845f936bf3316313608d10da21ec8ee940e620242435bfc9fe9d043a30",
+  "variants": [
+    {
+      "name": "V104-arm-init-stack",
+      "mode": "arm-init-stack",
+      "delay_seconds": 0,
+      "image": "evidence/mmu-local-20261202/controls/V104-arm-init-stack.img",
+      "sha256": "27ab1cad06f73e3e70de4ee27bb4ccbeedf831fee7b1d5e82297a4214f4b4c2e",
+      "kernel_sha256": "4e8388859db727490f2b64c8db61b1013c1a9c7f08a4116aa47df7d7ad4a8e68",
+      "bytes": 68845568,
+      "code_bytes": 132,
+      "native_isb": "0xfffffff00753341c",
+      "native_ret": "0xfffffff007533450",
+      "ret_target": "0xfffffff007c03fbc",
+      "entry_patch": "0xfffffff007c03fe0",
+      "kernel_diff_bytes_from_v99_on5": 133,
+      "expected_terminal_behavior": "screen_halt",
+      "observation_window_s": 30,
+      "no_automatic_reset": true,
+      "band3": "white after native stack prologue and high-PC, PA-equal-alias, and M=1 checks",
+      "independent_fat_all_files_verified": true,
+      "header_id_correct": true,
+      "native_prologue_words": 9
+    }
+  ],
+  "device_execution": "NOT RUN",
+  "limits": "White confirms the native stack prologue executed in this trial; the probe stops before the first global read. No white does not isolate a fault."
+}

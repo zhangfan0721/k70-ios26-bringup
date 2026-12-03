@@ -22,6 +22,8 @@ extra=OUT/'controls/highbank-manifest.json'
 if extra.exists():variants.update({v['name']:v for v in json.loads(extra.read_text())['variants']})
 extra=OUT/'controls/qualified-before-store-manifest.json'
 if extra.exists():variants.update({v['name']:v for v in json.loads(extra.read_text())['variants']})
+extra=OUT/'controls/exception-capture-manifest.json'
+if extra.exists():variants.update({v['name']:v for v in json.loads(extra.read_text())['variants']})
 summary=json.loads((OUT/'trial-summary.json').read_text());verified=[]
 for trial in summary['trials']:
     path=ROOT/trial['trial_log'];raw=path.read_bytes();assert hashlib.sha256(raw).hexdigest()==trial['log_sha256']

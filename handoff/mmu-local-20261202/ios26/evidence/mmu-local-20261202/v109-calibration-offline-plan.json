@@ -1,0 +1,47 @@
+{
+  "mode": "OFFLINE PLAN ONLY",
+  "variant": {
+    "name": "V109-exception-calibration",
+    "mode": "exception-calibration",
+    "delay_seconds": 0,
+    "image": "evidence/mmu-local-20261202/controls/V109-exception-calibration.img",
+    "sha256": "401a140ccf65222fbf456cd74958fa6df2545e6ac005562a9bdb20302c1a448c",
+    "kernel_sha256": "5b1b89566fe067c219faa6bc88517984ff876589d5ab5ca081f58be668480f13",
+    "bytes": 68841472,
+    "firmware_byte_identical_to_v107": true,
+    "expected_terminal_behavior": "screen_halt",
+    "observation_window_s": 30,
+    "no_automatic_reset": true,
+    "vector_va": "0xfffffff007530800",
+    "handler_va": "0xfffffff007530200",
+    "installation_hook": "0xfffffff007533438",
+    "brk_site": "0xfffffff007c03fc0",
+    "expected_calibration_elr": "0xfffffff007c03fc0",
+    "expected_calibration_esr": "0xf2000109",
+    "expected_display": "orange band plus indexed register hex rows on exception; repro cyan on normal checkpoint"
+  },
+  "commands": [
+    [
+      "/mnt/d/Desktop/adb-fastboot/fastboot.exe",
+      "-s",
+      "1f35b0a7",
+      "getvar",
+      "product"
+    ],
+    [
+      "/mnt/d/Desktop/adb-fastboot/fastboot.exe",
+      "-s",
+      "1f35b0a7",
+      "getvar",
+      "current-slot"
+    ],
+    [
+      "/mnt/d/Desktop/adb-fastboot/fastboot.exe",
+      "-s",
+      "1f35b0a7",
+      "boot",
+      "D:/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V109-exception-calibration.img"
+    ]
+  ],
+  "note": "Device must already be in fastboot. No device command executed."
+}

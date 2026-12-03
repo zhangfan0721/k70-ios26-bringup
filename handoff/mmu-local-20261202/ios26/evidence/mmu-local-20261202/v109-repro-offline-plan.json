@@ -1,0 +1,47 @@
+{
+  "mode": "OFFLINE PLAN ONLY",
+  "variant": {
+    "name": "V109-exception-repro",
+    "mode": "exception-repro",
+    "delay_seconds": 0,
+    "image": "evidence/mmu-local-20261202/controls/V109-exception-repro.img",
+    "sha256": "92b615b2ab6236b689519dc6594f7dd5ba96ee057bb2cc659df729d2438bae5d",
+    "kernel_sha256": "6fa112eccb4ea203056e376df6b859ba2d3b64c95ef5142d149f28553b68eefa",
+    "bytes": 68841472,
+    "firmware_byte_identical_to_v107": true,
+    "expected_terminal_behavior": "screen_halt",
+    "observation_window_s": 30,
+    "no_automatic_reset": true,
+    "vector_va": "0xfffffff007530800",
+    "handler_va": "0xfffffff007530200",
+    "installation_hook": "0xfffffff007533438",
+    "brk_site": null,
+    "expected_calibration_elr": null,
+    "expected_calibration_esr": null,
+    "expected_display": "orange band plus indexed register hex rows on exception; repro cyan on normal checkpoint"
+  },
+  "commands": [
+    [
+      "/mnt/d/Desktop/adb-fastboot/fastboot.exe",
+      "-s",
+      "1f35b0a7",
+      "getvar",
+      "product"
+    ],
+    [
+      "/mnt/d/Desktop/adb-fastboot/fastboot.exe",
+      "-s",
+      "1f35b0a7",
+      "getvar",
+      "current-slot"
+    ],
+    [
+      "/mnt/d/Desktop/adb-fastboot/fastboot.exe",
+      "-s",
+      "1f35b0a7",
+      "boot",
+      "D:/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V109-exception-repro.img"
+    ]
+  ],
+  "note": "Device must already be in fastboot. No device command executed."
+}

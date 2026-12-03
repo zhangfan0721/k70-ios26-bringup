@@ -1,0 +1,65 @@
+{
+  "wall": "2026-12-03T16:19:55.337339+08:00",
+  "scope": "read-only current Android snapshot after V108",
+  "commands": [
+    {
+      "arguments": [
+        "devices",
+        "-l"
+      ],
+      "exit": 0,
+      "stdout": "List of devices attached\n1f35b0a7               device product:vermeer model:23113RKC6C device:vermeer transport_id:23\n\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "-s",
+        "1f35b0a7",
+        "shell",
+        "getprop",
+        "ro.boot.bootreason"
+      ],
+      "exit": 0,
+      "stdout": "bootloader\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "-s",
+        "1f35b0a7",
+        "shell",
+        "getprop",
+        "sys.boot.reason"
+      ],
+      "exit": 0,
+      "stdout": "bootloader\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "-s",
+        "1f35b0a7",
+        "shell",
+        "getprop",
+        "sys.boot_completed"
+      ],
+      "exit": 0,
+      "stdout": "1\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "-s",
+        "1f35b0a7",
+        "shell",
+        "cat",
+        "/proc/uptime",
+        "/proc/sys/kernel/random/boot_id"
+      ],
+      "exit": 0,
+      "stdout": "659.14 4582.90\n0b43da97-7426-4a30-be5a-4824eb226253\n",
+      "stderr": ""
+    }
+  ],
+  "limits": "Properties describe the currently observed Android boot; do not alone identify a firmware/XNU exception PC or prove a watchdog cause. No extra reboot is performed."
+}

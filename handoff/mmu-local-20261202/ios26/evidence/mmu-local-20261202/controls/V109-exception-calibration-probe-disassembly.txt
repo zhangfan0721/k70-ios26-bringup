@@ -1,0 +1,42 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V109-exception-calibration.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007531488 <__start>:
+fffffff007531680: 10000007     	adr	x7, 0xfffffff007531680 <__start+0x1f8>
+fffffff007531684: b6f80427     	tbz	x7, #0x3f, 0xfffffff007531708 <__start+0x280>
+fffffff007531688: 100000b0     	adr	x16, 0xfffffff00753169c <__start+0x214>
+fffffff00753168c: cb160210     	sub	x16, x16, x22
+fffffff007531690: 8b170210     	add	x16, x16, x23
+fffffff007531694: b7f803b0     	tbnz	x16, #0x3f, 0xfffffff007531708 <__start+0x280>
+fffffff007531698: d61f0200     	br	x16
+fffffff00753169c: d50324df     	bti	jc
+fffffff0075316a0: 10ffffe7     	adr	x7, 0xfffffff00753169c <__start+0x214>
+fffffff0075316a4: b7f80327     	tbnz	x7, #0x3f, 0xfffffff007531708 <__start+0x280>
+fffffff0075316a8: d5381007     	mrs	x7, SCTLR_EL1
+fffffff0075316ac: 360002e7     	tbz	w7, #0x0, 0xfffffff007531708 <__start+0x280>
+fffffff0075316b0: 927ff8e7     	and	x7, x7, #0xfffffffffffffffe
+fffffff0075316b4: d5033f9f     	dsb	sy
+fffffff0075316b8: 10ff8a50     	adr	x16, 0xfffffff007530800 <_OUTLINED_FUNCTION_11+0x714>
+fffffff0075316bc: d518c010     	msr	VBAR_EL1, x16
+fffffff0075316c0: d5033fdf     	isb
+fffffff0075316c4: d5181007     	msr	SCTLR_EL1, x7
+fffffff0075316c8: d5033fdf     	isb
+fffffff0075316cc: f9401681     	ldr	x1, [x20, #0x28]
+fffffff0075316d0: f9401e82     	ldr	x2, [x20, #0x38]
+fffffff0075316d4: f9402683     	ldr	x3, [x20, #0x48]
+fffffff0075316d8: 9b037c42     	mul	x2, x2, x3
+fffffff0075316dc: d344fc42     	lsr	x2, x2, #4
+fffffff0075316e0: 927df042     	and	x2, x2, #0xfffffffffffffff8
+fffffff0075316e4: d2800064     	mov	x4, #0x3        ; =3
+fffffff0075316e8: 9b047c45     	mul	x5, x2, x4
+fffffff0075316ec: 8b050021     	add	x1, x1, x5
+fffffff0075316f0: 529fffe6     	mov	w6, #0xffff     ; =65535
+fffffff0075316f4: 72bfe006     	movk	w6, #0xff00, lsl #16
+fffffff0075316f8: 28811826     	stp	w6, w6, [x1], #0x8
+fffffff0075316fc: f1002042     	subs	x2, x2, #0x8
+fffffff007531700: 54ffffc8     	b.hi	0xfffffff0075316f8 <__start+0x270>
+fffffff007531704: d5033f9f     	dsb	sy
+fffffff007531708: d503205f     	wfe
+fffffff00753170c: 17ffffff     	b	0xfffffff007531708 <__start+0x280>

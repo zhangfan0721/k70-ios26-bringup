@@ -1,0 +1,65 @@
+{
+  "baseline_boot_sha256": "93ead53c4c81ba27005ad54c42e854aa3214467a8fbb1c7babb9e7bd13589e7b",
+  "variants": [
+    {
+      "name": "V109-exception-calibration",
+      "mode": "exception-calibration",
+      "delay_seconds": 0,
+      "image": "evidence/mmu-local-20261202/controls/V109-exception-calibration.img",
+      "sha256": "401a140ccf65222fbf456cd74958fa6df2545e6ac005562a9bdb20302c1a448c",
+      "kernel_sha256": "5b1b89566fe067c219faa6bc88517984ff876589d5ab5ca081f58be668480f13",
+      "bytes": 68841472,
+      "firmware_byte_identical_to_v107": true,
+      "expected_terminal_behavior": "screen_halt",
+      "observation_window_s": 30,
+      "no_automatic_reset": true,
+      "vector_va": "0xfffffff007530800",
+      "handler_va": "0xfffffff007530200",
+      "installation_hook": "0xfffffff007533438",
+      "brk_site": "0xfffffff007c03fc0",
+      "expected_calibration_elr": "0xfffffff007c03fc0",
+      "expected_calibration_esr": "0xf2000109",
+      "expected_display": "orange band plus indexed register hex rows on exception; repro cyan on normal checkpoint"
+    },
+    {
+      "name": "V109-exception-repro",
+      "mode": "exception-repro",
+      "delay_seconds": 0,
+      "image": "evidence/mmu-local-20261202/controls/V109-exception-repro.img",
+      "sha256": "92b615b2ab6236b689519dc6594f7dd5ba96ee057bb2cc659df729d2438bae5d",
+      "kernel_sha256": "6fa112eccb4ea203056e376df6b859ba2d3b64c95ef5142d149f28553b68eefa",
+      "bytes": 68841472,
+      "firmware_byte_identical_to_v107": true,
+      "expected_terminal_behavior": "screen_halt",
+      "observation_window_s": 30,
+      "no_automatic_reset": true,
+      "vector_va": "0xfffffff007530800",
+      "handler_va": "0xfffffff007530200",
+      "installation_hook": "0xfffffff007533438",
+      "brk_site": null,
+      "expected_calibration_elr": null,
+      "expected_calibration_esr": null,
+      "expected_display": "orange band plus indexed register hex rows on exception; repro cyan on normal checkpoint"
+    }
+  ],
+  "device_execution": "NOT RUN",
+  "rows": {
+    "01": "ELR_EL1",
+    "02": "ESR_EL1",
+    "03": "FAR_EL1 (check exception validity)",
+    "04": "SPSR_EL1",
+    "05": "SCTLR_EL1 at exception",
+    "06": "SP_EL0",
+    "07": "handler-entry SP (origin SPx depends on SPSR)",
+    "08": "CurrentEL raw",
+    "09": "vector index 0..15",
+    "0A": "previous VBAR_EL1"
+  },
+  "targeted_checks": {
+    "all_16_vector_branches_verified": true,
+    "two_modes_differ_in_exactly_one_instruction": true,
+    "no_stack_memory_in_source": true,
+    "independent_mtools_kernel_readback": true
+  },
+  "limits": "Calibration must succeed on hardware before trusting reproduction. Installation occurs after native ISB; earlier faults, EL2/EL3 traps, masked SError and external resets may leave no record. Physical alias reachability and screen readability remain hardware checks. No blank-screen inference."
+}

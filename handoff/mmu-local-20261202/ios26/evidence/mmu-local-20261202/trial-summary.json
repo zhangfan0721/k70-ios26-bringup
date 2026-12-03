@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T15:44:37.550350+08:00",
+  "generated_at": "2026-12-03T16:57:43.835587+08:00",
   "trials": [
     {
       "trial_log": "evidence/mmu-local-20261202/trials/20261202T232352-V99-off-5s.jsonl",
@@ -370,6 +370,32 @@
         "native_sub_sp_executed": false,
         "stack_store_executed": false,
         "memory_gap_causality_proven": false
+      }
+    },
+    {
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T160834-V108-qualified-before-stack-store.jsonl",
+      "log_sha256": "00700495106cbca9980024fa05f49ae5be4fab82c9332cedd37c7ea085031d72",
+      "variant": "V108-qualified-before-stack-store",
+      "mode": "qualified-before-stack-store",
+      "delay_seconds": 0,
+      "image_sha256": "cd2ea7abdb1448453a44064bffcd466210550612f33f7f92689d676f48700890",
+      "started_wall": "2026-12-03T16:08:34.240352+08:00",
+      "screen_evidence": "Menu at 4.833333s, dark at 6.5s and 9.666667s, Redmi at 14.5s; no broad cyan witness observed",
+      "verdict": "UNJUDGED",
+      "fastboot_exit": 0,
+      "fastboot_output": "Sending 'boot.img' (67228 KB)                      OKAY [  1.466s]\r\nBooting                                            OKAY [  0.101s]\r\nFinished. Total time: 1.622s\r\n",
+      "no_adb_in_window": true,
+      "video_evidence": {
+        "source_video_sha256": "d49179e02eee9afc310cb629ce8b91b6095dadac4f7b4bfb114c3a28c7790540",
+        "association_basis": "User submitted the video after the single V108 trial; no explicit display build ID.",
+        "review": "evidence/mmu-local-20261202/V108-RESULT.md",
+        "rotation_clockwise_degrees": 90,
+        "all_frame_scan_count": 511,
+        "cyan_hit_frames": 0,
+        "screen_evidence": "Menu at 4.833333s, dark at 6.5s and 9.666667s, Redmi at 14.5s; no broad cyan witness observed",
+        "current_android_bootreason_property": "bootloader",
+        "reset_trigger_proven": false,
+        "native_sub_sp_execution_proven": false
       }
     }
   ],

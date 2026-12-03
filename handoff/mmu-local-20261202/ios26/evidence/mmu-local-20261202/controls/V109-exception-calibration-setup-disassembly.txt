@@ -1,0 +1,17 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V109-exception-calibration.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff007531488 <__start>:
+fffffff0075315c0: d538c01b     	mrs	x27, VBAR_EL1
+fffffff0075315c4: d280001c     	mov	x28, #0x0       ; =0
+fffffff0075315c8: 10ff91d0     	adr	x16, 0xfffffff007530800 <_OUTLINED_FUNCTION_11+0x714>
+fffffff0075315cc: b7f80070     	tbnz	x16, #0x3f, 0xfffffff0075315d8 <__start+0x150>
+fffffff0075315d0: 8b160210     	add	x16, x16, x22
+fffffff0075315d4: cb170210     	sub	x16, x16, x23
+fffffff0075315d8: d5033f9f     	dsb	sy
+fffffff0075315dc: d518c010     	msr	VBAR_EL1, x16
+fffffff0075315e0: d5033fdf     	isb
+fffffff0075315e4: d2a00600     	mov	x0, #0x300000   ; =3145728
+fffffff0075315e8: 14000795     	b	0xfffffff00753343c <common_start+0x1a4>

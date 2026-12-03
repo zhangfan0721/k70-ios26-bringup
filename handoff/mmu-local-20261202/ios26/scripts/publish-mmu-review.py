@@ -64,7 +64,11 @@ def main():
     ev.append('v106-path-audit.json')
     ev += ['diagnostic-color-tests.json','video/c61edca954fd4b94/diagnostic-color-scan-v2.json']
     rels += ['scripts/inspect-active-firmware-handoff.py','scripts/compare-handoff-memory-map.py','scripts/prepare-highbank-qualification.py']
-    rels += ['scripts/firmware-containers.py','scripts/prepare-mmu-highbank.py','scripts/prepare-mmu-qualified-before-store.py']
+    rels += ['scripts/firmware-containers.py','scripts/prepare-mmu-highbank.py','scripts/prepare-mmu-qualified-before-store.py','scripts/inspect-exception-space.py','scripts/prepare-exception-capture.py','scripts/capture-current-boot-reason.py']
+    ev += ['V108-RESULT.md','video/d49179e02eee9afc/diagnostic-color-scan-v2.json','bootreason-snapshots/20261203T161955-after-v108.json']
+    ev += ['V109-EXCEPTION-CAPTURE.md','exception-space.json','controls/exception-capture-manifest.json','v109-calibration-offline-plan.json','v109-repro-offline-plan.json']
+    ev += ['controls/V109-'+kind+'.S' for kind in ['handler','setup','probe']]
+    ev += [f'controls/V109-exception-{mode}-{kind}-disassembly.txt' for mode in ['calibration','repro'] for kind in ['entry','handler','vectors','setup','probe']]
     ev += ['V108-QUALIFIED-BEFORE-STORE.md','controls/qualified-before-store-manifest.json','v108-offline-plan.json']
     ev += [f'controls/V108-qualified-before-stack-store-{kind}-disassembly.txt' for kind in ['entry','cave']]
     ev += ['V107-HIGHBANK.md','V107-RESULT-AND-DIRECTION.md','controls/highbank-manifest.json','global-handoff-20261203/firmware-container-layout.json','v107-offline-plan.json']

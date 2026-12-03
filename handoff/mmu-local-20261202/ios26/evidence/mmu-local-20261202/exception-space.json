@@ -1,0 +1,83 @@
+{
+  "kernel_sha256": "439e7959fe82cdcd095f941b0d527986d81f03f453d4282eb07ddf7a34f98122",
+  "zero_runs": [
+    {
+      "start": "0xfffffff007530108",
+      "end": "0xfffffff007531000",
+      "bytes": 3832
+    },
+    {
+      "start": "0xfffffff007531644",
+      "end": "0xfffffff007532000",
+      "bytes": 2492
+    },
+    {
+      "start": "0xfffffff007532784",
+      "end": "0xfffffff007533000",
+      "bytes": 2172
+    }
+  ],
+  "symbols": [
+    "fffffff007530000 s _OUTLINED_FUNCTION_0",
+    "fffffff007530018 s _OUTLINED_FUNCTION_1",
+    "fffffff00753002c s _OUTLINED_FUNCTION_2",
+    "fffffff00753004c s _OUTLINED_FUNCTION_3",
+    "fffffff007530058 s _OUTLINED_FUNCTION_4",
+    "fffffff007530078 s _OUTLINED_FUNCTION_5",
+    "fffffff007530084 s _OUTLINED_FUNCTION_6",
+    "fffffff00753009c s _OUTLINED_FUNCTION_7",
+    "fffffff0075300b4 s _OUTLINED_FUNCTION_8",
+    "fffffff0075300cc s _OUTLINED_FUNCTION_9",
+    "fffffff0075300d8 s _OUTLINED_FUNCTION_10",
+    "fffffff0075300ec s _OUTLINED_FUNCTION_11",
+    "fffffff007531000 S _LowResetVectorBase",
+    "fffffff007531400 S _reset_vector",
+    "fffffff007531488 S _LowResetVectorEnd",
+    "fffffff007531488 S __start",
+    "fffffff007532000 S _LowExceptionVectorBase",
+    "fffffff007533000 S _resume_idle_cpu",
+    "fffffff00753300c S _start_cpu",
+    "fffffff007533018 s start_cpu",
+    "fffffff00753305c S _start_first_cpu",
+    "fffffff007533298 s common_start",
+    "fffffff007533468 s arm_init_tramp",
+    "fffffff007533480 S _machine_load_context",
+    "fffffff007533560 S _Call_continuation",
+    "fffffff0075335e0 S _Switch_context",
+    "fffffff007533740 S _Shutdown_context",
+    "fffffff007533800 S _Idle_context",
+    "fffffff0075338c0 S _Idle_load_context",
+    "fffffff007533964 S _machine_set_current_thread",
+    "fffffff007533994 S _machine_read_midr",
+    "fffffff0075339a0 S _machine_read_clidr",
+    "fffffff0075339ac S _machine_read_ccsidr",
+    "fffffff0075339b8 S _machine_write_csselr",
+    "fffffff0075339cc S _machine_do_debugid",
+    "fffffff007533a08 S _machine_arm_debug_info",
+    "fffffff007533a18 S _machine_do_mvfpid",
+    "fffffff007533a38 S _machine_arm_mvfp_info",
+    "fffffff007533a48 s _sched_perfcontrol_offcore_default",
+    "fffffff007533a50 s _sched_perfcontrol_switch_default",
+    "fffffff007533a58 s _sched_perfcontrol_oncore_default",
+    "fffffff007533a60 s _sched_perfcontrol_thread_group_default",
+    "fffffff007533a68 s _sched_perfcontrol_max_runnable_latency_default",
+    "fffffff007533a70 s _sched_perfcontrol_work_interval_notify_default",
+    "fffffff007533a78 s _sched_perfcontrol_work_interval_ctl_default",
+    "fffffff007533a80 s _sched_perfcontrol_deadline_passed_default",
+    "fffffff007533a88 s _sched_perfcontrol_csw_default",
+    "fffffff007533a90 s _sched_perfcontrol_state_update_default",
+    "fffffff007533a98 s _sched_perfcontrol_thread_group_blocked_default",
+    "fffffff007533aa0 s _sched_perfcontrol_thread_group_unblocked_default",
+    "fffffff007533aa8 s _sched_perfcontrol_running_timer_expire_default",
+    "fffffff007533ab0 S _sched_perfcontrol_register_callbacks",
+    "fffffff007533ec4 S _perfcontrol_callout_stat_avg",
+    "fffffff007533f00 S _machine_switch_perfcontrol_context"
+  ],
+  "shim_words": {
+    "0xfffffff007533454": "0x90000000",
+    "0xfffffff007533458": "0x9111a000",
+    "0xfffffff00753345c": "0x8b160000",
+    "0xfffffff007533460": "0xcb170000",
+    "0xfffffff007533464": "0xd61f0000"
+  }
+}

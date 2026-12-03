@@ -129,5 +129,17 @@
     "native_sub_sp_executed": false,
     "stack_store_executed": false,
     "memory_gap_causality_proven": false
+  },
+  "evidence/mmu-local-20261202/trials/20261203T160834-V108-qualified-before-stack-store.jsonl": {
+    "source_video_sha256": "d49179e02eee9afc310cb629ce8b91b6095dadac4f7b4bfb114c3a28c7790540",
+    "association_basis": "User submitted the video after the single V108 trial; no explicit display build ID.",
+    "review": "evidence/mmu-local-20261202/V108-RESULT.md",
+    "rotation_clockwise_degrees": 90,
+    "all_frame_scan_count": 511,
+    "cyan_hit_frames": 0,
+    "screen_evidence": "Menu at 4.833333s, dark at 6.5s and 9.666667s, Redmi at 14.5s; no broad cyan witness observed",
+    "current_android_bootreason_property": "bootloader",
+    "reset_trigger_proven": false,
+    "native_sub_sp_execution_proven": false
   }
 }

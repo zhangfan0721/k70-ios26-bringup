@@ -1,0 +1,70 @@
+
+/mnt/d/DeepSeek Harness/XUNiosk70/ios26/evidence/mmu-local-20261202/controls/V109-exception-calibration.macho:	file format mach-o arm64
+
+Disassembly of section __TEXT_EXEC,__text:
+
+fffffff0075300ec <_OUTLINED_FUNCTION_11>:
+fffffff007530800: d50324df     	bti	jc
+fffffff007530804: d2800011     	mov	x17, #0x0       ; =0
+fffffff007530808: 17fffe7e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530880: d50324df     	bti	jc
+fffffff007530884: d2800031     	mov	x17, #0x1       ; =1
+fffffff007530888: 17fffe5e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530900: d50324df     	bti	jc
+fffffff007530904: d2800051     	mov	x17, #0x2       ; =2
+fffffff007530908: 17fffe3e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530980: d50324df     	bti	jc
+fffffff007530984: d2800071     	mov	x17, #0x3       ; =3
+fffffff007530988: 17fffe1e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530a00: d50324df     	bti	jc
+fffffff007530a04: d2800091     	mov	x17, #0x4       ; =4
+fffffff007530a08: 17fffdfe     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530a80: d50324df     	bti	jc
+fffffff007530a84: d28000b1     	mov	x17, #0x5       ; =5
+fffffff007530a88: 17fffdde     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530b00: d50324df     	bti	jc
+fffffff007530b04: d28000d1     	mov	x17, #0x6       ; =6
+fffffff007530b08: 17fffdbe     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530b80: d50324df     	bti	jc
+fffffff007530b84: d28000f1     	mov	x17, #0x7       ; =7
+fffffff007530b88: 17fffd9e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530c00: d50324df     	bti	jc
+fffffff007530c04: d2800111     	mov	x17, #0x8       ; =8
+fffffff007530c08: 17fffd7e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530c80: d50324df     	bti	jc
+fffffff007530c84: d2800131     	mov	x17, #0x9       ; =9
+fffffff007530c88: 17fffd5e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530d00: d50324df     	bti	jc
+fffffff007530d04: d2800151     	mov	x17, #0xa       ; =10
+fffffff007530d08: 17fffd3e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530d80: d50324df     	bti	jc
+fffffff007530d84: d2800171     	mov	x17, #0xb       ; =11
+fffffff007530d88: 17fffd1e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530e00: d50324df     	bti	jc
+fffffff007530e04: d2800191     	mov	x17, #0xc       ; =12
+fffffff007530e08: 17fffcfe     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530e80: d50324df     	bti	jc
+fffffff007530e84: d28001b1     	mov	x17, #0xd       ; =13
+fffffff007530e88: 17fffcde     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530f00: d50324df     	bti	jc
+fffffff007530f04: d28001d1     	mov	x17, #0xe       ; =14
+fffffff007530f08: 17fffcbe     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...
+fffffff007530f80: d50324df     	bti	jc
+fffffff007530f84: d28001f1     	mov	x17, #0xf       ; =15
+fffffff007530f88: 17fffc9e     	b	0xfffffff007530200 <_OUTLINED_FUNCTION_11+0x114>
+		...

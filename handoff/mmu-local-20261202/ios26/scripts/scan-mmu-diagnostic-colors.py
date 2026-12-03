@@ -43,7 +43,7 @@ def self_test():
     return {'kind':'synthetic classifier checks, not device results','tests':len(tests),'passed':True,'cases':tests}
 
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('prefix',nargs='?');ap.add_argument('--self-test',action='store_true');a=ap.parse_args()
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('prefix',nargs='?');ap.add_argument('--self-test',action='store_true');ap.add_argument('--rotate-cw',action='store_true');a=ap.parse_args()
     if a.self_test:print(json.dumps(self_test(),indent=2));return
     if not a.prefix or len(a.prefix)!=16 or any(c not in '0123456789abcdef' for c in a.prefix):ap.error('prefix must be 16 lowercase hexadecimal characters')
     out=ROOT/'evidence/mmu-local-20261202/video'/a.prefix
@@ -53,18 +53,21 @@ def main():
     with Path(meta['source']).open('rb') as f:
         for block in iter(lambda:f.read(1024*1024),b''):digest.update(block)
     assert digest.hexdigest()==meta['sha256'] and digest.hexdigest().startswith(a.prefix)
-    vs=next(x for x in meta['metadata']['streams'] if x['codec_type']=='video');assert vs['width']<=vs['height'],'Inspect phone orientation before using portrait ROIs'
-    p=subprocess.Popen(['ffmpeg','-v','error','-i',meta['source'],'-vf','scale=72:128','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=subprocess.PIPE)
+    vs=next(x for x in meta['metadata']['streams'] if x['codec_type']=='video')
+    if a.rotate_cw:assert vs['width']>vs['height'],'Explicit clockwise rotation expects landscape source'
+    else:assert vs['width']<=vs['height'],'Inspect phone orientation before using portrait ROIs'
+    rotation='transpose=1,' if a.rotate_cw else ''
+    p=subprocess.Popen(['ffmpeg','-v','error','-i',meta['source'],'-vf',rotation+'scale=72:128','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=subprocess.PIPE)
     rows=[]
     try:
         for i,f in enumerate(frames):rows.append({'frame':i,'pts_seconds':float(f['best_effort_timestamp_time']),**frame_metrics(p.stdout.read(72*128*3))})
     finally:p.stdout.close();exit_code=p.wait()
     assert exit_code==0
-    report={'detector_version':2,'source_sha256':meta['sha256'],'frame_count':len(rows),'roi':'72x128 computational sample; x12..57 y8..43; >=35/46 qualifying pixels in >=3 consecutive rows','colors':{},'limits':'Candidate detection only. Inspect native frames and correlate the actual image. Missing bands, reflections or a later reboot do not prove a particular fault.'}
+    report={'detector_version':2,'rotation_clockwise_degrees':90 if a.rotate_cw else 0,'source_sha256':meta['sha256'],'frame_count':len(rows),'roi':'72x128 computational sample; x12..57 y8..43; >=35/46 qualifying pixels in >=3 consecutive rows','colors':{},'limits':'Candidate detection only. Inspect native frames and correlate the actual image. Missing bands, reflections or a later reboot do not prove a particular fault.'}
     for k in COLORS:
         hits=[r for r in rows if r[k]>=3];report['colors'][k]={'hit_frames':len(hits),'max_consecutive_rows':max(r[k] for r in rows),'first':hits[0] if hits else None,'last':hits[-1] if hits else None}
     indices=sorted(set([len(rows)-1]+[min(range(len(rows)),key=lambda n:abs(rows[n]['pts_seconds']-t)) for t in (6.5,7,7.5,8)]))
-    expr='select='+('+'.join('eq(n\\,'+str(n)+')' for n in indices))
+    expr=rotation+'select='+('+'.join('eq(n\\,'+str(n)+')' for n in indices))
     targets=[out/('diagnostic-v2-%02d.png'%i) for i in range(len(indices))]
     assert not any(p.exists() for p in targets),'V2 extraction already exists; preserve it and inspect instead of overwriting'
     subprocess.run(['ffmpeg','-v','error','-i',meta['source'],'-vf',expr,'-vsync','0','-start_number','0','-n',str(out/'diagnostic-v2-%02d.png')],check=True)

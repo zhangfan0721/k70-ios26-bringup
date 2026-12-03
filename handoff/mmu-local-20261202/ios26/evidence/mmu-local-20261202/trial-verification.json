@@ -178,6 +178,18 @@
       "boot_id_changed": null,
       "raw_timestamp_math_verified": null,
       "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
+    },
+    {
+      "variant": "V108-qualified-before-stack-store",
+      "trial_log": "evidence/mmu-local-20261202/trials/20261203T160834-V108-qualified-before-stack-store.jsonl",
+      "trial_sha256": "00700495106cbca9980024fa05f49ae5be4fab82c9332cedd37c7ea085031d72",
+      "image_sha256": "cd2ea7abdb1448453a44064bffcd466210550612f33f7f92689d676f48700890",
+      "fastboot_boot_okay": true,
+      "no_adb_in_window": true,
+      "expected_screen_halt": true,
+      "boot_id_changed": null,
+      "raw_timestamp_math_verified": null,
+      "judgment": "EXPECTED_HALT_WINDOW_RECORDED_VISUAL_PROOF_REQUIRED"
     }
   ],
   "all_checks_passed": true,

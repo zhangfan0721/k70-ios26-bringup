@@ -19,7 +19,6 @@ on:
         type: choice
         options:
           - kernel
-          - kernel payload
         default: kernel
       xcode:
         description: Xcode version under /Applications/Xcode_<version>.app
@@ -52,6 +51,13 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ inputs.xcode }}.app/Contents/Developer
     steps:
+      - name: Hard gate - kernel-only build
+        shell: bash {0}
+        run: |
+          set -euo pipefail
+          [ "${{ inputs.steps }}" = "kernel" ] || { echo "kernel-only candidate; refusing steps=${{ inputs.steps }}"; exit 1; }
+          echo "BUILD_STEPS=kernel (hard-locked)"
+
       - name: Checkout this repository
         uses: actions/checkout@v4
 
@@ -126,23 +132,25 @@ jobs:
           # it, so the matcher pairs by address and shape only. kernel.py appends
           # [kernel.prelink].extra_args verbatim and runs the prelink with cwd=ctx.tree, which
           # is why the relative path below resolves.
-          text = p.read_text()
-          if "fileset-reference" in text:
-              print("extra_args already present")
-          else:
-              marker = "[kernel.prelink]"
-              if marker not in text:
-                  raise SystemExit("[kernel.prelink] missing from board.toml")
-              extra = ('extra_args = ["--fileset-reference", '
-                       '"build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"]' + chr(10))
-              text = text.replace(marker + chr(10), marker + chr(10) + extra, 1)
-              p.write_text(text)
-              print("added --fileset-reference to [kernel.prelink].extra_args")
           import tomllib
           parsed = tomllib.loads(p.read_text())
           pre = parsed["kernel"]["prelink"]
+          # CORRECT: check extra_args by parsed value, not substring (archives also contains "fileset-reference")
+          ea = pre.get("extra_args") or []
+          need = ["--fileset-reference", "build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"]
+          # 2b board already carries the correct pair; assert exactly, no substring/endswith fallback.
+          if ea != need:
+              raise SystemExit("fileset-reference extra_args must equal %r, got %r" % (need, ea))
           print("roots:", len(pre["roots"]))
-          print("extra_args:", pre.get("extra_args"))
+          print("extra_args(verified):", ea)
+          # iPad identity overrides from BOARD_PIN must not leak into iPhone18,3 target
+          adt = parsed.get("payload", {}).get("adt", {})
+          chip = adt.get("chip_id") or parsed.get("adt", {}).get("defaults", {}).get("chip_id")
+          if chip is not None and str(chip).lower() not in ("0x8150", "33104"):
+              print("WARNING: target payload chip_id=%s is not 0x8150; override in payload stage (not blocking kernel build)" % chip)
+          chosen = parsed.get("adt", {}).get("chosen", {}).get("bytes", {})
+          if "boot-manifest-hash" in chosen:
+              print("WARNING: iPad boot-manifest-hash override present; must be replaced by 23G90 input in payload stage")
           PY
 
       - name: Install host tools
@@ -571,14 +579,58 @@ jobs:
             /tmp/payload.log
             /tmp/bootimg.log
             capture/**
-            out/**/kernel.macho
-            out/**/boot/*.img
-            out/**/logs/*.log
-            out/**/.prelink*.json
-            out/**/kernel.failed.json
-            out/**/kernel*.json
+            UniXNU/out/**/kernel.macho
+            UniXNU/out/**/boot/*.img
+            UniXNU/out/**/logs/*.log
+            UniXNU/out/**/.prelink*.json
+            UniXNU/out/**/kernel.failed.json
+            UniXNU/out/**/kernel*.json
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Collect native/reference triplet (independent, always)
+        if: always()
+        shell: bash {0}
+        run: |
+          set +e
+          OUT=UniXNU/out/vermeer/ios-26.6.2-23G90-iphone18_3/vermeer
+          TREE=$OUT/tree
+          NATIVE=$TREE/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf
+          REF=$TREE/build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf
+          DEST=capture-native-triplet
+          mkdir -p "$DEST" || exit 1
+          : > "$DEST/SHA256SUMS"; : > "$DEST/MISSING.txt"; : > "$DEST/MANIFEST.txt"; : > "$DEST/STATUS.txt"
+          HASH_OK=1
+          hash_file() { command -v shasum >/dev/null && shasum -a 256 "$1" | awk '{print $1}' || python3 -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"; }
+          for pair in "native:$NATIVE" "reference:$REF"; do
+            label=${pair%%:*}; f=${pair#*:}
+            if [ ! -f "$f" ]; then
+              echo "$label MISSING source=$f" >> "$DEST/MISSING.txt"
+              echo "$label status=MISSING" >> "$DEST/STATUS.txt"; HASH_OK=0; continue
+            fi
+            dst="$DEST/$label.macho"
+            if ! cp "$f" "$dst"; then
+              echo "$label COPY_FAILED source=$f" >> "$DEST/STATUS.txt"; HASH_OK=0; continue
+            fi
+            h=$(hash_file "$dst")
+            if [ -z "$h" ]; then
+              echo "$label HASH_FAILED path=$dst" >> "$DEST/STATUS.txt"; HASH_OK=0; continue
+            fi
+            bytes=$(stat -f%z "$dst" 2>/dev/null || stat -c%s "$dst" 2>/dev/null)
+            echo "$h  $label.macho" >> "$DEST/SHA256SUMS"
+            echo "$label path=$f bytes=$bytes sha256=$h" >> "$DEST/MANIFEST.txt"
+            echo "$label status=OK" >> "$DEST/STATUS.txt"
+          done
+          if [ "$HASH_OK" -ne 1 ]; then echo "TRIPLET_COLLECTION_INCOMPLETE"; else echo "TRIPLET_COLLECTION_OK"; fi
+
+      - name: Upload native/reference triplet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k70-ios26-native-reference-${{ github.run_id }}
+          path: capture-native-triplet/**
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Summary
         if: always()

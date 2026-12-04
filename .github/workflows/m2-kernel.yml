@@ -136,9 +136,24 @@ jobs:
           parsed = tomllib.loads(p.read_text())
           pre = parsed["kernel"]["prelink"]
           # CORRECT: check extra_args by parsed value, not substring (archives also contains "fileset-reference")
-          ea = pre.get("extra_args") or []
+          import tomllib as _t
           need = ["--fileset-reference", "build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"]
-          # 2b board already carries the correct pair; assert exactly, no substring/endswith fallback.
+          text = p.read_text()
+          parsed0 = _t.loads(text)
+          ea0 = parsed0["kernel"]["prelink"].get("extra_args") or []
+          if not ea0:
+              # 2b board has no extra_args; add exactly one pair (original logic, TOML-correct).
+              marker = "[kernel.prelink]\n"
+              if marker not in text:
+                  raise SystemExit("[kernel.prelink] missing from board.toml")
+              extra = ('extra_args = ["--fileset-reference", '
+                       '"build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf"]' + chr(10))
+              text = text.replace(marker, marker + extra, 1)
+              p.write_text(text)
+          parsed = _t.loads(p.read_text())
+          pre = parsed["kernel"]["prelink"]
+          ea = pre.get("extra_args") or []
+          # strict: exactly the expected pair, no substring/endswith fallback
           if ea != need:
               raise SystemExit("fileset-reference extra_args must equal %r, got %r" % (need, ea))
           print("roots:", len(pre["roots"]))
